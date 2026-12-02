@@ -2,8 +2,8 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Dark Oath</title>
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+		<title>Fallen Knight</title>
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -12,8 +12,8 @@ html, body, #canvas {
 }
 
 body {
-	color: white;
-	background-color: black;
+	color: #f3ecdf;
+	background-color: #07060c;
 	overflow: hidden;
 	touch-action: none;
 }
@@ -26,19 +26,13 @@ body {
 	outline: none;
 }
 
-#status, #status-splash, #status-progress {
+#status {
 	position: absolute;
 	left: 0;
 	right: 0;
-}
-
-#status, #status-splash {
 	top: 0;
 	bottom: 0;
-}
-
-#status {
-	background-color: #242424;
+	background-color: #07060c;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
@@ -47,9 +41,13 @@ body {
 }
 
 #status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
+	position: static;
+	width: auto;
+	height: auto;
+	max-width: min(712px, 78vw);
+	max-height: 46vh;
+	object-fit: contain;
+	margin: 0;
 }
 
 #status-splash.show-image--false {
@@ -57,13 +55,15 @@ body {
 }
 
 #status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
+	height: auto;
+	width: auto;
+	max-width: min(712px, 78vw);
+	max-height: 46vh;
 	object-fit: contain;
 }
 
 #status-splash.use-filter--false {
-	image-rendering: pixelated;
+	image-rendering: auto;
 }
 
 #status-progress, #status-notice {
@@ -71,9 +71,11 @@ body {
 }
 
 #status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
+	position: static;
+	width: min(440px, 72vw);
+	height: 16px;
+	margin: 28px auto 0;
+	accent-color: #d7b56a;
 }
 
 #status-notice {
@@ -83,7 +85,7 @@ body {
 	color: #e0e0e0;
 	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
 	line-height: 1.3;
-	margin: 0 2rem;
+	margin: 1rem 2rem 0;
 	overflow: hidden;
 	padding: 1rem;
 	text-align: center;
@@ -104,14 +106,14 @@ body {
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
+			<img id="status-splash" class="show-image--true fullsize--false use-filter--true" src="index.png" alt="Fallen Knight">
+			<progress id="status-progress" max="100"></progress>
 			<div id="status-notice"></div>
 		</div>
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":7740216,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10703832,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -174,7 +176,6 @@ const engine = new Engine(GODOT_CONFIG);
 			} catch (err) {
 				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
 			}
-			// There's a chance that installing the service worker would fix the issue
 			Promise.race([
 				serviceWorkerRegistrationPromise.then((registration) => {
 					if (registration != null) {
@@ -182,18 +183,15 @@ const engine = new Engine(GODOT_CONFIG);
 					}
 					return registration;
 				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
 				new Promise((resolve) => {
 					setTimeout(() => resolve(), 2000);
 				}),
 			]).then(() => {
-				// Reload if there was no error.
 				window.location.reload();
 			}).catch((err) => {
 				console.error('Error while registering service worker:', err);
 			});
 		} else {
-			// Display the message as usual
 			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
 			displayFailureNotice(missingMsg + missing.join('\n'));
 		}

@@ -1,0 +1,30 @@
+{
+  "id": "after_victory",
+  "lines": [
+    {
+      "speaker": "kael",
+      "name": "Kael",
+      "text": "The axe is still. Malrec does not rise."
+    },
+    {
+      "speaker": "sera",
+      "name": "Sera",
+      "text": "Count the blue. We kept more than I feared, and lost more than I hoped."
+    },
+    {
+      "speaker": "doran",
+      "name": "Doran",
+      "text": "The red host is scattering. What is left of them will not hold the gate."
+    },
+    {
+      "speaker": "brynn",
+      "name": "Brynn",
+      "text": "Do not call it a clean victory where the mud is this red. Call it an end."
+    },
+    {
+      "speaker": "kael",
+      "name": "Kael",
+      "text": "Fallen knights still stand. That is enough. We hold the gate."
+    }
+  ]
+}

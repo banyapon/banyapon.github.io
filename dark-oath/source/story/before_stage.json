@@ -1,0 +1,35 @@
+{
+  "id": "before_stage",
+  "lines": [
+    {
+      "speaker": "sera",
+      "name": "Sera",
+      "text": "The ash road has gone quiet. Malrec's red banners were seen beyond the black trees, and the birds have left the branches."
+    },
+    {
+      "speaker": "kael",
+      "name": "Kael",
+      "text": "Then we do not wait for the gate to fall on us. Brynn, Doran — form the line. Blue cloaks to the front."
+    },
+    {
+      "speaker": "brynn",
+      "name": "Brynn",
+      "text": "Fifty of ours against his red host. I have buried better odds, and I have buried worse. Keep your feet."
+    },
+    {
+      "speaker": "doran",
+      "name": "Doran",
+      "text": "Spears low. If their line breaks, it breaks toward me. Do not chase a man who is already running."
+    },
+    {
+      "speaker": "soldier",
+      "name": "Blue cloak",
+      "text": "We swore the same oath as the knights. If we fall, we fall facing him."
+    },
+    {
+      "speaker": "kael",
+      "name": "Kael",
+      "text": "No one kneels to Malrec tonight. Advance, and hold the road."
+    }
+  ]
+}

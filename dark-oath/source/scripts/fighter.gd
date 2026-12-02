@@ -859,6 +859,12 @@ func _deal(reach_px: float, amount: float, slop: float, mode: String) -> void:
 		other.take_damage(amount, self)
 		connected = true
 		game.note_hit(other, true)
+	if game.has_method("army_hurt"):
+		var victim_side := 0 if (is_boss or team == 1) else 1
+		var army_amount := amount * (2.4 if is_boss else 1.0)
+		var army_hits: int = game.army_hurt(pos_x, depth, facing, reach_px, slop, mode, army_amount, victim_side, 8 if is_boss else 2, is_boss)
+		if army_hits > 0:
+			connected = true
 	if connected and team == 0 and not is_recruit:
 		meter = minf(meter + 14.0, 100.0)
 

@@ -1,0 +1,30 @@
+{
+  "id": "before_boss",
+  "lines": [
+    {
+      "speaker": "sera",
+      "name": "Sera",
+      "text": "He is on the field. The warlord is cutting through our own — blue cloaks, not just the red."
+    },
+    {
+      "speaker": "doran",
+      "name": "Doran",
+      "text": "I can see the gaps he leaves. We have to reach him before the line is only mud."
+    },
+    {
+      "speaker": "malrec",
+      "name": "Malrec",
+      "text": "Little oaths. I will stack your blue dead until this road is a wall."
+    },
+    {
+      "speaker": "brynn",
+      "name": "Brynn",
+      "text": "Then stop talking and hit the thing that swings the axe."
+    },
+    {
+      "speaker": "kael",
+      "name": "Kael",
+      "text": "Malrec. The oath was sworn against you. Come and answer it."
+    }
+  ]
+}

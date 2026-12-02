@@ -1,11 +1,14 @@
 extends Node2D
-## Dark Oath — long-stage Gothic belt-scroller. Four heroes, scrolling forest road, enemy waves, then Malrec.
+## Fallen Knight — long-stage Gothic belt-scroller. Four heroes, a blue-and-red field battle, then Malrec.
 
 const FighterScript = preload("res://scripts/fighter.gd")
 const ArrowScript = preload("res://scripts/arrow.gd")
 const FxScript = preload("res://scripts/fx.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
+const ArmyScript = preload("res://scripts/army.gd")
+const TitleScript = preload("res://scripts/title.gd")
+const DialogScript = preload("res://scripts/dialog.gd")
 const ArenaShader = preload("res://shaders/arena.gdshader")
 
 const SkyTileTex = preload("res://art/env/sky_gothic_tile.png")
@@ -37,9 +40,9 @@ var cam: Camera2D
 var embers: CPUParticles2D
 
 var cam_x := 640.0
-var phase := "play"
+var phase := "title"
 var paused := false
-var flow := "intro"
+var flow := "title"
 var wave := 0
 var pending := 0
 var spawn_timer := 1.15
@@ -76,6 +79,13 @@ var attack_queued := false
 var special_queued := false
 var switch_queued := false
 var touch_attack_held := false
+var army: Node2D
+var title_ui: CanvasLayer
+var dialog_ui: CanvasLayer
+var _boss_story_done := false
+var _victory_story_done := false
+var _fps_acc := 0.0
+var _battle_time := 0.0
 
 var _inputs_ready := false
 
@@ -109,13 +119,27 @@ func _ready() -> void:
 		cam_x = clampf(player.pos_x + 120.0, _cam_min_x(), _cam_max_x())
 		_sync_camera(Vector2.ZERO)
 	hud.bind_heroes()
-	banner("DARK OATH")
+	army = ArmyScript.new()
+	army.game = self
+	world.add_child(army)
+	title_ui = TitleScript.new()
+	title_ui.game = self
+	add_child(title_ui)
+	dialog_ui = DialogScript.new()
+	dialog_ui.game = self
+	add_child(dialog_ui)
+	title_ui.show_screen()
 	print("DARK_OATH_READY")
+	print("FALLEN_KNIGHT_READY")
 
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	_update_bounds()
+
+	if phase == "title" or phase == "dialog":
+		_sync_camera(Vector2.ZERO)
+		return
 
 	if Input.is_action_just_pressed("pause") and phase == "play" and flow != "ending" and flow != "done":
 		toggle_pause()
@@ -158,6 +182,11 @@ func _process(delta: float) -> void:
 		return
 
 	_keep_enemies_engaged(delta)
+	_maybe_boss_enters(delta)
+	_fps_acc += delta
+	if _fps_acc >= 2.0 and army:
+		_fps_acc = 0.0
+		print("WAR_FPS %d blue %d red %d" % [Engine.get_frames_per_second(), army.alive_blue, army.alive_red])
 
 	match flow:
 		"intro":
@@ -192,7 +221,7 @@ func _process(delta: float) -> void:
 					_begin_wave()
 			else:
 				if px >= BOSS_TRIGGER_X or march_timer <= 0.0:
-					_begin_boss()
+					_queue_boss()
 		"boss", "ending":
 			if flow == "ending":
 				end_timer -= delta
@@ -317,7 +346,78 @@ func _keep_enemies_engaged(delta: float) -> void:
 func progress_text() -> String:
 	var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
 	var pct := int(round(clampf((px - STAGE_LEFT) / (STAGE_RIGHT - STAGE_LEFT), 0.0, 1.0) * 100.0))
-	return "Ash Road  %d%%   ·   Allies %d/3" % [pct, recruit_count()]
+	var forces := ""
+	if army and army.has_method("deploy"):
+		forces = "BLUE %d    RED %d    ·    " % [army.alive_blue, army.alive_red]
+	return forces + "Ash Road  %d%%   ·   Allies %d/3" % [pct, recruit_count()]
+
+
+func begin_from_title() -> void:
+	if phase != "title":
+		return
+	if title_ui:
+		title_ui.hide_screen()
+	_start_dialog("before_stage", Callable(self, "_begin_play"))
+
+
+func _begin_play() -> void:
+	phase = "play"
+	flow = "intro"
+	spawn_timer = 0.7
+	if army:
+		var origin := float(player.pos_x) if player else 480.0
+		army.deploy(origin)
+	if hud and hud.has_method("apply_settings"):
+		hud.apply_settings()
+
+
+func _start_dialog(scene_id: String, on_done: Callable) -> void:
+	phase = "dialog"
+	if hud and hud.has_method("apply_settings"):
+		hud.apply_settings()
+	dialog_ui.play(scene_id, on_done)
+
+
+func _queue_boss() -> void:
+	if boss_started:
+		return
+	if not _boss_story_done:
+		_boss_story_done = true
+		_start_dialog("before_boss", Callable(self, "_begin_boss"))
+		return
+	_begin_boss()
+
+
+func _maybe_boss_enters(delta: float) -> void:
+	if boss_started or _boss_story_done or phase != "play" or army == null:
+		return
+	if flow == "title" or flow == "dialog":
+		return
+	_battle_time += delta
+	# Malrec wades in while both hosts are still on the field.
+	if _battle_time >= 9.0 or army.alive_blue <= 47 or army.alive_red <= 40:
+		_queue_boss()
+
+
+func spawn_recruit_at(px: float, depth_value: float) -> void:
+	if not can_recruit():
+		return
+	var fighter = FighterScript.new()
+	fighter.game = self
+	fighter.char_id = "enemy1"
+	fighter.team = 1
+	fighter.pos_x = px
+	fighter.depth = depth_value
+	fighter.facing = 1.0
+	world.add_child(fighter)
+	fighters.append(fighter)
+	fighter.become_recruit()
+
+
+func army_hurt(origin_x: float, origin_depth: float, facing: float, reach: float, slop: float, mode: String, amount: float, victim_side: int, max_hits: int, from_boss: bool) -> int:
+	if army == null:
+		return 0
+	return army.hurt_area(origin_x, origin_depth, facing, reach, slop, mode, amount, victim_side, max_hits, from_boss)
 
 
 func toggle_pause() -> void:
@@ -398,9 +498,13 @@ func _begin_wave() -> void:
 
 
 func _begin_boss() -> void:
+	phase = "play"
 	flow = "boss"
 	boss_started = true
 	banner("WARLORD MALREC")
+	print("BOSS_ON_FIELD")
+	if hud and hud.has_method("apply_settings"):
+		hud.apply_settings()
 	sfx.play("boom")
 	add_shake(8.0)
 	var half_w := get_viewport().get_visible_rect().size.x * 0.5
@@ -612,6 +716,15 @@ func on_hero_dead(hero: Node) -> void:
 func on_boss_dead() -> void:
 	boss_warn = null
 	banner("THE WARLORD FALLS")
+	if not _victory_story_done:
+		_victory_story_done = true
+		_start_dialog("after_victory", Callable(self, "_finish_win"))
+		return
+	_finish_win()
+
+
+func _finish_win() -> void:
+	phase = "play"
 	_start_ending("win")
 
 
@@ -657,7 +770,7 @@ func wave_text() -> String:
 	if boss_started:
 		return "BOSS"
 	if wave <= 0:
-		return "DARK OATH"
+		return "FALLEN KNIGHT"
 	return "Wave %d / %d" % [wave, WAVE_SIZES.size()]
 
 

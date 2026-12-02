@@ -121,7 +121,7 @@ func apply_settings() -> void:
 	if game == null:
 		return
 	var mode: String = game.hud_mode
-	var in_play: bool = not _pause_root.visible
+	var in_play: bool = not _pause_root.visible and game.phase == "play"
 	_party_row.visible = in_play and mode != "hidden"
 	_wave_label.visible = in_play and mode != "hidden"
 	_dist_label.visible = in_play and mode != "hidden"
@@ -148,11 +148,11 @@ func show_end(won: bool) -> void:
 	_pause_root.visible = false
 	_end_root.visible = true
 	if won:
-		_end_title.text = "OATH KEPT"
-		_end_body.text = "Warlord Malrec falls. The ash gate holds."
+		_end_title.text = "THE GATE HOLDS"
+		_end_body.text = "Malrec is fallen. The blue line still stands."
 	else:
-		_end_title.text = "OATH BROKEN"
-		_end_body.text = "The company is slain. The gate is lost."
+		_end_title.text = "THE LINE BREAKS"
+		_end_body.text = "The company is slain. The ash road is lost."
 
 
 func flash(color: Color) -> void:
@@ -503,8 +503,8 @@ func _build_corner() -> void:
 
 	_dist_label = Label.new()
 	_dist_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_dist_label.add_theme_font_size_override("font_size", 12)
-	_dist_label.add_theme_color_override("font_color", Color(0.76, 0.80, 0.88, 0.75))
+	_dist_label.add_theme_font_size_override("font_size", 16)
+	_dist_label.add_theme_color_override("font_color", Color(0.9, 0.92, 0.96, 0.94))
 	_dist_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_dist_label)
 
@@ -595,7 +595,7 @@ func _build_pause_menu() -> void:
 	var header := HBoxContainer.new()
 	main_col.add_child(header)
 	var title_lbl := Label.new()
-	title_lbl.text = "PAUSED  ·  DARK OATH"
+	title_lbl.text = "PAUSED  ·  FALLEN KNIGHT"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.add_theme_font_size_override("font_size", 24)
 	title_lbl.add_theme_color_override("font_color", Color(0.97, 0.90, 0.72))
