@@ -1,0 +1,134 @@
+{
+  "validator": "Khronos glTF Validator",
+  "optimization": "glTF Transform 4.5.1 dedup + prune",
+  "files": [
+    {
+      "file": "bridge-grate-6m.glb",
+      "bytes": 710028,
+      "originalBytes": 710028,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "ground-grate-4m.glb",
+      "bytes": 639972,
+      "originalBytes": 639972,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "ground-panel-4m.glb",
+      "bytes": 639968,
+      "originalBytes": 639968,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "ground-road-4m.glb",
+      "bytes": 645032,
+      "originalBytes": 645032,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "level-08.glb",
+      "bytes": 1722764,
+      "originalBytes": 1722764,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "platform-blue-3m.glb",
+      "bytes": 619964,
+      "originalBytes": 619964,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "platform-grate-3m.glb",
+      "bytes": 619964,
+      "originalBytes": 619964,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "platform-green-3m.glb",
+      "bytes": 619964,
+      "originalBytes": 619964,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "platform-small-2m.glb",
+      "bytes": 589936,
+      "originalBytes": 589936,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "platform-yellow-3m.glb",
+      "bytes": 619968,
+      "originalBytes": 619968,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "prop-console.glb",
+      "bytes": 471608,
+      "originalBytes": 471608,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "prop-lab-tank.glb",
+      "bytes": 561544,
+      "originalBytes": 561544,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "prop-server.glb",
+      "bytes": 486496,
+      "originalBytes": 486496,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "ramp-road-4m.glb",
+      "bytes": 645024,
+      "originalBytes": 645024,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "support-pillar-2m.glb",
+      "bytes": 489872,
+      "originalBytes": 489872,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "wall-panel-2m.glb",
+      "bytes": 489848,
+      "originalBytes": 489848,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    }
+  ]
+}

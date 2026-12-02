@@ -1,0 +1,23 @@
+{
+  "blender": "5.1.2",
+  "checks": {
+    "packedAtlas": true,
+    "proceduralMaterials": true,
+    "moduleCount": true,
+    "embeddedSource": true,
+    "liveGeometryNodes": true,
+    "geometryNodesUV": true
+  },
+  "samples": [
+    {
+      "count": 2,
+      "vertices": 2304,
+      "uv_layers": 1
+    },
+    {
+      "count": 7,
+      "vertices": 8064,
+      "uv_layers": 1
+    }
+  ]
+}

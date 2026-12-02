@@ -1,530 +1,530 @@
 {
  "boss1/boss1_attack_1.png": {
-  "x": 20.0,
-  "y": -116.0
+  "x": 12.1,
+  "y": -111.0
  },
  "boss1/boss1_attack_2.png": {
-  "x": 0.0,
-  "y": -113.0
+  "x": 14.5,
+  "y": -108.0
  },
  "boss1/boss1_attack_3.png": {
-  "x": -25.0,
-  "y": -126.0
- },
- "boss1/boss1_attack_4.png": {
-  "x": -17.0,
-  "y": -122.0
- },
- "boss1/boss1_death_1.png": {
-  "x": -6.0,
-  "y": -118.0
- },
- "boss1/boss1_death_2.png": {
-  "x": -2.0,
-  "y": -128.0
- },
- "boss1/boss1_death_3.png": {
-  "x": 0.0,
-  "y": -138.0
- },
- "boss1/boss1_death_4.png": {
-  "x": -11.0,
-  "y": -136.0
- },
- "boss1/boss1_hurt_1.png": {
-  "x": -21.0,
-  "y": -139.0
- },
- "boss1/boss1_hurt_2.png": {
-  "x": -12.0,
-  "y": -140.0
- },
- "boss1/boss1_hurt_3.png": {
-  "x": 12.0,
-  "y": -143.0
- },
- "boss1/boss1_hurt_4.png": {
-  "x": 15.0,
-  "y": -144.0
- },
- "boss1/boss1_idle_1.png": {
-  "x": -16.0,
-  "y": -149.0
- },
- "boss1/boss1_idle_2.png": {
-  "x": -15.0,
-  "y": -149.0
- },
- "boss1/boss1_idle_3.png": {
-  "x": -9.0,
-  "y": -149.0
- },
- "boss1/boss1_idle_4.png": {
-  "x": -10.0,
-  "y": -150.0
- },
- "enemy1/enemy1_attack_1.png": {
-  "x": -24.0,
-  "y": -115.0
- },
- "enemy1/enemy1_attack_2.png": {
-  "x": -7.0,
-  "y": -115.0
- },
- "enemy1/enemy1_attack_3.png": {
-  "x": -23.0,
-  "y": -114.0
- },
- "enemy1/enemy1_attack_4.png": {
-  "x": -29.0,
-  "y": -117.0
- },
- "enemy1/enemy1_death_1.png": {
-  "x": 31.0,
-  "y": -77.0
- },
- "enemy1/enemy1_death_2.png": {
-  "x": -19.0,
-  "y": -79.0
- },
- "enemy1/enemy1_death_3.png": {
-  "x": -3.0,
-  "y": -103.0
- },
- "enemy1/enemy1_death_4.png": {
-  "x": -9.0,
-  "y": -102.0
- },
- "enemy1/enemy1_hurt_1.png": {
-  "x": 23.0,
-  "y": -124.0
- },
- "enemy1/enemy1_hurt_2.png": {
-  "x": 20.0,
-  "y": -124.0
- },
- "enemy1/enemy1_hurt_3.png": {
-  "x": 47.0,
-  "y": -124.0
- },
- "enemy1/enemy1_hurt_4.png": {
-  "x": 62.0,
-  "y": -125.0
- },
- "enemy1/enemy1_idle_1.png": {
-  "x": -17.0,
-  "y": -133.0
- },
- "enemy1/enemy1_idle_2.png": {
-  "x": -19.0,
-  "y": -134.0
- },
- "enemy1/enemy1_idle_3.png": {
-  "x": -13.0,
-  "y": -133.0
- },
- "enemy1/enemy1_idle_4.png": {
-  "x": -9.0,
-  "y": -133.0
- },
- "enemy1/enemy1_walk_1.png": {
-  "x": -32.0,
-  "y": -133.0
- },
- "enemy1/enemy1_walk_2.png": {
-  "x": -37.0,
-  "y": -134.0
- },
- "enemy1/enemy1_walk_3.png": {
-  "x": -21.0,
-  "y": -135.0
- },
- "enemy1/enemy1_walk_4.png": {
-  "x": -19.0,
-  "y": -134.0
- },
- "hero1/hero1_attack_1.png": {
-  "x": -38.0,
-  "y": -95.0
- },
- "hero1/hero1_attack_2.png": {
-  "x": -40.0,
-  "y": -94.0
- },
- "hero1/hero1_attack_3.png": {
-  "x": -34.0,
-  "y": -93.0
- },
- "hero1/hero1_attack_4.png": {
-  "x": -33.0,
-  "y": -97.0
- },
- "hero1/hero1_death_1.png": {
-  "x": 7.0,
-  "y": -72.0
- },
- "hero1/hero1_death_2.png": {
-  "x": -11.0,
-  "y": -72.0
- },
- "hero1/hero1_death_3.png": {
-  "x": -16.0,
-  "y": -90.0
- },
- "hero1/hero1_death_4.png": {
-  "x": -24.0,
-  "y": -89.0
- },
- "hero1/hero1_hurt_1.png": {
-  "x": 17.0,
-  "y": -125.0
- },
- "hero1/hero1_hurt_2.png": {
-  "x": 31.0,
-  "y": -125.0
- },
- "hero1/hero1_hurt_3.png": {
-  "x": 59.0,
-  "y": -125.0
- },
- "hero1/hero1_hurt_4.png": {
-  "x": 62.0,
-  "y": -126.0
- },
- "hero1/hero1_idle_1.png": {
-  "x": -32.0,
-  "y": -150.0
- },
- "hero1/hero1_idle_2.png": {
-  "x": -13.0,
-  "y": -150.0
- },
- "hero1/hero1_idle_3.png": {
-  "x": 7.0,
-  "y": -151.0
- },
- "hero1/hero1_idle_4.png": {
-  "x": 11.0,
-  "y": -151.0
- },
- "hero1/hero1_special_1.png": {
-  "x": 4.0,
-  "y": -94.0
- },
- "hero1/hero1_special_2.png": {
-  "x": 56.0,
-  "y": -88.0
- },
- "hero1/hero1_special_3.png": {
-  "x": 14.0,
-  "y": -94.0
- },
- "hero1/hero1_special_4.png": {
-  "x": -29.0,
-  "y": -102.0
- },
- "hero1/hero1_walk_1.png": {
-  "x": -54.0,
-  "y": -136.0
- },
- "hero1/hero1_walk_2.png": {
-  "x": -41.0,
-  "y": -135.0
- },
- "hero1/hero1_walk_3.png": {
-  "x": -27.0,
-  "y": -135.0
- },
- "hero1/hero1_walk_4.png": {
-  "x": 11.0,
-  "y": -137.0
- },
- "hero2/hero2_attack_1.png": {
-  "x": -36.0,
-  "y": -111.0
- },
- "hero2/hero2_attack_2.png": {
-  "x": -8.0,
-  "y": -111.0
- },
- "hero2/hero2_attack_3.png": {
-  "x": -31.0,
-  "y": -119.0
- },
- "hero2/hero2_attack_4.png": {
-  "x": -29.0,
-  "y": -113.0
- },
- "hero2/hero2_death_1.png": {
-  "x": 31.0,
-  "y": -76.0
- },
- "hero2/hero2_death_2.png": {
-  "x": -1.0,
-  "y": -77.0
- },
- "hero2/hero2_death_3.png": {
-  "x": 37.0,
-  "y": -93.0
- },
- "hero2/hero2_death_4.png": {
-  "x": 56.0,
-  "y": -99.0
- },
- "hero2/hero2_hurt_1.png": {
-  "x": 44.0,
-  "y": -120.0
- },
- "hero2/hero2_hurt_2.png": {
-  "x": 41.0,
+  "x": 14.5,
   "y": -121.0
  },
- "hero2/hero2_hurt_3.png": {
-  "x": 62.0,
-  "y": -120.0
- },
- "hero2/hero2_hurt_4.png": {
-  "x": 76.0,
-  "y": -123.0
- },
- "hero2/hero2_idle_1.png": {
-  "x": -3.0,
-  "y": -145.0
- },
- "hero2/hero2_idle_2.png": {
-  "x": -1.0,
-  "y": -145.0
- },
- "hero2/hero2_idle_3.png": {
+ "boss1/boss1_attack_4.png": {
   "x": 8.0,
-  "y": -145.0
+  "y": -119.0
  },
- "hero2/hero2_idle_4.png": {
-  "x": 12.0,
-  "y": -145.0
- },
- "hero2/hero2_special_1.png": {
-  "x": -17.0,
-  "y": -107.0
- },
- "hero2/hero2_special_2.png": {
-  "x": 62.0,
-  "y": -106.0
- },
- "hero2/hero2_special_3.png": {
-  "x": 4.0,
-  "y": -112.0
- },
- "hero2/hero2_special_4.png": {
-  "x": -17.0,
-  "y": -113.0
- },
- "hero2/hero2_walk_1.png": {
-  "x": -54.0,
-  "y": -137.0
- },
- "hero2/hero2_walk_2.png": {
-  "x": -17.0,
-  "y": -137.0
- },
- "hero2/hero2_walk_3.png": {
-  "x": -44.0,
-  "y": -137.0
- },
- "hero2/hero2_walk_4.png": {
-  "x": 3.0,
-  "y": -139.0
- },
- "hero3/hero3_attack_1.png": {
-  "x": -13.0,
-  "y": -140.0
- },
- "hero3/hero3_attack_2.png": {
-  "x": -18.0,
-  "y": -138.0
- },
- "hero3/hero3_attack_3.png": {
-  "x": -12.0,
-  "y": -137.0
- },
- "hero3/hero3_attack_4.png": {
-  "x": -12.0,
-  "y": -140.0
- },
- "hero3/hero3_death_1.png": {
-  "x": 19.0,
-  "y": -96.0
- },
- "hero3/hero3_death_2.png": {
-  "x": -13.0,
-  "y": -92.0
- },
- "hero3/hero3_death_3.png": {
-  "x": -26.0,
-  "y": -99.0
- },
- "hero3/hero3_death_4.png": {
-  "x": -14.0,
-  "y": -104.0
- },
- "hero3/hero3_hurt_1.png": {
-  "x": 37.0,
-  "y": -132.0
- },
- "hero3/hero3_hurt_2.png": {
-  "x": 49.0,
-  "y": -132.0
- },
- "hero3/hero3_hurt_3.png": {
-  "x": 51.0,
-  "y": -132.0
- },
- "hero3/hero3_hurt_4.png": {
-  "x": -36.0,
-  "y": -131.0
- },
- "hero3/hero3_idle_1.png": {
-  "x": -6.0,
-  "y": -153.0
- },
- "hero3/hero3_idle_2.png": {
-  "x": -5.0,
-  "y": -154.0
- },
- "hero3/hero3_idle_3.png": {
-  "x": -4.0,
-  "y": -154.0
- },
- "hero3/hero3_idle_4.png": {
-  "x": 10.0,
-  "y": -153.0
- },
- "hero3/hero3_special_1.png": {
-  "x": -46.0,
-  "y": -116.0
- },
- "hero3/hero3_special_2.png": {
-  "x": 52.0,
-  "y": -111.0
- },
- "hero3/hero3_special_3.png": {
-  "x": -35.0,
-  "y": -106.0
- },
- "hero3/hero3_special_4.png": {
-  "x": -17.0,
-  "y": -123.0
- },
- "hero3/hero3_walk_1.png": {
-  "x": -37.0,
-  "y": -138.0
- },
- "hero3/hero3_walk_2.png": {
-  "x": -38.0,
-  "y": -138.0
- },
- "hero3/hero3_walk_3.png": {
-  "x": -34.0,
-  "y": -138.0
- },
- "hero3/hero3_walk_4.png": {
-  "x": -26.0,
-  "y": -139.0
- },
- "hero4/hero4_attack_1.png": {
-  "x": -24.0,
-  "y": -84.0
- },
- "hero4/hero4_attack_2.png": {
+ "boss1/boss1_death_1.png": {
   "x": -10.0,
-  "y": -84.0
- },
- "hero4/hero4_attack_3.png": {
-  "x": -3.0,
-  "y": -85.0
- },
- "hero4/hero4_attack_4.png": {
-  "x": -18.0,
-  "y": -85.0
- },
- "hero4/hero4_death_1.png": {
-  "x": 15.0,
-  "y": -90.0
- },
- "hero4/hero4_death_2.png": {
-  "x": -19.0,
-  "y": -76.0
- },
- "hero4/hero4_death_3.png": {
-  "x": -29.0,
   "y": -115.0
  },
- "hero4/hero4_death_4.png": {
-  "x": -42.0,
-  "y": -117.0
+ "boss1/boss1_death_2.png": {
+  "x": -1.0,
+  "y": -125.0
  },
- "hero4/hero4_hurt_1.png": {
-  "x": 23.0,
-  "y": -127.0
+ "boss1/boss1_death_3.png": {
+  "x": 1.0,
+  "y": -135.0
  },
- "hero4/hero4_hurt_2.png": {
-  "x": 22.0,
-  "y": -129.0
+ "boss1/boss1_death_4.png": {
+  "x": 2.0,
+  "y": -135.0
  },
- "hero4/hero4_hurt_3.png": {
-  "x": 36.0,
-  "y": -131.0
+ "boss1/boss1_hurt_1.png": {
+  "x": -10.8,
+  "y": -134.0
  },
- "hero4/hero4_hurt_4.png": {
-  "x": 66.0,
-  "y": -131.0
+ "boss1/boss1_hurt_2.png": {
+  "x": 1.6,
+  "y": -136.0
  },
- "hero4/hero4_idle_1.png": {
-  "x": 7.0,
-  "y": -142.0
- },
- "hero4/hero4_idle_2.png": {
-  "x": 8.0,
-  "y": -142.0
- },
- "hero4/hero4_idle_3.png": {
-  "x": 18.0,
-  "y": -142.0
- },
- "hero4/hero4_idle_4.png": {
-  "x": 22.0,
-  "y": -142.0
- },
- "hero4/hero4_special_1.png": {
-  "x": -9.0,
-  "y": -106.0
- },
- "hero4/hero4_special_2.png": {
-  "x": 41.0,
-  "y": -85.0
- },
- "hero4/hero4_special_3.png": {
-  "x": -81.0,
-  "y": -101.0
- },
- "hero4/hero4_special_4.png": {
-  "x": -24.0,
-  "y": -132.0
- },
- "hero4/hero4_walk_1.png": {
-  "x": 14.0,
+ "boss1/boss1_hurt_3.png": {
+  "x": -3.4,
   "y": -138.0
  },
- "hero4/hero4_walk_2.png": {
-  "x": -8.0,
-  "y": -140.0
- },
- "hero4/hero4_walk_3.png": {
-  "x": 22.0,
+ "boss1/boss1_hurt_4.png": {
+  "x": -1.2,
   "y": -139.0
  },
+ "boss1/boss1_idle_1.png": {
+  "x": -9.0,
+  "y": -146.0
+ },
+ "boss1/boss1_idle_2.png": {
+  "x": -6.5,
+  "y": -146.0
+ },
+ "boss1/boss1_idle_3.png": {
+  "x": 1.0,
+  "y": -146.0
+ },
+ "boss1/boss1_idle_4.png": {
+  "x": 0.6,
+  "y": -146.0
+ },
+ "enemy1/enemy1_attack_1.png": {
+  "x": 1.8,
+  "y": -112.0
+ },
+ "enemy1/enemy1_attack_2.png": {
+  "x": 25.1,
+  "y": -112.0
+ },
+ "enemy1/enemy1_attack_3.png": {
+  "x": 1.0,
+  "y": -112.0
+ },
+ "enemy1/enemy1_attack_4.png": {
+  "x": -1.5,
+  "y": -114.0
+ },
+ "enemy1/enemy1_death_1.png": {
+  "x": 19.0,
+  "y": -74.0
+ },
+ "enemy1/enemy1_death_2.png": {
+  "x": 13.0,
+  "y": -75.0
+ },
+ "enemy1/enemy1_death_3.png": {
+  "x": 11.0,
+  "y": -102.0
+ },
+ "enemy1/enemy1_death_4.png": {
+  "x": 6.0,
+  "y": -100.2
+ },
+ "enemy1/enemy1_hurt_1.png": {
+  "x": 5.0,
+  "y": -120.7
+ },
+ "enemy1/enemy1_hurt_2.png": {
+  "x": 15.5,
+  "y": -121.0
+ },
+ "enemy1/enemy1_hurt_3.png": {
+  "x": 1.9,
+  "y": -121.0
+ },
+ "enemy1/enemy1_hurt_4.png": {
+  "x": 6.1,
+  "y": -122.0
+ },
+ "enemy1/enemy1_idle_1.png": {
+  "x": -1.4,
+  "y": -130.2
+ },
+ "enemy1/enemy1_idle_2.png": {
+  "x": -0.4,
+  "y": -130.2
+ },
+ "enemy1/enemy1_idle_3.png": {
+  "x": 4.7,
+  "y": -130.2
+ },
+ "enemy1/enemy1_idle_4.png": {
+  "x": 9.1,
+  "y": -130.2
+ },
+ "enemy1/enemy1_walk_1.png": {
+  "x": -9.3,
+  "y": -131.2
+ },
+ "enemy1/enemy1_walk_2.png": {
+  "x": -6.2,
+  "y": -131.2
+ },
+ "enemy1/enemy1_walk_3.png": {
+  "x": 3.8,
+  "y": -131.2
+ },
+ "enemy1/enemy1_walk_4.png": {
+  "x": 9.8,
+  "y": -131.2
+ },
+ "hero1/hero1_attack_1.png": {
+  "x": -6.3,
+  "y": -92.0
+ },
+ "hero1/hero1_attack_2.png": {
+  "x": 6.4,
+  "y": -91.0
+ },
+ "hero1/hero1_attack_3.png": {
+  "x": 7.2,
+  "y": -91.0
+ },
+ "hero1/hero1_attack_4.png": {
+  "x": -8.8,
+  "y": -94.0
+ },
+ "hero1/hero1_death_1.png": {
+  "x": 14.0,
+  "y": -71.0
+ },
+ "hero1/hero1_death_2.png": {
+  "x": 0.0,
+  "y": -71.0
+ },
+ "hero1/hero1_death_3.png": {
+  "x": 15.0,
+  "y": -89.0
+ },
+ "hero1/hero1_death_4.png": {
+  "x": 11.0,
+  "y": -88.0
+ },
+ "hero1/hero1_hurt_1.png": {
+  "x": -5.8,
+  "y": -121.0
+ },
+ "hero1/hero1_hurt_2.png": {
+  "x": 12.3,
+  "y": -121.0
+ },
+ "hero1/hero1_hurt_3.png": {
+  "x": -1.6,
+  "y": -121.0
+ },
+ "hero1/hero1_hurt_4.png": {
+  "x": 5.9,
+  "y": -122.0
+ },
+ "hero1/hero1_idle_1.png": {
+  "x": -32.7,
+  "y": -147.5
+ },
+ "hero1/hero1_idle_2.png": {
+  "x": -13.2,
+  "y": -147.5
+ },
+ "hero1/hero1_idle_3.png": {
+  "x": 0.5,
+  "y": -147.5
+ },
+ "hero1/hero1_idle_4.png": {
+  "x": 4.5,
+  "y": -147.5
+ },
+ "hero1/hero1_special_1.png": {
+  "x": -0.3,
+  "y": -92.0
+ },
+ "hero1/hero1_special_2.png": {
+  "x": 10.5,
+  "y": -84.0
+ },
+ "hero1/hero1_special_3.png": {
+  "x": -12.6,
+  "y": -90.0
+ },
+ "hero1/hero1_special_4.png": {
+  "x": 2.9,
+  "y": -99.0
+ },
+ "hero1/hero1_walk_1.png": {
+  "x": -30.0,
+  "y": -133.5
+ },
+ "hero1/hero1_walk_2.png": {
+  "x": -16.0,
+  "y": -133.5
+ },
+ "hero1/hero1_walk_3.png": {
+  "x": -1.9,
+  "y": -133.5
+ },
+ "hero1/hero1_walk_4.png": {
+  "x": 13.9,
+  "y": -133.5
+ },
+ "hero2/hero2_attack_1.png": {
+  "x": -0.9,
+  "y": -108.0
+ },
+ "hero2/hero2_attack_2.png": {
+  "x": 10.1,
+  "y": -109.0
+ },
+ "hero2/hero2_attack_3.png": {
+  "x": 5.9,
+  "y": -117.0
+ },
+ "hero2/hero2_attack_4.png": {
+  "x": 6.8,
+  "y": -112.0
+ },
+ "hero2/hero2_death_1.png": {
+  "x": 9.0,
+  "y": -73.0
+ },
+ "hero2/hero2_death_2.png": {
+  "x": 17.0,
+  "y": -74.0
+ },
+ "hero2/hero2_death_3.png": {
+  "x": 19.0,
+  "y": -90.0
+ },
+ "hero2/hero2_death_4.png": {
+  "x": 20.0,
+  "y": -96.0
+ },
+ "hero2/hero2_hurt_1.png": {
+  "x": 8.6,
+  "y": -115.0
+ },
+ "hero2/hero2_hurt_2.png": {
+  "x": 10.5,
+  "y": -116.0
+ },
+ "hero2/hero2_hurt_3.png": {
+  "x": 2.6,
+  "y": -116.0
+ },
+ "hero2/hero2_hurt_4.png": {
+  "x": 13.2,
+  "y": -119.0
+ },
+ "hero2/hero2_idle_1.png": {
+  "x": 4.0,
+  "y": -142.5
+ },
+ "hero2/hero2_idle_2.png": {
+  "x": 6.9,
+  "y": -142.5
+ },
+ "hero2/hero2_idle_3.png": {
+  "x": 15.9,
+  "y": -142.5
+ },
+ "hero2/hero2_idle_4.png": {
+  "x": 21.4,
+  "y": -142.5
+ },
+ "hero2/hero2_special_1.png": {
+  "x": 0.3,
+  "y": -106.0
+ },
+ "hero2/hero2_special_2.png": {
+  "x": 12.1,
+  "y": -104.0
+ },
+ "hero2/hero2_special_3.png": {
+  "x": 5.2,
+  "y": -110.0
+ },
+ "hero2/hero2_special_4.png": {
+  "x": 18.7,
+  "y": -111.0
+ },
+ "hero2/hero2_walk_1.png": {
+  "x": -4.7,
+  "y": -134.0
+ },
+ "hero2/hero2_walk_2.png": {
+  "x": -0.4,
+  "y": -134.0
+ },
+ "hero2/hero2_walk_3.png": {
+  "x": 4.9,
+  "y": -134.0
+ },
+ "hero2/hero2_walk_4.png": {
+  "x": 19.3,
+  "y": -134.0
+ },
+ "hero3/hero3_attack_1.png": {
+  "x": 10.5,
+  "y": -136.0
+ },
+ "hero3/hero3_attack_2.png": {
+  "x": 17.5,
+  "y": -134.0
+ },
+ "hero3/hero3_attack_3.png": {
+  "x": 18.4,
+  "y": -134.0
+ },
+ "hero3/hero3_attack_4.png": {
+  "x": 11.5,
+  "y": -136.0
+ },
+ "hero3/hero3_death_1.png": {
+  "x": 11.0,
+  "y": -92.0
+ },
+ "hero3/hero3_death_2.png": {
+  "x": 16.0,
+  "y": -88.0
+ },
+ "hero3/hero3_death_3.png": {
+  "x": 7.0,
+  "y": -95.0
+ },
+ "hero3/hero3_death_4.png": {
+  "x": 9.0,
+  "y": -102.0
+ },
+ "hero3/hero3_hurt_1.png": {
+  "x": 11.7,
+  "y": -127.0
+ },
+ "hero3/hero3_hurt_2.png": {
+  "x": 19.7,
+  "y": -127.0
+ },
+ "hero3/hero3_hurt_3.png": {
+  "x": 19.1,
+  "y": -128.0
+ },
+ "hero3/hero3_hurt_4.png": {
+  "x": 14.1,
+  "y": -127.0
+ },
+ "hero3/hero3_idle_1.png": {
+  "x": -4.9,
+  "y": -149.8
+ },
+ "hero3/hero3_idle_2.png": {
+  "x": -1.7,
+  "y": -149.8
+ },
+ "hero3/hero3_idle_3.png": {
+  "x": 2.4,
+  "y": -149.8
+ },
+ "hero3/hero3_idle_4.png": {
+  "x": 15.7,
+  "y": -149.8
+ },
+ "hero3/hero3_special_1.png": {
+  "x": 17.3,
+  "y": -113.0
+ },
+ "hero3/hero3_special_2.png": {
+  "x": 17.1,
+  "y": -106.0
+ },
+ "hero3/hero3_special_3.png": {
+  "x": 27.3,
+  "y": -100.0
+ },
+ "hero3/hero3_special_4.png": {
+  "x": 10.4,
+  "y": -119.0
+ },
+ "hero3/hero3_walk_1.png": {
+  "x": 0.3,
+  "y": -134.8
+ },
+ "hero3/hero3_walk_2.png": {
+  "x": 3.7,
+  "y": -134.8
+ },
+ "hero3/hero3_walk_3.png": {
+  "x": 6.3,
+  "y": -134.8
+ },
+ "hero3/hero3_walk_4.png": {
+  "x": 12.3,
+  "y": -134.8
+ },
+ "hero4/hero4_attack_1.png": {
+  "x": 13.7,
+  "y": -81.0
+ },
+ "hero4/hero4_attack_2.png": {
+  "x": 18.6,
+  "y": -81.0
+ },
+ "hero4/hero4_attack_3.png": {
+  "x": 33.5,
+  "y": -82.0
+ },
+ "hero4/hero4_attack_4.png": {
+  "x": 15.9,
+  "y": -83.0
+ },
+ "hero4/hero4_death_1.png": {
+  "x": 14.0,
+  "y": -88.0
+ },
+ "hero4/hero4_death_2.png": {
+  "x": 15.0,
+  "y": -72.0
+ },
+ "hero4/hero4_death_3.png": {
+  "x": 16.0,
+  "y": -112.0
+ },
+ "hero4/hero4_death_4.png": {
+  "x": 10.0,
+  "y": -116.0
+ },
+ "hero4/hero4_hurt_1.png": {
+  "x": 13.2,
+  "y": -124.0
+ },
+ "hero4/hero4_hurt_2.png": {
+  "x": 5.4,
+  "y": -126.0
+ },
+ "hero4/hero4_hurt_3.png": {
+  "x": 20.5,
+  "y": -128.0
+ },
+ "hero4/hero4_hurt_4.png": {
+  "x": 18.2,
+  "y": -128.0
+ },
+ "hero4/hero4_idle_1.png": {
+  "x": 5.6,
+  "y": -139.0
+ },
+ "hero4/hero4_idle_2.png": {
+  "x": 9.4,
+  "y": -139.0
+ },
+ "hero4/hero4_idle_3.png": {
+  "x": 17.2,
+  "y": -139.0
+ },
+ "hero4/hero4_idle_4.png": {
+  "x": 22.4,
+  "y": -139.0
+ },
+ "hero4/hero4_special_1.png": {
+  "x": 3.8,
+  "y": -103.0
+ },
+ "hero4/hero4_special_2.png": {
+  "x": -6.3,
+  "y": -79.0
+ },
+ "hero4/hero4_special_3.png": {
+  "x": 15.0,
+  "y": -93.0
+ },
+ "hero4/hero4_special_4.png": {
+  "x": 8.3,
+  "y": -119.5
+ },
+ "hero4/hero4_walk_1.png": {
+  "x": -11.2,
+  "y": -136.8
+ },
+ "hero4/hero4_walk_2.png": {
+  "x": -5.6,
+  "y": -136.8
+ },
+ "hero4/hero4_walk_3.png": {
+  "x": 7.9,
+  "y": -136.8
+ },
  "hero4/hero4_walk_4.png": {
-  "x": 26.0,
-  "y": -140.0
+  "x": 26.5,
+  "y": -136.8
  }
 }

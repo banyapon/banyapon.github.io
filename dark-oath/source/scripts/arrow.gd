@@ -1,45 +1,80 @@
 extends Node2D
-## Arrow fired by the bow hero. Sorted at the shooter's depth; drawn at chest height.
+## Long-range arrow fired by Sera (Ashbow) with translucent Alpha wake trail.
 
 var game: Node
 var dir := 1.0
-var speed := 720.0
-var dmg := 12.0
+var speed := 820.0
+var dmg := 13.5
 var team := 0
 var depth := 0.5
-var life := 1.2
+var life := 1.45
+var max_life := 1.45
+var pierce := 0
 var shooter: Node = null
-var _hit := false
+var _hit_ids: Array = []
+var _trail_len := 0.0
+
 
 func _process(delta: float) -> void:
-	if game == null or game.phase != "play" or game.hitstop > 0.0:
+	if game == null or game.phase != "play" or game.paused or game.hitstop > 0.0:
 		queue_redraw()
 		return
-	position.x += dir * speed * delta
+	var step := dir * speed * delta
+	position.x += step
+	_trail_len = minf(_trail_len + absf(step), 118.0)
 	life -= delta
-	if life <= 0.0 or position.x < game.play_left - 80.0 or position.x > game.play_right + 80.0:
+	if life <= 0.0 or position.x < game.play_left - 90.0 or position.x > game.play_right + 90.0:
 		queue_free()
 		return
 	for fighter in game.fighters:
 		if fighter.team == team or fighter.dead or fighter.iframe > 0.0:
 			continue
+		if fighter in _hit_ids:
+			continue
 		if absf(float(fighter.depth) - depth) > 0.13:
 			continue
-		if absf(float(fighter.pos_x) - position.x) < 34.0:
-			_hit = true
+		if absf(float(fighter.pos_x) - position.x) < 38.0:
+			_hit_ids.append(fighter)
 			fighter.take_damage(dmg, shooter)
-			if shooter and shooter.team == 0 and not shooter.is_recruit:
+			if shooter and is_instance_valid(shooter) and shooter.team == 0 and not shooter.is_recruit:
 				shooter.meter = minf(float(shooter.meter) + 10.0, 100.0)
 			game.note_hit(fighter, false)
-			queue_free()
-			return
+			if pierce <= 0:
+				queue_free()
+				return
+			pierce -= 1
+			dmg *= 0.82
 	queue_redraw()
 
 
 func _draw() -> void:
-	var tip := Vector2(20.0 * dir, -82.0)
-	var tail := Vector2(-18.0 * dir, -82.0)
-	draw_line(tail, tip, Color(0.85, 0.9, 1.0, 0.95), 3.0)
-	draw_line(tip, tip + Vector2(-9.0 * dir, -5.0), Color(0.65, 0.82, 1.0), 2.0)
-	draw_line(tip, tip + Vector2(-9.0 * dir, 5.0), Color(0.65, 0.82, 1.0), 2.0)
-	draw_circle(tip, 2.4, Color(0.8, 0.95, 1.0, 0.9))
+	var am := float(game.fx_alpha_mul) if (game and "fx_alpha_mul" in game) else 1.0
+	var fade := clampf(life / 0.22, 0.0, 1.0)
+	var y := -82.0
+	var tip := Vector2(22.0 * dir, y)
+	var tail := Vector2(-18.0 * dir, y)
+	var wake_end := Vector2(-(_trail_len + 18.0) * dir, y)
+
+	# Soft translucent alpha ribbon wake
+	if _trail_len > 6.0 and am > 0.05:
+		var outer := PackedVector2Array([
+			tip + Vector2(0, -2.0),
+			tail + Vector2(0, -8.5),
+			wake_end,
+			tail + Vector2(0, 8.5),
+			tip + Vector2(0, 2.0),
+		])
+		draw_colored_polygon(outer, Color(0.38, 0.90, 0.86, 0.22 * fade * am))
+		var inner := PackedVector2Array([
+			tip,
+			tail + Vector2(0, -3.5),
+			Vector2(-(_trail_len * 0.68 + 18.0) * dir, y),
+			tail + Vector2(0, 3.5),
+		])
+		draw_colored_polygon(inner, Color(0.72, 0.98, 0.96, 0.42 * fade * am))
+		draw_circle(tip, 9.0, Color(0.45, 0.95, 0.90, 0.24 * fade * am))
+
+	draw_line(tail, tip, Color(0.88, 0.98, 1.0, 0.95 * fade), 3.0)
+	draw_line(tip, tip + Vector2(-10.0 * dir, -5.5), Color(0.58, 0.95, 0.92, 0.9 * fade), 2.2)
+	draw_line(tip, tip + Vector2(-10.0 * dir, 5.5), Color(0.58, 0.95, 0.92, 0.9 * fade), 2.2)
+	draw_circle(tip, 3.0, Color(0.86, 1.0, 0.98, 0.95 * fade))

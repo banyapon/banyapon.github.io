@@ -1,0 +1,126 @@
+{
+  "validator": "Khronos glTF Validator",
+  "optimization": "glTF Transform 4.5.1 dedup + prune",
+  "files": [
+    {
+      "file": "bridge-grate-6m.glb",
+      "bytes": 707412,
+      "originalBytes": 707412,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "ground-grate-4m.glb",
+      "bytes": 637356,
+      "originalBytes": 637356,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "ground-panel-4m.glb",
+      "bytes": 637352,
+      "originalBytes": 637352,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "ground-road-4m.glb",
+      "bytes": 642416,
+      "originalBytes": 642416,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "level-03.glb",
+      "bytes": 1754076,
+      "originalBytes": 1754076,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "platform-blue-3m.glb",
+      "bytes": 617348,
+      "originalBytes": 617348,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "platform-grate-3m.glb",
+      "bytes": 617348,
+      "originalBytes": 617348,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "platform-green-3m.glb",
+      "bytes": 617348,
+      "originalBytes": 617348,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "platform-small-2m.glb",
+      "bytes": 587320,
+      "originalBytes": 587320,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "platform-yellow-3m.glb",
+      "bytes": 617352,
+      "originalBytes": 617352,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "prop-carousel.glb",
+      "bytes": 505816,
+      "originalBytes": 505816,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "prop-ferris.glb",
+      "bytes": 584408,
+      "originalBytes": 584408,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "ramp-road-4m.glb",
+      "bytes": 642408,
+      "originalBytes": 642408,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "support-pillar-2m.glb",
+      "bytes": 487256,
+      "originalBytes": 487256,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "file": "wall-panel-2m.glb",
+      "bytes": 487232,
+      "originalBytes": 487232,
+      "errors": 0,
+      "warnings": 0,
+      "messages": []
+    }
+  ]
+}

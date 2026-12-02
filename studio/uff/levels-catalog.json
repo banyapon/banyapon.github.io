@@ -1,0 +1,66 @@
+[
+  {
+    "number": 2,
+    "folder": "level-02-neo-ayutthaya",
+    "title": "อยุธยาไฮเทค",
+    "label": "NEO AYUTTHAYA",
+    "module_count": 14,
+    "length": 62.5
+  },
+  {
+    "number": 3,
+    "folder": "level-03-amusement-park",
+    "title": "สวนสนุกแห่งอนาคต",
+    "label": "NEON FUNFAIR",
+    "module_count": 14,
+    "length": 66.6
+  },
+  {
+    "number": 4,
+    "folder": "level-04-street-foods",
+    "title": "ตลาด Street Foods",
+    "label": "STREET FOOD DISTRICT",
+    "module_count": 15,
+    "length": 70.7
+  },
+  {
+    "number": 5,
+    "folder": "level-05-bio-forest",
+    "title": "ป่าไบโอเทค",
+    "label": "BIO FOREST",
+    "module_count": 15,
+    "length": 74.8
+  },
+  {
+    "number": 6,
+    "folder": "level-06-military-base",
+    "title": "ฐานทัพ",
+    "label": "SECURITY BASE",
+    "module_count": 15,
+    "length": 78.9
+  },
+  {
+    "number": 7,
+    "folder": "level-07-industrial-docks",
+    "title": "ท่าเรืออุตสาหกรรมลับ",
+    "label": "SHADOW DOCKS",
+    "module_count": 15,
+    "length": 84.5
+  },
+  {
+    "number": 8,
+    "folder": "level-08-secret-laboratory",
+    "title": "แล็บลับองค์กรร้าย",
+    "label": "COVERT LAB",
+    "module_count": 15,
+    "length": 88.6
+  },
+  {
+    "number": 9,
+    "folder": "level-09-villain-core",
+    "title": "ป้อมแกนกลางองค์กรร้าย",
+    "label": "SYNDICATE CORE",
+    "module_count": 15,
+    "length": 92.8
+  }
+]

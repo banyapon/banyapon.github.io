@@ -1,0 +1,272 @@
+{
+  "source": {
+    "blender": "5.1.2",
+    "checks": {
+      "packedAtlas": true,
+      "proceduralMaterials": true,
+      "moduleCount": true,
+      "embeddedSource": true,
+      "liveGeometryNodes": true,
+      "geometryNodesUV": true
+    },
+    "samples": [
+      {
+        "count": 2,
+        "vertices": 2304,
+        "uv_layers": 1
+      },
+      {
+        "count": 7,
+        "vertices": 8064,
+        "uv_layers": 1
+      }
+    ]
+  },
+  "preview": {
+    "browser": "Microsoft Edge / Playwright",
+    "checks": {
+      "imagesLoaded": true,
+      "runRight": true,
+      "runLeft": true,
+      "ramps": true,
+      "gaps": true,
+      "respawn": true,
+      "mobileLayout": true,
+      "mobileInput": true,
+      "noRuntimeErrors": true
+    },
+    "errors": [],
+    "ramps": [
+      {
+        "x": 16,
+        "passed": true,
+        "state": {
+          "x": 18.40249999999999,
+          "y": 1,
+          "vx": 0,
+          "vy": 0,
+          "grounded": true,
+          "facing": 1,
+          "coyote": 0.1,
+          "jumpBuffer": 0
+        }
+      },
+      {
+        "x": 41.5,
+        "passed": true,
+        "state": {
+          "x": 43.90400000005957,
+          "y": 2,
+          "vx": 0,
+          "vy": 0,
+          "grounded": true,
+          "facing": 1,
+          "coyote": 0.1,
+          "jumpBuffer": 0
+        }
+      }
+    ],
+    "gaps": [
+      {
+        "left": 30,
+        "right": 31.5,
+        "passed": true,
+        "state": {
+          "x": 32.21650000005959,
+          "y": 1,
+          "vx": 0,
+          "vy": 0,
+          "grounded": true,
+          "facing": 1,
+          "coyote": 0.1,
+          "jumpBuffer": 0
+        }
+      },
+      {
+        "left": 55.5,
+        "right": 57,
+        "passed": true,
+        "state": {
+          "x": 57.7170000001788,
+          "y": 2,
+          "vx": 0,
+          "vy": 0,
+          "grounded": true,
+          "facing": 1,
+          "coyote": 0.1,
+          "jumpBuffer": 0
+        }
+      },
+      {
+        "left": 77,
+        "right": 78.5,
+        "passed": true,
+        "state": {
+          "x": 79.21700000017873,
+          "y": 2,
+          "vx": 0,
+          "vy": 0,
+          "grounded": true,
+          "facing": 1,
+          "coyote": 0.1,
+          "jumpBuffer": 0
+        }
+      }
+    ]
+  },
+  "validation": {
+    "validator": "Khronos glTF Validator",
+    "optimization": "glTF Transform 4.5.1 dedup + prune",
+    "files": [
+      {
+        "file": "bridge-grate-6m.glb",
+        "bytes": 699340,
+        "originalBytes": 699340,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "ground-grate-4m.glb",
+        "bytes": 629284,
+        "originalBytes": 629284,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "ground-panel-4m.glb",
+        "bytes": 629280,
+        "originalBytes": 629280,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "ground-road-4m.glb",
+        "bytes": 634344,
+        "originalBytes": 634344,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "level-07.glb",
+        "bytes": 1840928,
+        "originalBytes": 1840928,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "platform-blue-3m.glb",
+        "bytes": 609276,
+        "originalBytes": 609276,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "platform-grate-3m.glb",
+        "bytes": 609276,
+        "originalBytes": 609276,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "platform-green-3m.glb",
+        "bytes": 609276,
+        "originalBytes": 609276,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "platform-small-2m.glb",
+        "bytes": 579248,
+        "originalBytes": 579248,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "platform-yellow-3m.glb",
+        "bytes": 609280,
+        "originalBytes": 609280,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "prop-container.glb",
+        "bytes": 492492,
+        "originalBytes": 492492,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "prop-crane.glb",
+        "bytes": 482664,
+        "originalBytes": 482664,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "prop-pipes.glb",
+        "bytes": 641640,
+        "originalBytes": 641640,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "ramp-road-4m.glb",
+        "bytes": 634336,
+        "originalBytes": 634336,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "support-pillar-2m.glb",
+        "bytes": 479184,
+        "originalBytes": 479184,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      },
+      {
+        "file": "wall-panel-2m.glb",
+        "bytes": 479160,
+        "originalBytes": 479160,
+        "errors": 0,
+        "warnings": 0,
+        "messages": []
+      }
+    ]
+  },
+  "sprites": {
+    "far": {
+      "size": [
+        2164,
+        727
+      ],
+      "mode": "RGB",
+      "alpha": null
+    },
+    "near": {
+      "size": [
+        2172,
+        724
+      ],
+      "mode": "RGBA",
+      "alpha": [
+        0,
+        255
+      ]
+    }
+  }
+}

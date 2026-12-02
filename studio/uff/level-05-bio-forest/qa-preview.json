@@ -1,0 +1,77 @@
+{
+  "browser": "Microsoft Edge / Playwright",
+  "checks": {
+    "imagesLoaded": true,
+    "runRight": true,
+    "runLeft": true,
+    "ramps": true,
+    "gaps": true,
+    "respawn": true,
+    "mobileLayout": true,
+    "mobileInput": true,
+    "noRuntimeErrors": true
+  },
+  "errors": [],
+  "ramps": [
+    {
+      "x": 16,
+      "passed": true,
+      "state": {
+        "x": 18.40349999994039,
+        "y": 1,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facing": 1,
+        "coyote": 0.1,
+        "jumpBuffer": 0
+      }
+    },
+    {
+      "x": 41.4,
+      "passed": true,
+      "state": {
+        "x": 43.80199999988077,
+        "y": 2,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facing": 1,
+        "coyote": 0.1,
+        "jumpBuffer": 0
+      }
+    }
+  ],
+  "gaps": [
+    {
+      "left": 30,
+      "right": 31.4,
+      "passed": true,
+      "state": {
+        "x": 32.11299999982118,
+        "y": 1,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facing": 1,
+        "coyote": 0.1,
+        "jumpBuffer": 0
+      }
+    },
+    {
+      "left": 55.4,
+      "right": 56.8,
+      "passed": true,
+      "state": {
+        "x": 57.51199999988078,
+        "y": 2,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facing": 1,
+        "coyote": 0.1,
+        "jumpBuffer": 0
+      }
+    }
+  ]
+}

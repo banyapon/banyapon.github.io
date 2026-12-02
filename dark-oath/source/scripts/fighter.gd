@@ -1,6 +1,7 @@
 extends Node2D
 ## One combatant: hero, companion, recruited soldier, enemy, or the boss.
-## Feet are the origin. Sprite frames are offset so the foot anchor stays planted.
+## Spine-centered & foot-planted anchors with smooth velocity, distinct weapon ranges,
+## anti-clustering tactical positioning, and translucent Alpha combat effects.
 
 const Anchors = preload("res://scripts/anchors.gd")
 
@@ -13,13 +14,51 @@ const ANIMS := {
 	"boss1": ["idle", "attack", "hurt", "death"],
 }
 
+const PING_PONG_WALK := {
+	"hero1": true,
+	"hero3": true,
+	"enemy1": true,
+}
+
+const PING_PONG_SEQ := [0, 1, 2, 3, 2, 1]
+
 const STATS := {
-	"hero1": {"name": "Kael", "title": "Oathblade", "hp": 150.0, "dmg": 15.0, "speed": 250.0, "reach": 124.0, "scale": 0.50, "kind": "sword", "combo": 3},
-	"hero2": {"name": "Brynn", "title": "Warhammer", "hp": 190.0, "dmg": 26.0, "speed": 200.0, "reach": 136.0, "scale": 0.52, "kind": "hammer", "combo": 2},
-	"hero3": {"name": "Sera", "title": "Ashbow", "hp": 120.0, "dmg": 13.0, "speed": 235.0, "reach": 64.0, "scale": 0.50, "kind": "bow", "combo": 1},
-	"hero4": {"name": "Doran", "title": "Spear", "hp": 140.0, "dmg": 17.0, "speed": 230.0, "reach": 168.0, "scale": 0.50, "kind": "spear", "combo": 3},
-	"enemy1": {"name": "Ashblade", "title": "Soldier", "hp": 58.0, "dmg": 9.0, "speed": 155.0, "reach": 112.0, "scale": 0.47, "kind": "axe", "combo": 1},
-	"boss1": {"name": "Malrec", "title": "Warlord", "hp": 860.0, "dmg": 28.0, "speed": 125.0, "reach": 220.0, "scale": 0.68, "kind": "boss", "combo": 1},
+	"hero1": {
+		"name": "Kael", "title": "Oathblade", "range_tag": "Mid · 162",
+		"hp": 155.0, "dmg": 15.5, "speed": 250.0,
+		"reach": 162.0, "engage_min": 102.0, "engage_max": 144.0, "depth_slop": 0.16,
+		"scale": 0.50, "kind": "sword", "combo": 3, "aura": Color(0.48, 0.82, 1.0),
+	},
+	"hero2": {
+		"name": "Brynn", "title": "Warhammer", "range_tag": "Close AoE · 114",
+		"hp": 205.0, "dmg": 26.0, "speed": 202.0,
+		"reach": 114.0, "engage_min": 64.0, "engage_max": 98.0, "depth_slop": 0.23,
+		"scale": 0.52, "kind": "hammer", "combo": 2, "aura": Color(1.0, 0.64, 0.28),
+	},
+	"hero3": {
+		"name": "Sera", "title": "Ashbow", "range_tag": "Ranged · 480",
+		"hp": 122.0, "dmg": 13.5, "speed": 240.0,
+		"reach": 480.0, "engage_min": 255.0, "engage_max": 430.0, "depth_slop": 0.13,
+		"scale": 0.50, "kind": "bow", "combo": 1, "aura": Color(0.42, 0.95, 0.88),
+	},
+	"hero4": {
+		"name": "Doran", "title": "Spear", "range_tag": "Long · 252",
+		"hp": 145.0, "dmg": 17.5, "speed": 232.0,
+		"reach": 252.0, "engage_min": 168.0, "engage_max": 228.0, "depth_slop": 0.14,
+		"scale": 0.50, "kind": "spear", "combo": 3, "aura": Color(0.60, 1.0, 0.72),
+	},
+	"enemy1": {
+		"name": "Ashblade", "title": "Soldier", "range_tag": "Melee · 124",
+		"hp": 58.0, "dmg": 9.0, "speed": 156.0,
+		"reach": 124.0, "engage_min": 78.0, "engage_max": 108.0, "depth_slop": 0.15,
+		"scale": 0.47, "kind": "axe", "combo": 1, "aura": Color(1.0, 0.36, 0.22),
+	},
+	"boss1": {
+		"name": "Malrec", "title": "Warlord", "range_tag": "Colossal · 236",
+		"hp": 880.0, "dmg": 28.0, "speed": 128.0,
+		"reach": 236.0, "engage_min": 128.0, "engage_max": 196.0, "depth_slop": 0.22,
+		"scale": 0.68, "kind": "boss", "combo": 1, "aura": Color(1.0, 0.24, 0.16),
+	},
 }
 
 enum State { IDLE, WALK, ATTACK, SPECIAL, HURT, DEAD }
@@ -37,14 +76,19 @@ var facing := 1.0
 
 var display_name := "Kael"
 var title := ""
+var range_tag := ""
 var max_hp := 100.0
 var hp := 100.0
 var dmg := 10.0
 var speed := 200.0
-var reach := 100.0
+var reach := 120.0
+var engage_min := 80.0
+var engage_max := 110.0
+var depth_slop := 0.16
 var base_scale := 0.5
 var kind := "sword"
 var combo_max := 1
+var aura_color := Color(0.55, 0.82, 1.0)
 var meter := 0.0
 var dead := false
 var portrait: Texture2D
@@ -54,8 +98,15 @@ var iframe := 0.0
 var attack_cd := 0.0
 var flash := 0.0
 var life_t := 0.0
-var walk_phase := 0.0
 var knock_v := 0.0
+
+var _vel_x := 0.0
+var _vel_d := 0.0
+var _move_mag := 0.0
+var _idle_hold := 0.0
+var _turn_cd := 0.0
+var _lane_bias := 0.0
+var _flank_pref := -1.0
 
 var _attack_t := 0.0
 var _attack_dur := 0.5
@@ -63,6 +114,7 @@ var _hit_done := false
 var _lunge_prev := 0.0
 var combo_step := 0
 var _combo_queued := false
+var _ghost_cd := 0.0
 
 var _special_t := 0.0
 var _special_dur := 0.72
@@ -71,37 +123,61 @@ var _special_hits := 0
 var _hurt_t := 0.0
 var _anim := "idle"
 var _anim_t := 0.0
+var _walk_cycle_t := 0.0
+var _cur_anim_scale := 1.0
+var _vis_bob := 0.0
 var _sprite: Sprite2D
 var _frames := {}
 var _ready_done := false
 
 var _boss_phase := "approach"
 var _boss_t := 0.0
+var _boss_dur := 0.8
 var _boss_kind := "slam"
 var _boss_pattern := 0
 var _target: Node = null
 var _think := 0.0
+var _hit_this: Array = []
 
 static var _library := {}
+static var _spawn_serial := 0
 
 
 func _ready() -> void:
 	var stats: Dictionary = STATS[char_id]
 	display_name = stats["name"]
 	title = stats["title"]
+	range_tag = stats["range_tag"]
 	max_hp = float(stats["hp"])
 	hp = max_hp
 	dmg = float(stats["dmg"])
 	speed = float(stats["speed"])
 	reach = float(stats["reach"])
+	engage_min = float(stats["engage_min"])
+	engage_max = float(stats["engage_max"])
+	depth_slop = float(stats["depth_slop"])
 	base_scale = float(stats["scale"])
 	kind = stats["kind"]
 	combo_max = int(stats["combo"])
+	aura_color = stats["aura"]
+
+	_spawn_serial += 1
+	var slot_idx := hero_index if hero_index >= 0 else (_spawn_serial % 5)
+	var biases := [-0.055, 0.052, -0.026, 0.028, 0.0]
+	_lane_bias = float(biases[slot_idx % biases.size()])
+	_flank_pref = -1.0 if (slot_idx % 2 == 0) else 1.0
+	_walk_cycle_t = randf() * 2.0
+
 	if char_id == "enemy1":
 		max_hp *= randf_range(0.9, 1.15)
 		hp = max_hp
-		speed *= randf_range(0.92, 1.1)
-		attack_cd = randf_range(0.1, 0.7)
+		speed *= randf_range(0.92, 1.08)
+		var r_mul := randf_range(0.92, 1.10)
+		reach *= r_mul
+		engage_min *= r_mul
+		engage_max *= r_mul
+		attack_cd = randf_range(0.15, 0.65)
+
 	_ensure_library()
 	_frames = _library[char_id]
 	_sprite = Sprite2D.new()
@@ -114,22 +190,34 @@ func _ready() -> void:
 	atlas.region = Rect2(58, 6, 164, 236)
 	portrait = atlas
 	_ready_done = true
-	_sync()
+	_animate(0.0)
+	_sync(1.0)
+
+
+func get_target() -> Node:
+	return _target
 
 
 func _process(delta: float) -> void:
 	if not _ready_done or game == null:
 		return
 	delta = minf(delta, 0.033)
-	if game.hitstop > 0.0 or game.phase != "play":
-		_animate(delta if game.phase != "play" else 0.0)
-		_sync()
+	if game.paused:
 		queue_redraw()
 		return
+	if game.hitstop > 0.0 or game.phase != "play":
+		_animate(delta if game.phase != "play" else 0.0)
+		_sync(delta)
+		queue_redraw()
+		return
+
 	life_t += delta
 	iframe = maxf(iframe - delta, 0.0)
 	attack_cd = maxf(attack_cd - delta, 0.0)
 	flash = maxf(flash - delta, 0.0)
+	_turn_cd = maxf(_turn_cd - delta, 0.0)
+	_ghost_cd = maxf(_ghost_cd - delta, 0.0)
+
 	match state:
 		State.IDLE, State.WALK:
 			if is_player:
@@ -139,21 +227,30 @@ func _process(delta: float) -> void:
 			else:
 				_ai(delta)
 		State.ATTACK:
+			_vel_x = move_toward(_vel_x, 0.0, speed * 9.0 * delta)
+			_vel_d = move_toward(_vel_d, 0.0, 4.5 * delta)
 			_tick_attack(delta)
 		State.SPECIAL:
+			_vel_x = move_toward(_vel_x, 0.0, speed * 9.0 * delta)
+			_vel_d = move_toward(_vel_d, 0.0, 4.5 * delta)
 			_tick_special(delta)
 		State.HURT:
+			_vel_x = move_toward(_vel_x, 0.0, speed * 8.0 * delta)
+			_vel_d = move_toward(_vel_d, 0.0, 4.5 * delta)
 			_tick_hurt(delta)
 		State.DEAD:
-			pass
+			_vel_x = 0.0
+			_vel_d = 0.0
+
 	if state != State.DEAD:
 		_separate(delta)
 		pos_x += knock_v * delta
-		knock_v = move_toward(knock_v, 0.0, delta * 420.0)
+		knock_v = move_toward(knock_v, 0.0, delta * 460.0)
 		pos_x = clampf(pos_x, game.play_left, game.play_right)
-		depth = clampf(depth, 0.04, 0.96)
+		depth = clampf(depth, 0.05, 0.95)
+
 	_animate(delta)
-	_sync()
+	_sync(delta)
 	queue_redraw()
 
 
@@ -162,8 +259,8 @@ func take_damage(amount: float, from: Node) -> void:
 		return
 	var armored := is_boss and (_boss_phase == "telegraph" or _boss_phase == "strike")
 	hp -= amount
-	flash = 0.1
-	game.fx.text(position, str(int(round(amount))), Color(1.0, 0.86, 0.55) if team == 1 else Color(1.0, 0.45, 0.4))
+	flash = 0.11
+	game.fx.text(position, str(int(round(amount))), Color(1.0, 0.88, 0.56) if team == 1 else Color(1.0, 0.45, 0.4))
 	if team == 0 and not is_recruit:
 		meter = minf(meter + 6.0, 100.0)
 	if hp <= 0.0:
@@ -176,14 +273,19 @@ func take_damage(amount: float, from: Node) -> void:
 	iframe = 0.42 if team == 0 and not is_recruit else 0.16
 	game.sfx.play("hurt")
 	if from:
-		var dir := signf(pos_x - from.pos_x)
+		var dir := signf(pos_x - float(from.pos_x))
 		if dir == 0.0:
 			dir = -facing
-		knock_v = dir * (40.0 if is_boss else 110.0)
+		var push := 42.0 if is_boss else 125.0
+		if from.kind == "hammer":
+			push *= 1.35
+		elif from.kind == "spear":
+			push *= 1.15
+		knock_v = dir * push
 	if armored or state == State.SPECIAL:
 		return
 	state = State.HURT
-	_hurt_t = 0.16 if is_boss else 0.30
+	_hurt_t = 0.16 if is_boss else 0.28
 	combo_step = 0
 	_combo_queued = false
 	_set_anim("hurt")
@@ -192,17 +294,19 @@ func take_damage(amount: float, from: Node) -> void:
 func become_recruit() -> void:
 	team = 0
 	is_recruit = true
-	max_hp = 48.0
+	max_hp = 52.0
 	hp = max_hp
-	dmg = maxf(7.0, dmg * 0.6)
-	speed *= 0.92
+	dmg = maxf(7.0, dmg * 0.65)
+	speed *= 0.94
+	aura_color = Color(0.48, 0.78, 1.0)
 	state = State.IDLE
 	iframe = 0.7
-	modulate = Color(0.58, 0.76, 1.08)
+	modulate = Color(0.66, 0.82, 1.08)
 	_set_anim("idle")
+	game.fx.aura_burst(position, Color(0.55, 0.85, 1.0), 95.0)
 	game.fx.text(position + Vector2(-36, -20), "SURRENDERS", Color(0.62, 0.86, 1.0))
 	game.sfx.play("recruit")
-	game.banner("An Ashblade kneels — a weak ally joins")
+	game.banner("An Ashblade kneels — an ally joins")
 	game.mark_recruit()
 
 
@@ -213,8 +317,9 @@ func die() -> void:
 	hp = 0.0
 	state = State.DEAD
 	_set_anim("death")
-	game.fx.spark(position, Color(1.0, 0.4, 0.25) if team == 1 else Color(0.7, 0.8, 1.0))
+	game.fx.spark(position, Color(1.0, 0.4, 0.25) if team == 1 else Color(0.7, 0.82, 1.0), true)
 	if is_boss:
+		game.fx.aura_burst(position, Color(1.0, 0.28, 0.14), 210.0)
 		game.sfx.play("boom")
 		game.add_shake(16.0)
 		game.on_boss_dead()
@@ -226,8 +331,8 @@ func die() -> void:
 
 func _player(delta: float) -> void:
 	var move: Vector2 = game.read_move()
-	_move(move.x, move.y, delta, 1.0)
-	if move.x != 0.0:
+	_move_smooth(move.x, move.y, delta, 1.0)
+	if absf(move.x) > 0.18:
 		facing = signf(move.x)
 	if game.consume_special() and meter >= 100.0:
 		start_special()
@@ -242,54 +347,180 @@ func _player(delta: float) -> void:
 func _ai(delta: float) -> void:
 	_think -= delta
 	if _think <= 0.0:
-		_think = 0.18
+		_think = randf_range(0.16, 0.26)
 		_target = _pick_target()
 	var foe = _target
 	if foe == null or not is_instance_valid(foe) or foe.dead or foe.team == team:
+		_target = null
 		if team == 0:
 			_follow_player(delta)
 		else:
-			_move(0.0, 0.0, delta, 1.0)
+			_move_smooth(0.0, 0.0, delta, 1.0)
 		return
-	var dx := float(foe.pos_x) - pos_x
-	var dd := float(foe.depth) - depth
-	var close := absf(dx) < reach * 0.78 and absf(dd) < 0.12
-	if close and attack_cd <= 0.0 and state != State.ATTACK:
-		facing = signf(dx) if absf(dx) > 6.0 else facing
+
+	var foe_x := float(foe.pos_x)
+	var foe_d := float(foe.depth)
+	var dx := foe_x - pos_x
+	var abs_dx := absf(dx)
+	var target_d := clampf(foe_d + _lane_bias, 0.07, 0.93)
+	var dd := target_d - depth
+	var raw_dd := absf(foe_d - depth)
+
+	# Ranged archer kiting & firing lane logic
+	if kind == "bow":
+		var nearest := _nearest_enemy_dist()
+		var dir_x := 0.0
+		var dir_d := 0.0
+		if nearest.x < engage_min:
+			var away := -signf(nearest.y)
+			if away == 0.0:
+				away = -1.0 if pos_x > (game.play_left + game.play_right) * 0.5 else 1.0
+			# If backed near a wall, slip vertically & dash to open side instead of corner-trapping
+			if (away < 0.0 and pos_x < game.play_left + 95.0) or (away > 0.0 and pos_x > game.play_right - 95.0):
+				dir_x = -away * 0.65
+				dir_d = 1.0 if depth < 0.5 else -1.0
+			else:
+				dir_x = away
+				dir_d = clampf(dd * 4.2, -1.0, 1.0)
+		elif abs_dx > engage_max:
+			dir_x = signf(dx)
+			dir_d = clampf(dd * 4.2, -1.0, 1.0)
+		else:
+			if absf(dd) > 0.032:
+				dir_d = clampf(dd * 4.5, -0.85, 0.85)
+		_move_smooth(dir_x, dir_d, delta, 0.94)
+		if dir_x != 0.0 and _turn_cd <= 0.0:
+			_set_ai_facing(signf(dir_x))
+		elif abs_dx > 18.0 and dir_x == 0.0:
+			_set_ai_facing(signf(dx))
+		if abs_dx <= reach and abs_dx >= 110.0 and raw_dd < depth_slop and attack_cd <= 0.0:
+			facing = signf(dx) if abs_dx > 8.0 else facing
+			if meter >= 100.0 and randf() < 0.55:
+				start_special()
+			else:
+				start_attack()
+				attack_cd = randf_range(0.52, 0.78)
+		return
+
+	# Melee / Polearm tactical flank & distinct standoff range
+	var side := _desired_side(foe)
+	var desired_dist := (engage_min + engage_max) * 0.5
+	var goal_x := clampf(foe_x + side * desired_dist, game.play_left + 28.0, game.play_right - 28.0)
+	var to_goal_x := goal_x - pos_x
+
+	var in_strike_x := abs_dx >= engage_min * 0.72 and abs_dx <= engage_max * 1.04
+	var in_strike_d := raw_dd < depth_slop * 0.82
+	if in_strike_x and in_strike_d and attack_cd <= 0.0 and state != State.ATTACK:
+		if abs_dx > 8.0:
+			facing = signf(dx)
 		if team == 0 and not is_recruit and meter >= 100.0 and randf() < 0.55:
 			start_special()
 		else:
 			start_attack()
-			attack_cd = randf_range(0.48, 0.75) if team == 0 else randf_range(0.7, 1.15)
+			attack_cd = randf_range(0.50, 0.80) if team == 0 else randf_range(0.78, 1.25)
 		return
-	var dir_x := 0.0
-	if absf(dx) > reach * 0.72:
-		dir_x = signf(dx)
-	elif absf(dx) < 36.0:
-		dir_x = -signf(dx if dx != 0.0 else facing)
-	var dir_d := clampf(dd * 5.0, -1.0, 1.0)
-	_move(dir_x, dir_d, delta, 0.92 if team == 0 else 0.82)
-	if dir_x != 0.0:
-		facing = signf(dir_x)
+
+	var move_x := 0.0
+	if absf(to_goal_x) > 22.0:
+		move_x = clampf(to_goal_x / 52.0, -1.0, 1.0)
+	elif abs_dx < engage_min * 0.82:
+		move_x = -signf(dx if abs_dx > 2.0 else facing) * 0.85
+
+	var move_d := 0.0
+	if absf(dd) > 0.032:
+		move_d = clampf(dd * 4.6, -1.0, 1.0)
+
+	_move_smooth(move_x, move_d, delta, 0.90 if team == 0 else 0.82)
+	if absf(move_x) > 0.35:
+		_set_ai_facing(signf(move_x))
+	elif abs_dx > 16.0:
+		_set_ai_facing(signf(dx))
+
+
+func _nearest_enemy_dist() -> Vector2:
+	var best_d := 1.0e9
+	var best_dx := 0.0
+	for other in game.fighters:
+		if other == self or other.dead or other.team == team:
+			continue
+		var dx := float(other.pos_x) - pos_x
+		var d := absf(dx) + absf(float(other.depth) - depth) * 190.0
+		if d < best_d:
+			best_d = d
+			best_dx = dx
+	return Vector2(best_d, best_dx)
+
+
+func _desired_side(foe: Node) -> float:
+	var foe_x := float(foe.pos_x)
+	# Long-range spear prefers staying on the party side rather than running past enemies
+	if kind == "spear":
+		var natural := -1.0 if pos_x <= foe_x else 1.0
+		if natural < 0.0 and foe_x - engage_max < game.play_left + 20.0:
+			return 1.0
+		if natural > 0.0 and foe_x + engage_max > game.play_right - 20.0:
+			return -1.0
+		return natural
+
+	var left_allies := 0
+	var right_allies := 0
+	for other in game.fighters:
+		if other == self or other.dead or other.team != team:
+			continue
+		if other.has_method("get_target") and other.get_target() == foe:
+			if float(other.pos_x) <= foe_x:
+				left_allies += 1
+			else:
+				right_allies += 1
+	var cur_side := -1.0 if pos_x <= foe_x else 1.0
+	var want := cur_side
+	if cur_side < 0.0 and left_allies >= 1 and right_allies == 0:
+		want = 1.0
+	elif cur_side > 0.0 and right_allies >= 1 and left_allies == 0:
+		want = -1.0
+	elif left_allies == right_allies and absf(pos_x - foe_x) < 28.0:
+		want = _flank_pref
+	if want < 0.0 and foe_x - engage_min < game.play_left + 36.0:
+		want = 1.0
+	elif want > 0.0 and foe_x + engage_min > game.play_right - 36.0:
+		want = -1.0
+	return want
+
+
+func _set_ai_facing(dir: float) -> void:
+	if dir == 0.0 or dir == facing or _turn_cd > 0.0:
+		return
+	facing = dir
+	_turn_cd = 0.20
 
 
 func _follow_player(delta: float) -> void:
 	var leader = game.player
 	if leader == null or leader == self or leader.dead:
-		_move(0.0, 0.0, delta, 1.0)
+		_move_smooth(0.0, 0.0, delta, 1.0)
 		return
-	var offsets := [Vector2(-100, -0.14), Vector2(90, 0.16), Vector2(-50, 0.12), Vector2(130, -0.08)]
-	var slot: Vector2 = offsets[clampi(hero_index, 0, 3)] if hero_index >= 0 else Vector2(60, 0.1)
-	var tx := float(leader.pos_x) + slot.x
-	var td := clampf(float(leader.depth) + slot.y, 0.06, 0.94)
+	# Wide tactical formation slots matching each hero's combat role
+	var offsets := [
+		Vector2(-115.0, -0.16),
+		Vector2(105.0, 0.15),
+		Vector2(-210.0, -0.06),
+		Vector2(-145.0, 0.16),
+	]
+	var slot: Vector2 = offsets[clampi(hero_index, 0, 3)] if hero_index >= 0 else Vector2(-90.0 * _flank_pref, _lane_bias * 2.2)
+	var f_dir := float(leader.facing)
+	var tx := clampf(float(leader.pos_x) + slot.x * f_dir, game.play_left + 40.0, game.play_right - 40.0)
+	var td := clampf(float(leader.depth) + slot.y, 0.08, 0.92)
 	var dx := tx - pos_x
 	var dd := td - depth
-	if absf(dx) < 14.0 and absf(dd) < 0.04:
-		_move(0.0, 0.0, delta, 1.0)
+	if absf(dx) < 24.0 and absf(dd) < 0.045:
+		_move_smooth(0.0, 0.0, delta, 1.0)
+		_set_ai_facing(f_dir)
 		return
-	_move(signf(dx) if absf(dx) > 14.0 else 0.0, clampf(dd * 6.0, -1.0, 1.0), delta, 0.9)
-	if absf(dx) > 14.0:
-		facing = signf(dx)
+	var mx := clampf(dx / 55.0, -1.0, 1.0) if absf(dx) > 18.0 else 0.0
+	var md := clampf(dd * 4.5, -1.0, 1.0) if absf(dd) > 0.035 else 0.0
+	_move_smooth(mx, md, delta, 0.88)
+	if absf(dx) > 28.0:
+		_set_ai_facing(signf(dx))
 
 
 func _boss(delta: float) -> void:
@@ -300,21 +531,23 @@ func _boss(delta: float) -> void:
 			if hero:
 				var dx := float(hero.pos_x) - pos_x
 				var dd := float(hero.depth) - depth
-				facing = signf(dx) if absf(dx) > 8.0 else facing
-				var dir_x := 0.0 if absf(dx) < 120.0 else signf(dx)
-				_move(dir_x, clampf(dd * 3.0, -1.0, 1.0), delta, 1.0)
-				if (absf(dx) < 170.0 and absf(dd) < 0.22) or _boss_t <= 0.0:
+				if absf(dx) > 16.0:
+					_set_ai_facing(signf(dx))
+				var dir_x := 0.0 if absf(dx) < 145.0 else signf(dx)
+				_move_smooth(dir_x, clampf(dd * 3.0, -1.0, 1.0), delta, 1.0)
+				if (absf(dx) < 190.0 and absf(dd) < 0.22) or _boss_t <= 0.0:
 					_begin_telegraph(hero)
 			else:
-				_move(0.0, 0.0, delta, 1.0)
+				_move_smooth(0.0, 0.0, delta, 1.0)
 		"telegraph":
-			_move(0.0, 0.0, delta, 1.0)
+			_move_smooth(0.0, 0.0, delta, 1.0)
 			var pulse := 0.55 + 0.45 * absf(sin(life_t * 16.0))
 			_sprite.modulate = Color(1.0, 0.45 + 0.2 * pulse, 0.4)
 			if hero:
 				facing = signf(float(hero.pos_x) - pos_x) if absf(float(hero.pos_x) - pos_x) > 8.0 else facing
+			var prog := 1.0 - clampf(_boss_t / maxf(_boss_dur, 0.01), 0.0, 1.0)
 			game.boss_warn = {
-				"x": pos_x, "depth": depth, "facing": facing, "kind": _boss_kind,
+				"x": pos_x, "depth": depth, "facing": facing, "kind": _boss_kind, "prog": prog,
 			}
 			if _boss_t <= 0.0:
 				_boss_phase = "strike"
@@ -325,13 +558,12 @@ func _boss(delta: float) -> void:
 				_attack_t = 0.0
 				game.sfx.play("swing")
 		"strike":
-			# Movement and damage are handled in _tick_attack via is_boss.
 			pass
 		"recover":
-			_move(0.0, 0.0, delta, 1.0)
+			_move_smooth(0.0, 0.0, delta, 1.0)
 			if _boss_t <= 0.0:
 				_boss_phase = "approach"
-				_boss_t = randf_range(0.8, 1.4)
+				_boss_t = randf_range(0.85, 1.45)
 
 
 func _begin_telegraph(hero: Node) -> void:
@@ -343,7 +575,8 @@ func _begin_telegraph(hero: Node) -> void:
 	else:
 		_boss_kind = "sweep"
 	_boss_phase = "telegraph"
-	_boss_t = 0.58 if _boss_kind == "charge" else 0.82
+	_boss_dur = 0.58 if _boss_kind == "charge" else 0.82
+	_boss_t = _boss_dur
 	if hero:
 		facing = signf(float(hero.pos_x) - pos_x) if absf(float(hero.pos_x) - pos_x) > 4.0 else facing
 	game.sfx.play("boom")
@@ -359,11 +592,13 @@ func start_attack() -> void:
 	_hit_done = false
 	_hit_this = []
 	_lunge_prev = 0.0
-	_attack_dur = 0.46
+	_attack_dur = 0.44
 	if kind == "hammer":
-		_attack_dur = 0.60
+		_attack_dur = 0.58
+	elif kind == "spear":
+		_attack_dur = 0.46
 	elif kind == "bow":
-		_attack_dur = 0.38
+		_attack_dur = 0.36
 		attack_cd = 0.40
 	elif is_boss:
 		_attack_dur = 0.62
@@ -372,6 +607,8 @@ func start_attack() -> void:
 		game.sfx.play("swing")
 	if is_player and absf(game.read_move().x) < 0.2:
 		_face_nearest()
+	if combo_step >= 1 or kind == "spear":
+		_emit_afterimage(0.30, 0.22)
 
 
 func start_special() -> void:
@@ -388,10 +625,17 @@ func start_special() -> void:
 	_set_anim("special")
 	game.sfx.play("special")
 	_face_nearest()
+	game.fx.aura_burst(position, aura_color, 135.0)
+	_emit_afterimage(0.45, 0.30)
 	if is_player:
 		game.banner(display_name + "  ·  " + title)
-		game.flash(Color(0.65, 0.82, 1.0, 0.28))
+		game.flash(Color(aura_color.r, aura_color.g, aura_color.b, 0.24))
 		game.add_shake(5.0)
+
+
+func _emit_afterimage(alpha := 0.34, life := 0.22) -> void:
+	if _sprite and _sprite.texture:
+		game.fx.afterimage(_sprite.texture, position + _sprite.position, _sprite.offset, _sprite.scale, aura_color, alpha, life)
 
 
 func _tick_attack(delta: float) -> void:
@@ -400,33 +644,62 @@ func _tick_attack(delta: float) -> void:
 		return
 	_attack_t += delta
 	var progress := clampf(_attack_t / _attack_dur, 0.0, 1.0)
-	var amp := 32.0
+	var amp := 24.0
 	if kind == "spear":
-		amp = 92.0
+		amp = 22.0
 	elif kind == "hammer":
-		amp = 24.0
+		amp = 18.0
 	elif kind == "bow":
-		amp = 6.0
+		amp = -8.0
+	elif kind == "axe":
+		amp = 16.0
 	var lunge := sin(progress * PI) * amp * (1.0 + float(combo_step) * 0.12)
 	pos_x += (lunge - _lunge_prev) * facing
 	_lunge_prev = lunge
+
 	if is_player and kind != "bow" and game.consume_attack():
 		_combo_queued = true
+
 	var hit_at := 0.40
 	if kind == "hammer":
-		hit_at = 0.5
+		hit_at = 0.48
+	elif kind == "spear":
+		hit_at = 0.36
+
 	if not _hit_done and progress >= hit_at:
 		_hit_done = true
+		var is_finisher := combo_step == combo_max - 1 and combo_max > 1
 		if kind == "bow":
-			game.spawn_arrow(self, dmg, 0.0, 1.0)
+			game.fx.bow_release(position, facing, aura_color)
+			game.spawn_arrow(self, dmg, 0.0, 1.0, 0)
+		elif kind == "spear":
+			var mult := 1.0 + float(combo_step) * 0.22
+			var reach_now := reach * (1.10 if is_finisher else 1.0)
+			_deal(reach_now, dmg * mult, depth_slop, "front")
+			game.fx.thrust(position, facing, aura_color, reach_now, 0.30 if is_finisher else 0.24)
+			if is_finisher:
+				_emit_afterimage(0.38, 0.24)
+				game.add_shake(3.2)
+		elif kind == "hammer":
+			var mult := 1.0 + float(combo_step) * 0.25
+			var reach_now := reach * (1.18 if is_finisher else 1.0)
+			_deal(reach_now, dmg * mult, depth_slop, "around" if is_finisher else "front")
+			game.fx.slash(position, facing, aura_color, reach_now * 1.02, 0.32, 0.12, 1.28)
+			game.fx.ring(position + Vector2(facing * 48.0, 0), aura_color, 118.0 if is_finisher else 86.0, 0.36)
+			if is_finisher:
+				_emit_afterimage(0.38, 0.25)
+				game.add_shake(5.0)
 		else:
-			var mult := 1.0 + float(combo_step) * 0.2
-			var reach_now := reach * (1.12 if combo_step == combo_max - 1 else 1.0)
-			_deal(reach_now, dmg * mult, 0.15, "front")
-			var color := Color(0.75, 0.88, 1.0) if team == 0 else Color(1.0, 0.35, 0.2)
-			game.fx.slash(position, facing, color, reach_now * 0.85)
-			if combo_step == combo_max - 1:
+			var mult := 1.0 + float(combo_step) * 0.20
+			var reach_now := reach * (1.14 if is_finisher else 1.0)
+			_deal(reach_now, dmg * mult, depth_slop, "front")
+			var tilt := -0.22 if (combo_step % 2 == 1) else 0.14
+			game.fx.slash(position, facing, aura_color, reach_now * 0.90, 0.28, tilt, 1.08)
+			if is_finisher:
+				game.fx.slash(position, facing, aura_color.lightened(0.28), reach_now * 1.02, 0.32, -tilt, 1.24)
+				_emit_afterimage(0.38, 0.24)
 				game.add_shake(3.5)
+
 	if progress >= 1.0:
 		if _combo_queued and combo_step < combo_max - 1 and kind != "bow":
 			combo_step += 1
@@ -446,63 +719,73 @@ func _tick_boss_strike(delta: float) -> void:
 		if _attack_t <= delta + 0.001:
 			_hit_this = []
 		pos_x += facing * 560.0 * delta
-		_deal(96.0, dmg, 0.18, "around")
+		if _ghost_cd <= 0.0:
+			_ghost_cd = 0.065
+			_emit_afterimage(0.36, 0.22)
+		_deal(102.0, dmg, 0.19, "around")
 		game.add_shake(3.0)
 	elif not _hit_done and _attack_t > 0.28:
 		_hit_done = true
 		_hit_this = []
-		var reach_now := 250.0 if _boss_kind == "sweep" else 210.0
-		var slop := 0.28 if _boss_kind == "sweep" else 0.2
+		var reach_now := 262.0 if _boss_kind == "sweep" else 224.0
+		var slop := 0.28 if _boss_kind == "sweep" else 0.21
 		_deal(reach_now, dmg, slop, "front")
-		game.fx.slash(position, facing, Color(1.0, 0.25, 0.12), reach_now)
-		game.fx.ring(position, Color(1.0, 0.3, 0.12), 160.0)
+		game.fx.slash(position, facing, aura_color, reach_now, 0.36, 0.0, 1.32)
+		game.fx.ring(position + Vector2(facing * 64.0, 0), aura_color, 175.0, 0.44)
+		_emit_afterimage(0.42, 0.28)
 		game.add_shake(12.0)
 		game.sfx.play("boom")
 	if _boss_t <= 0.0:
 		state = State.IDLE
 		_set_anim("idle")
 		_boss_phase = "recover"
-		_boss_t = 0.7
+		_boss_t = 0.72
 		_sprite.modulate = Color.WHITE
 
 
 func _tick_special(delta: float) -> void:
 	_special_t += delta
 	var progress := _special_t / _special_dur
+	if _ghost_cd <= 0.0 and progress < 0.78:
+		_ghost_cd = 0.09
+		_emit_afterimage(0.32, 0.22)
 	match kind:
 		"sword":
-			if _special_hits == 0 and progress > 0.28:
+			if _special_hits == 0 and progress > 0.26:
 				_special_hits = 1
-				_deal(210.0, dmg * 1.8, 0.22, "front")
-				game.fx.slash(position, facing, Color(0.55, 0.85, 1.0), 170.0, 0.32)
+				_deal(215.0, dmg * 1.8, 0.22, "front")
+				game.fx.slash(position, facing, Color(0.50, 0.85, 1.0), 185.0, 0.34, -0.18, 1.2)
 			elif _special_hits == 1 and progress > 0.52:
 				_special_hits = 2
 				_hit_this = []
-				_deal(240.0, dmg * 2.1, 0.26, "front")
-				game.fx.slash(position, facing, Color(0.85, 0.95, 1.0), 200.0, 0.34)
+				_deal(248.0, dmg * 2.1, 0.26, "front")
+				game.fx.slash(position, facing, Color(0.82, 0.95, 1.0), 218.0, 0.38, 0.16, 1.35)
+				game.fx.ring(position + Vector2(facing * 60.0, 0), aura_color, 140.0, 0.38)
 				game.add_shake(6.0)
 		"hammer":
 			if progress < 0.35:
-				pos_x += facing * 40.0 * delta
+				pos_x += facing * 42.0 * delta
 			if _special_hits == 0 and progress > 0.42:
 				_special_hits = 1
-				_deal(175.0, dmg * 2.2, 0.3, "around")
-				game.fx.ring(position, Color(1.0, 0.78, 0.4), 170.0, 0.45)
+				_deal(188.0, dmg * 2.25, 0.32, "around")
+				game.fx.ring(position, Color(1.0, 0.72, 0.32), 195.0, 0.48)
+				game.fx.slash(position, facing, aura_color, 175.0, 0.36, 0.0, 1.4)
 				game.add_shake(11.0)
 				game.sfx.play("boom")
 		"bow":
 			var need := mini(int(progress * 5.0) + (1 if progress > 0.05 else 0), 5)
 			while _special_hits < need:
 				var spread: float = [-0.16, -0.08, 0.0, 0.08, 0.16][_special_hits]
-				game.spawn_arrow(self, dmg * 1.2, spread, 0.92 + float(_special_hits) * 0.04)
+				game.fx.bow_release(position, facing, aura_color)
+				game.spawn_arrow(self, dmg * 1.25, spread, 0.96 + float(_special_hits) * 0.04, 1)
 				_special_hits += 1
 		"spear":
-			if progress < 0.6:
-				pos_x += facing * 520.0 * delta
-				_deal(78.0, dmg * 1.85, 0.16, "around")
-			if _special_hits == 0 and progress > 0.25:
+			if progress < 0.56:
+				pos_x += facing * 420.0 * delta
+				_deal(115.0, dmg * 1.85, 0.17, "around")
+			if _special_hits == 0 and progress > 0.20:
 				_special_hits = 1
-				game.fx.slash(position, facing, Color(0.7, 1.0, 0.75), 140.0)
+				game.fx.thrust(position, facing, Color(0.68, 1.0, 0.78), 285.0, 0.36)
 	if progress >= 1.0:
 		state = State.IDLE
 
@@ -513,19 +796,36 @@ func _tick_hurt(delta: float) -> void:
 		state = State.IDLE
 
 
-func _move(dir_x: float, dir_d: float, delta: float, rate: float) -> void:
-	var moving := absf(dir_x) > 0.1 or absf(dir_d) > 0.1
-	pos_x += dir_x * speed * rate * delta
-	depth += dir_d * 0.62 * rate * delta
-	if moving:
-		walk_phase += delta * 11.0
-		if state == State.IDLE or state == State.WALK:
+func _move_smooth(dir_x: float, dir_d: float, delta: float, rate: float) -> void:
+	var target_vx := dir_x * speed * rate
+	var target_vd := dir_d * 0.62 * rate
+	var blend_x := 1.0 - exp(-delta * (15.0 if absf(dir_x) > 0.05 else 18.0))
+	var blend_d := 1.0 - exp(-delta * (15.0 if absf(dir_d) > 0.05 else 18.0))
+	_vel_x = lerpf(_vel_x, target_vx, blend_x)
+	_vel_d = lerpf(_vel_d, target_vd, blend_d)
+	if absf(_vel_x) < 1.5 and absf(dir_x) < 0.05:
+		_vel_x = 0.0
+	if absf(_vel_d) < 0.004 and absf(dir_d) < 0.05:
+		_vel_d = 0.0
+
+	pos_x += _vel_x * delta
+	depth += _vel_d * delta
+
+	var norm_x := absf(_vel_x) / maxf(speed, 1.0)
+	var norm_d := absf(_vel_d) / 0.62
+	_move_mag = clampf(maxf(norm_x, norm_d), 0.0, 1.2)
+
+	if state == State.IDLE or state == State.WALK:
+		if _move_mag > 0.15 or absf(dir_x) > 0.14 or absf(dir_d) > 0.14:
+			_idle_hold = 0.08
 			state = State.WALK
-	elif state == State.IDLE or state == State.WALK:
-		state = State.IDLE
+		else:
+			_idle_hold = maxf(_idle_hold - delta, 0.0)
+			if _idle_hold <= 0.0 and _move_mag < 0.08:
+				state = State.IDLE
 
 
-func _deal(reach_px: float, amount: float, depth_slop: float, mode: String) -> void:
+func _deal(reach_px: float, amount: float, slop: float, mode: String) -> void:
 	var connected := false
 	for other in game.fighters:
 		if other == self or other.dead or other.team == team or other.iframe > 0.0:
@@ -535,30 +835,19 @@ func _deal(reach_px: float, amount: float, depth_slop: float, mode: String) -> v
 		var ad := absf(float(other.depth) - depth)
 		var in_range := false
 		if mode == "around":
-			in_range = absf(dx) < reach_px and ad < depth_slop
+			in_range = absf(dx) < reach_px and ad < slop
 		else:
-			in_range = along > 8.0 and along < reach_px and ad < depth_slop
+			in_range = along > -12.0 and along < reach_px and ad < slop
 		if not in_range:
 			continue
-		if other in _hit_ids():
+		if other in _hit_this:
 			continue
-		_remember_hit(other)
+		_hit_this.append(other)
 		other.take_damage(amount, self)
 		connected = true
 		game.note_hit(other, true)
 	if connected and team == 0 and not is_recruit:
 		meter = minf(meter + 14.0, 100.0)
-
-
-var _hit_this: Array = []
-
-
-func _hit_ids() -> Array:
-	return _hit_this
-
-
-func _remember_hit(other: Node) -> void:
-	_hit_this.append(other)
 
 
 func _pick_target() -> Node:
@@ -567,9 +856,21 @@ func _pick_target() -> Node:
 	for other in game.fighters:
 		if other == self or other.dead or other.team == team:
 			continue
-		var dx := float(other.pos_x) - pos_x
-		var dd := (float(other.depth) - depth) * 280.0
-		var score := dx * dx + dd * dd
+		# Count how many allies are already engaging this foe to prevent dogpiling
+		var crowd := 0
+		for ally in game.fighters:
+			if ally == self or ally.dead or ally.team != team:
+				continue
+			if ally.has_method("get_target") and ally.get_target() == other:
+				crowd += 1
+		var dx := absf(float(other.pos_x) - pos_x)
+		var dd := absf(float(other.depth) - depth) * 260.0
+		var dist := sqrt(dx * dx + dd * dd)
+		# Prefer keeping current target slightly for stability, penalize crowded targets strongly
+		var stickiness := -42.0 if other == _target else 0.0
+		var score := dist + float(crowd) * 215.0 + stickiness
+		if kind == "bow":
+			score = absf(dist - 330.0) * 0.65 + absf(float(other.depth) - depth) * 220.0 + float(crowd) * 160.0 + stickiness
 		if score < best_score:
 			best_score = score
 			best = other
@@ -580,22 +881,38 @@ func _face_nearest() -> void:
 	var foe := _pick_target()
 	if foe:
 		var dx := float(foe.pos_x) - pos_x
-		if absf(dx) > 6.0:
+		if absf(dx) > 8.0:
 			facing = signf(dx)
 
 
 func _separate(delta: float) -> void:
+	var push_x := 0.0
+	var push_d := 0.0
 	for other in game.fighters:
 		if other == self or other.dead:
 			continue
+		var same_team: bool = other.team == team
+		var boss_pair: bool = is_boss or other.is_boss
+		var sep_x := 124.0 if boss_pair else (98.0 if same_team else 76.0)
+		var sep_d := 0.15 if boss_pair else (0.135 if same_team else 0.092)
 		var dx := pos_x - float(other.pos_x)
 		var dd := depth - float(other.depth)
-		var min_x := 96.0 if (is_boss or other.is_boss) else 62.0
-		if absf(dx) < min_x and absf(dd) < 0.07:
-			var dir := signf(dx)
-			if dir == 0.0:
-				dir = 1.0 if get_instance_id() > other.get_instance_id() else -1.0
-			pos_x += dir * 90.0 * delta
+		var nx := dx / sep_x
+		var nd := dd / sep_d
+		var d2 := nx * nx + nd * nd
+		if d2 >= 1.0:
+			continue
+		var d := sqrt(maxf(d2, 0.0001))
+		var overlap := 1.0 - d
+		var strength := overlap * overlap * (1.35 if same_team else 1.0)
+		if d < 0.02:
+			nx = 1.0 if get_instance_id() > other.get_instance_id() else -1.0
+			nd = 0.5 if (get_instance_id() % 2 == 0) else -0.5
+			d = sqrt(nx * nx + nd * nd)
+		push_x += (nx / d) * strength * 165.0
+		push_d += (nd / d) * strength * 0.36
+	pos_x += clampf(push_x, -180.0, 180.0) * delta
+	depth += clampf(push_d, -0.42, 0.42) * delta
 
 
 func _set_anim(next: String) -> void:
@@ -623,8 +940,8 @@ func _animate(delta: float) -> void:
 		desired = "special" if _frames.has("special") else "attack"
 	_set_anim(desired)
 	_anim_t += delta
+
 	var frames: Array = _frames[_anim]
-	var fps := 7.0
 	var index := 0
 	if state == State.ATTACK:
 		index = clampi(int(clampf(_attack_t / maxf(_attack_dur, 0.01), 0.0, 0.999) * float(frames.size())), 0, frames.size() - 1)
@@ -632,70 +949,146 @@ func _animate(delta: float) -> void:
 		index = clampi(int(clampf(_special_t / _special_dur, 0.0, 0.999) * float(frames.size())), 0, frames.size() - 1)
 	elif state == State.DEAD:
 		index = clampi(int(_anim_t * 6.0), 0, frames.size() - 1)
+	elif state == State.HURT:
+		index = clampi(int(_anim_t * 10.0), 0, frames.size() - 1)
+	elif state == State.WALK:
+		var walk_fps := lerpf(5.8, 9.6, clampf(_move_mag, 0.2, 1.0))
+		_walk_cycle_t += delta * walk_fps
+		if PING_PONG_WALK.get(char_id, false) and frames.size() == 4:
+			index = PING_PONG_SEQ[int(_walk_cycle_t) % PING_PONG_SEQ.size()]
+		else:
+			index = int(_walk_cycle_t) % frames.size()
 	else:
-		if state == State.WALK:
-			fps = 9.0
-		elif state == State.HURT:
-			fps = 10.0
-		index = int(_anim_t * fps) % frames.size()
+		# Seamless ping-pong breathing for 4-frame idle
+		var idle_step := int(_anim_t * 5.2)
+		if frames.size() == 4:
+			index = PING_PONG_SEQ[idle_step % PING_PONG_SEQ.size()]
+		else:
+			index = idle_step % frames.size()
+
 	var frame: Dictionary = frames[index]
 	_sprite.texture = frame["tex"]
 	_sprite.offset = frame["off"]
 
 
-func _sync() -> void:
+func _sync(delta: float) -> void:
 	position = Vector2(pos_x, game.depth_to_y(depth))
 	var depth_scale := lerpf(0.90, 1.08, depth)
-	var sc := base_scale * depth_scale
-	var bob := 0.0
-	var squash := 1.0
-	var sway := 0.0
+	var char_scales: Dictionary = Anchors.ANIM_SCALE.get(char_id, {})
+	var target_anim_sc := float(char_scales.get(_anim, 1.0))
+	var sc_blend := 1.0 if delta >= 0.5 else (1.0 - exp(-maxf(delta, 0.008) * 16.0))
+	_cur_anim_scale = lerpf(_cur_anim_scale, target_anim_sc, sc_blend)
+	var sc := base_scale * depth_scale * _cur_anim_scale
+
+	var target_bob := 0.0
 	if state == State.WALK:
-		var step := sin(walk_phase)
-		bob = step * -6.0
-		squash = 1.0 + step * 0.045
-		sway = sin(walk_phase * 0.5) * 2.5
+		target_bob = sin(_walk_cycle_t * PI) * -0.9
 	elif state == State.IDLE and not dead:
-		var breath := sin(life_t * 2.1)
-		bob = breath * -1.6
-		squash = 1.0 + breath * 0.012
-	_sprite.scale = Vector2(facing * sc / squash, sc * squash)
-	_sprite.position = Vector2(sway, bob)
+		target_bob = sin(life_t * 2.2) * -0.7
+	_vis_bob = lerpf(_vis_bob, target_bob, 1.0 - exp(-maxf(delta, 0.008) * 14.0))
+
+	_sprite.scale = Vector2(facing * sc, sc)
+	_sprite.position = Vector2(0.0, _vis_bob)
+
 	if flash > 0.0:
-		_sprite.modulate = Color(1.6, 1.4, 1.4)
+		_sprite.modulate = Color(1.55, 1.38, 1.38, 1.0)
 	elif iframe > 0.0 and not dead and not is_boss:
-		_sprite.modulate = Color(1, 1, 1, 0.55 if sin(life_t * 36.0) > 0.0 else 1.0)
+		var a := 0.62 + 0.35 * sin(life_t * 28.0)
+		_sprite.modulate = Color(1.0, 1.0, 1.0, a)
 	elif not (is_boss and _boss_phase == "telegraph"):
 		_sprite.modulate = Color.WHITE
 
 
 func _draw() -> void:
-	var shadow := Color(0.05, 0.0, 0.0, 0.45) if team == 1 else Color(0, 0, 0, 0.42)
+	var shadow := Color(0.05, 0.0, 0.0, 0.44) if team == 1 else Color(0, 0, 0, 0.40)
 	var rx := 46.0 * (1.35 if is_boss else 1.0)
 	_fill_ellipse(Vector2(0, 4), rx, 13.0, shadow)
+
+	# Subtle Alpha Aura when Special meter is ready
+	if team == 0 and not dead and not is_recruit and meter >= 100.0:
+		var pulse := 0.5 + 0.5 * sin(life_t * 4.5)
+		var ac := aura_color
+		ac.a = 0.14 + 0.10 * pulse
+		_fill_ellipse(Vector2(0, 4), rx + 10.0, 17.0, ac)
+
+	# Optional Alpha Attack-Range Indicator (configured in ESC -> Settings)
+	var rmode: String = game.range_indicator_mode if (game and "range_indicator_mode" in game) else "player"
+	var show_range := false
+	if not dead:
+		if rmode == "all" and team == 0 and not is_recruit:
+			show_range = true
+		elif rmode == "player" and is_player:
+			show_range = true
+	if show_range:
+		_draw_range_guide()
+
 	if is_player and not dead:
-		var ring := Color(0.95, 0.8, 0.42, 0.85)
-		_stroke_ellipse(Vector2(0, 4), rx + 6.0, 16.0, ring, 2.0)
+		var ring := Color(0.95, 0.82, 0.44, 0.82)
+		_stroke_ellipse(Vector2(0, 4), rx + 6.0, 15.5, ring, 2.0)
 	elif is_recruit and not dead:
-		_stroke_ellipse(Vector2(0, 4), rx + 4.0, 15.0, Color(0.45, 0.75, 1.0, 0.8), 2.0)
-	if is_recruit and not dead:
-		var font := ThemeDB.fallback_font
-		if font:
-			draw_string(font, Vector2(-22, -base_scale * 330.0), "ALLY", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.65, 0.88, 1))
+		_stroke_ellipse(Vector2(0, 4), rx + 4.0, 14.5, Color(0.45, 0.78, 1.0, 0.72), 1.8)
+
+
+func _draw_range_guide() -> void:
+	var base_a := 0.22 if (state == State.ATTACK or state == State.SPECIAL) else 0.10
+	if not is_player:
+		base_a *= 0.65
+	var c := aura_color
+	if kind == "bow":
+		var x0 := facing * 42.0
+		var x1 := facing * minf(reach, 420.0)
+		var band := PackedVector2Array([
+			Vector2(x0, -8.0),
+			Vector2(x1, -14.0),
+			Vector2(x1, 20.0),
+			Vector2(x0, 14.0),
+		])
+		c.a = base_a * 0.55
+		draw_colored_polygon(band, c)
+		var tip_c := aura_color.lightened(0.25)
+		tip_c.a = base_a * 1.4
+		draw_line(Vector2(x1, -14.0), Vector2(x1, 20.0), tip_c, 2.0)
+	elif kind == "spear":
+		var poly := PackedVector2Array([
+			Vector2(facing * 18.0, -7.0),
+			Vector2(facing * reach, -18.0),
+			Vector2(facing * reach, 24.0),
+			Vector2(facing * 18.0, 13.0),
+		])
+		c.a = base_a * 0.75
+		draw_colored_polygon(poly, c)
+		var edge := aura_color.lightened(0.2)
+		edge.a = base_a * 1.5
+		draw_line(Vector2(facing * reach, -18.0), Vector2(facing * reach, 24.0), edge, 2.2)
+	else:
+		var ry := 28.0 if kind == "hammer" else 20.0
+		var steps := 14
+		var pts := PackedVector2Array([Vector2(0, 3)])
+		var arc_pts := PackedVector2Array()
+		for i in steps + 1:
+			var ang := lerpf(-0.95, 0.95, float(i) / float(steps))
+			var p := Vector2(cos(ang) * facing * reach, 3.0 + sin(ang) * ry)
+			pts.append(p)
+			arc_pts.append(p)
+		c.a = base_a * 0.75
+		draw_colored_polygon(pts, c)
+		var rim := aura_color.lightened(0.22)
+		rim.a = base_a * 1.55
+		draw_polyline(arc_pts, rim, 1.8, true)
 
 
 func _fill_ellipse(center: Vector2, rx: float, ry: float, color: Color) -> void:
 	var points := PackedVector2Array()
-	for i in 14:
-		var angle := TAU * float(i) / 14.0
+	for i in 16:
+		var angle := TAU * float(i) / 16.0
 		points.append(center + Vector2(cos(angle) * rx, sin(angle) * ry))
 	draw_colored_polygon(points, color)
 
 
 func _stroke_ellipse(center: Vector2, rx: float, ry: float, color: Color, width: float) -> void:
 	var points := PackedVector2Array()
-	for i in 18:
-		var angle := TAU * float(i) / 17.0
+	for i in 20:
+		var angle := TAU * float(i) / 19.0
 		points.append(center + Vector2(cos(angle) * rx, sin(angle) * ry))
 	points.append(points[0])
 	draw_polyline(points, color, width, true)

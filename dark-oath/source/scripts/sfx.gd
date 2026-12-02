@@ -1,14 +1,16 @@
 extends Node
-## Tiny procedural sound effects so the web build needs no audio files.
+## Procedural sound effects & ambient drone with live volume settings.
 
 var _players: Array[AudioStreamPlayer] = []
 var _streams := {}
 var _drone: AudioStreamPlayer
+var _sfx_linear := 0.80
+var _bgm_linear := 0.70
+
 
 func _ready() -> void:
 	for _i in 8:
 		var player := AudioStreamPlayer.new()
-		player.volume_db = -6.0
 		add_child(player)
 		_players.append(player)
 	_streams["swing"] = _noise(0.09, 0.35, 1400.0)
@@ -17,17 +19,38 @@ func _ready() -> void:
 	_streams["special"] = _sweep(220.0, 880.0, 0.38, 0.4)
 	_streams["boom"] = _tone(52.0, 0.42, 0.7, 4.5, true)
 	_streams["recruit"] = _arpeggio()
+	_streams["ui"] = _tone(520.0, 0.055, 0.24, 28.0, false)
 	_streams["win"] = _chord([262.0, 330.0, 392.0, 523.0], 0.7)
 	_streams["lose"] = _chord([196.0, 155.0, 130.0], 0.8)
 	_drone = AudioStreamPlayer.new()
-	_drone.volume_db = -20.0
 	_drone.stream = _drone_loop()
 	add_child(_drone)
+	_apply_volumes()
 	_drone.play()
 
 
-func play(name: String) -> void:
-	var stream: AudioStream = _streams.get(name)
+func set_sfx_volume(linear: float) -> void:
+	_sfx_linear = clampf(linear, 0.0, 1.0)
+	_apply_volumes()
+
+
+func set_bgm_volume(linear: float) -> void:
+	_bgm_linear = clampf(linear, 0.0, 1.0)
+	_apply_volumes()
+
+
+func _apply_volumes() -> void:
+	var sfx_db := -80.0 if _sfx_linear <= 0.001 else linear_to_db(_sfx_linear * 0.65)
+	for player in _players:
+		player.volume_db = sfx_db
+	if _drone:
+		_drone.volume_db = -80.0 if _bgm_linear <= 0.001 else linear_to_db(_bgm_linear * 0.14)
+
+
+func play(sfx_name: String) -> void:
+	if _sfx_linear <= 0.001:
+		return
+	var stream: AudioStream = _streams.get(sfx_name)
 	if stream == null:
 		return
 	for player in _players:
