@@ -1,78 +1,73 @@
 shader_type canvas_item;
 
-// Dark-fantasy belt-scroller arena. UV.y below the horizon is a perspective grid floor.
+// Gothic multi-layer Parallax Sky + World-locked Seamless Tiling Dirt Road.
+uniform sampler2D sky_tex : source_color, filter_linear, repeat_enable;
+uniform sampler2D moon_tex : source_color, filter_linear;
+uniform sampler2D dirt_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float cam_x = 640.0;
+uniform vec2 view_size = vec2(1280.0, 720.0);
+uniform float stage_len = 4600.0;
+
 void fragment() {
 	vec2 uv = UV;
-	float horizon = 0.40;
-	vec3 col = vec3(0.012, 0.01, 0.02);
+	float horizon = 0.415;
+	vec3 col = vec3(0.03, 0.025, 0.045);
 
 	if (uv.y < horizon) {
-		float t = clamp(uv.y / horizon, 0.0, 1.0);
-		vec3 zenith = vec3(0.012, 0.012, 0.03);
-		vec3 dusk = vec3(0.16, 0.07, 0.10);
-		col = mix(zenith, dusk, pow(t, 1.35));
+		float sky_v = clamp(uv.y / horizon, 0.0, 1.0);
 
-		// Moon.
-		vec2 m = uv - vec2(0.80, 0.15);
-		float moon = smoothstep(0.048, 0.030, length(m));
-		float bite = smoothstep(0.040, 0.026, length(m - vec2(0.02, 0.008)));
-		col += vec3(0.62, 0.70, 0.85) * moon * (1.0 - bite) * 0.95;
+		// Layer 1: Far Gothic storm clouds (slow parallax + subtle wind drift)
+		float cloud_u = fract((uv.x * view_size.x + cam_x * 0.09 + TIME * 5.0) / 1280.0);
+		vec3 far_clouds = texture(sky_tex, vec2(cloud_u, sky_v * 0.68)).rgb;
 
-		// Stars.
-		vec2 cell = floor(uv * vec2(220.0, 110.0));
-		float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-		float star = step(0.992, h) * (1.0 - t);
-		col += vec3(0.75, 0.8, 1.0) * star;
-
-		// Ruined wall and merlons just under the moon.
-		float merlon = step(0.5, fract(uv.x * 16.0));
-		float wall_top = horizon - 0.055 - merlon * 0.028;
-		if (uv.y > wall_top) {
-			vec3 stone = vec3(0.07, 0.055, 0.075);
-			float mortar = step(0.92, fract(uv.x * 48.0));
-			stone += vec3(0.03) * (1.0 - mortar);
-			col = mix(col, stone, 0.92);
+		// Layer 2: Single veiled Gothic moon (ultra-slow parallax across the entire stage)
+		float moon_cx = 0.74 - (cam_x / max(stage_len, 1.0)) * 0.18;
+		vec2 moon_uv = (vec2(uv.x, sky_v) - vec2(moon_cx, 0.30)) / vec2(0.15, 0.46) + vec2(0.5);
+		vec4 moon_s = vec4(0.0);
+		if (moon_uv.x > 0.0 && moon_uv.x < 1.0 && moon_uv.y > 0.0 && moon_uv.y < 1.0) {
+			moon_s = texture(moon_tex, moon_uv);
 		}
-		// Braziers along the wall.
-		for (int i = 0; i < 4; i++) {
-			float bx = 0.18 + float(i) * 0.22;
-			vec2 bp = uv - vec2(bx, horizon - 0.02);
-			float glow = exp(-dot(bp * vec2(18.0, 40.0), bp * vec2(18.0, 40.0)));
-			col += vec3(0.55, 0.16, 0.05) * glow * (0.65 + 0.35 * sin(TIME * 3.0 + float(i)));
+		col = mix(far_clouds, moon_s.rgb, moon_s.a * 0.92);
+
+		// Layer 3: Mid-far Gothic cathedral spires & jagged ridges (faster parallax = 0.24)
+		if (sky_v > 0.38) {
+			float spire_u = fract((uv.x * view_size.x + cam_x * 0.24) / 1280.0);
+			float spire_v = mix(0.50, 0.99, clamp((sky_v - 0.38) / 0.62, 0.0, 1.0));
+			vec3 spire_sample = texture(sky_tex, vec2(spire_u, spire_v)).rgb;
+			float blend = smoothstep(0.38, 0.66, sky_v);
+			col = mix(col, spire_sample, blend);
 		}
+
+		// Cohesive Gothic crimson-indigo grading & horizon mist
+		col *= vec3(0.94, 0.90, 1.02);
+		vec3 mist_col = vec3(0.11, 0.085, 0.13);
+		col = mix(col, mist_col, smoothstep(0.76, 1.0, sky_v) * 0.68);
 	} else {
 		float fz = clamp((uv.y - horizon) / (1.0 - horizon), 0.0, 1.0);
-		float depth = pow(fz, 0.72);
-		vec3 far_stone = vec3(0.055, 0.045, 0.065);
-		vec3 near_stone = vec3(0.145, 0.115, 0.125);
-		col = mix(far_stone, near_stone, depth);
+		float world_x = cam_x - view_size.x * 0.5 + uv.x * view_size.x;
+		float ground_y = (uv.y - horizon) * view_size.y;
 
-		// Perspective grid. Columns tighten toward the horizon; rows compress with depth.
-		float cols = mix(28.0, 8.0, depth);
-		float gx = fract(uv.x * cols);
-		float row = pow(fz, 0.55) * 18.0;
-		float gy = fract(row);
-		float vx = 1.0 - smoothstep(0.0, 0.045, gx) * smoothstep(0.0, 0.045, 1.0 - gx);
-		float hy = 1.0 - smoothstep(0.0, 0.07, gy) * smoothstep(0.0, 0.07, 1.0 - gy);
-		float grid = max(vx, hy * 0.85);
-		vec3 grid_col = vec3(0.28, 0.30, 0.42);
-		col = mix(col, grid_col, grid * (0.18 + depth * 0.55));
+		// World-locked 2D seamless dirt road texture (zero sliding under feet!)
+		vec2 tile_uv = vec2(world_x / 360.0, ground_y / 290.0);
+		vec3 dirt = texture(dirt_tex, tile_uv).rgb;
+		// Subtle secondary macro-variation to break up long-stage repetition naturally
+		vec3 macro = texture(dirt_tex, tile_uv * 0.27 + vec2(0.37, 0.61)).rgb;
+		dirt = mix(dirt, dirt * (0.78 + macro * 1.15), 0.35);
 
-		// Faint center aisle.
-		float aisle = exp(-pow((uv.x - 0.5) * 3.4, 2.0));
-		col += vec3(0.10, 0.07, 0.14) * aisle * depth * 0.55;
+		// Worn central road path vs darker mossy forest verges at top & bottom
+		float road_band = smoothstep(0.04, 0.24, fz) * (1.0 - smoothstep(0.78, 0.98, fz));
+		vec3 verge_tint = vec3(0.58, 0.56, 0.64);
+		vec3 road_tint = vec3(1.06, 0.98, 0.94);
+		col = dirt * mix(verge_tint, road_tint, road_band);
 
-		// Occasional ember cracks.
-		float crack = step(0.988, fract(sin(floor(uv.x * 36.0) + floor(row) * 17.0) * 99.1));
-		col += vec3(0.65, 0.18, 0.05) * crack * depth * 0.55;
-
-		// Fog into the wall.
-		col = mix(vec3(0.10, 0.05, 0.08), col, smoothstep(0.0, 0.22, fz));
+		// Cold Gothic moonlight cast from above + horizon treeline fog
+		col += vec3(0.025, 0.028, 0.045) * road_band;
+		vec3 treeline_fog = vec3(0.09, 0.07, 0.11);
+		col = mix(treeline_fog, col, smoothstep(0.0, 0.15, fz));
 	}
 
-	// Vignette.
+	// Subtle Gothic edge vignette
 	vec2 vg = uv * 2.0 - 1.0;
-	col *= 1.0 - dot(vg, vg) * 0.32;
-	col = max(col, vec3(0.0));
-	COLOR = vec4(col, 1.0);
+	col *= 1.0 - dot(vg * vec2(0.75, 0.95), vg * vec2(0.75, 0.95)) * 0.24;
+	COLOR = vec4(max(col, vec3(0.0)), 1.0);
 }

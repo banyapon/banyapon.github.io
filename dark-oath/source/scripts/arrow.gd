@@ -23,7 +23,8 @@ func _process(delta: float) -> void:
 	position.x += step
 	_trail_len = minf(_trail_len + absf(step), 118.0)
 	life -= delta
-	if life <= 0.0 or position.x < game.play_left - 90.0 or position.x > game.play_right + 90.0:
+	var cam_far := ("cam_x" in game) and absf(position.x - float(game.cam_x)) > 820.0
+	if life <= 0.0 or cam_far or position.x < game.play_left - 90.0 or position.x > game.play_right + 90.0:
 		queue_free()
 		return
 	for fighter in game.fighters:

@@ -1,5 +1,5 @@
 extends Node2D
-## Dark Oath — one-stage belt-scroller. Four heroes, enemy waves, then Malrec.
+## Dark Oath — long-stage Gothic belt-scroller. Four heroes, scrolling forest road, enemy waves, then Malrec.
 
 const FighterScript = preload("res://scripts/fighter.gd")
 const ArrowScript = preload("res://scripts/arrow.gd")
@@ -8,8 +8,19 @@ const HudScript = preload("res://scripts/hud.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
 const ArenaShader = preload("res://shaders/arena.gdshader")
 
+const SkyTileTex = preload("res://art/env/sky_gothic_tile.png")
+const MoonTex = preload("res://art/env/gothic_moon.png")
+const DirtTileTex = preload("res://art/env/ground_dirt_tile.png")
+const TreeTex1 = preload("res://art/env/tree_1.png")
+const TreeTex2 = preload("res://art/env/tree_2.png")
+const TreeTex3 = preload("res://art/env/tree_3.png")
+
 const SETTINGS_PATH := "user://dark_oath_settings.cfg"
 const WAVE_SIZES := [5, 7, 8]
+const STAGE_LEFT := 90.0
+const STAGE_RIGHT := 4600.0
+const WAVE_TRIGGERS := [0.0, 1550.0, 2750.0]
+const BOSS_TRIGGER_X := 3820.0
 
 var fighters: Array = []
 var heroes: Array = []
@@ -19,16 +30,21 @@ var fx: Node2D
 var hud: Node
 var sfx: Node
 var world: Node2D
+var fg_layer: Node2D
 var bg: ColorRect
+var bg_mat: ShaderMaterial
+var cam: Camera2D
 var embers: CPUParticles2D
 
+var cam_x := 640.0
 var phase := "play"
 var paused := false
 var flow := "intro"
 var wave := 0
 var pending := 0
-var spawn_timer := 1.35
+var spawn_timer := 1.15
 var clear_timer := 0.0
+var march_timer := 0.0
 var end_timer := 0.0
 var ending := ""
 var restart_lock := 0.0
@@ -37,24 +53,24 @@ var boss_warn = null
 var _spawn_flip := false
 var _last_spawn_depth := 0.5
 
-var play_left := 80.0
-var play_right := 1200.0
-var play_top := 340.0
-var play_bottom := 650.0
+var play_left := STAGE_LEFT
+var play_right := STAGE_RIGHT
+var play_top := 332.0
+var play_bottom := 662.0
 
 var hitstop := 0.0
 var _hitstop_until := 0
 var shake_mag := 0.0
 
 # User-configurable settings (managed in ESC Pause menu & persisted)
-var hud_mode := "minimal"          # "minimal", "hidden", "full"
-var fx_alpha_level := "high"       # "low", "normal", "high"
+var hud_mode := "party"              # "party", "minimal", "hidden"
+var fx_alpha_level := "high"         # "low", "normal", "high"
 var fx_alpha_mul := 1.18
 var range_indicator_mode := "player" # "player", "all", "off"
-var shake_scale := 1.0             # 1.0, 0.5, 0.0
+var shake_scale := 1.0               # 1.0, 0.5, 0.0
 var sfx_vol := 0.80
 var bgm_vol := 0.70
-var touch_mode := "auto"           # "auto", "off", "on"
+var touch_mode := "auto"             # "auto", "off", "on"
 
 var attack_queued := false
 var special_queued := false
@@ -73,6 +89,10 @@ func _ready() -> void:
 	world = Node2D.new()
 	world.y_sort_enabled = true
 	add_child(world)
+	fg_layer = Node2D.new()
+	fg_layer.z_index = 8
+	add_child(fg_layer)
+	_build_camera()
 	_build_embers()
 	fx = FxScript.new()
 	fx.game = self
@@ -83,7 +103,11 @@ func _ready() -> void:
 	add_child(hud)
 	_apply_settings()
 	_update_bounds()
+	_build_forest()
 	_spawn_company()
+	if player:
+		cam_x = clampf(player.pos_x + 120.0, _cam_min_x(), _cam_max_x())
+		_sync_camera(Vector2.ZERO)
 	hud.bind_heroes()
 	banner("DARK OATH")
 	print("DARK_OATH_READY")
@@ -104,25 +128,37 @@ func _process(delta: float) -> void:
 		return
 
 	hitstop = 0.05 if Time.get_ticks_msec() < _hitstop_until else 0.0
+
+	# Direct hero selection keys 1..4 + Q/Tab cycle
+	if phase == "play":
+		for idx in 4:
+			if Input.is_action_just_pressed("hero_%d" % (idx + 1)) and idx < heroes.size():
+				var h = heroes[idx]
+				if h and not h.dead and h != player:
+					select_hero(h)
+		if switch_queued or Input.is_action_just_pressed("switch_hero"):
+			switch_queued = false
+			switch_hero()
+
+	# Smooth camera follow on the currently controlled hero
+	if player and is_instance_valid(player) and not player.dead:
+		var target_cx := clampf(float(player.pos_x) + float(player.facing) * 64.0, _cam_min_x(), _cam_max_x())
+		cam_x = lerpf(cam_x, target_cx, 1.0 - exp(-delta * 6.2))
+
 	var shake := Vector2.ZERO
 	if shake_mag > 0.0:
 		shake = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_mag * shake_scale
 		shake_mag = move_toward(shake_mag, 0.0, delta * 36.0)
-	world.position = shake
-	fx.position = shake
-	var view := get_viewport().get_visible_rect()
-	bg.position = view.position - Vector2(30, 30) + shake
-	bg.size = view.size + Vector2(60, 60)
+	_sync_camera(shake)
 
-	if switch_queued or Input.is_action_just_pressed("switch_hero"):
-		switch_queued = false
-		if phase == "play":
-			switch_hero()
 	if phase != "play":
 		restart_lock -= delta
 		if restart_lock <= 0.0 and (Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("attack") or attack_queued or special_queued):
 			restart()
 		return
+
+	_keep_enemies_engaged(delta)
+
 	match flow:
 		"intro":
 			spawn_timer -= delta
@@ -134,19 +170,29 @@ func _process(delta: float) -> void:
 				if spawn_timer <= 0.0:
 					_spawn_soldier()
 					pending -= 1
-					spawn_timer = 0.85
+					spawn_timer = 0.82
 			if pending <= 0 and enemy_count() == 0:
 				flow = "clearing"
-				clear_timer = 1.2
-				if wave < WAVE_SIZES.size():
-					banner("Wave clear")
+				clear_timer = 0.9
 		"clearing":
 			clear_timer -= delta
 			if clear_timer <= 0.0:
-				if wave >= WAVE_SIZES.size():
-					_begin_boss()
+				flow = "marching"
+				march_timer = 6.5
+				if wave < WAVE_SIZES.size():
+					banner("ADVANCE EAST  →")
 				else:
+					banner("APPROACH THE ASH GATE  →")
+		"marching":
+			march_timer -= delta
+			var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
+			if wave < WAVE_SIZES.size():
+				var trigger_x: float = WAVE_TRIGGERS[wave]
+				if px >= trigger_x or march_timer <= 0.0:
 					_begin_wave()
+			else:
+				if px >= BOSS_TRIGGER_X or march_timer <= 0.0:
+					_begin_boss()
 		"boss", "ending":
 			if flow == "ending":
 				end_timer -= delta
@@ -156,6 +202,122 @@ func _process(delta: float) -> void:
 					sfx.play("win" if ending == "win" else "lose")
 					restart_lock = 0.55
 					flow = "done"
+
+
+func _build_camera() -> void:
+	cam = Camera2D.new()
+	cam.enabled = true
+	add_child(cam)
+
+
+func _cam_min_x() -> float:
+	var half_w := get_viewport().get_visible_rect().size.x * 0.5
+	return STAGE_LEFT + maxf(half_w - 70.0, 200.0)
+
+
+func _cam_max_x() -> float:
+	var half_w := get_viewport().get_visible_rect().size.x * 0.5
+	return STAGE_RIGHT - maxf(half_w - 70.0, 200.0)
+
+
+func _sync_camera(shake: Vector2) -> void:
+	var view := get_viewport().get_visible_rect()
+	var vsize := view.size
+	if cam:
+		cam.position = Vector2(cam_x, vsize.y * 0.5) + shake
+	if embers:
+		embers.position = Vector2(cam_x, play_bottom + 28.0)
+	bg.position = Vector2.ZERO
+	bg.size = vsize
+	if bg_mat:
+		bg_mat.set_shader_parameter("cam_x", cam_x + shake.x)
+		bg_mat.set_shader_parameter("view_size", vsize)
+		bg_mat.set_shader_parameter("stage_len", STAGE_RIGHT)
+
+
+func _build_forest() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40917
+	var tree_defs := [
+		{"tex": TreeTex1, "off": Vector2(0.5, -201.0)},
+		{"tex": TreeTex2, "off": Vector2(13.0, -225.0)},
+		{"tex": TreeTex3, "off": Vector2(2.5, -197.0)},
+	]
+
+	# Band 1: Gothic back-forest treeline along the horizon (airy gaps reveal cathedral spires & moon)
+	var x := -160.0
+	while x < STAGE_RIGHT + 260.0:
+		var def: Dictionary = tree_defs[rng.randi() % tree_defs.size()]
+		var sc := rng.randf_range(0.52, 0.72)
+		var flip := -1.0 if rng.randf() < 0.5 else 1.0
+		var y := play_top - rng.randf_range(12.0, 36.0)
+		var shade := rng.randf_range(0.46, 0.62)
+		_spawn_tree(world, def, Vector2(x, y), sc, flip, Color(shade * 0.95, shade * 0.92, shade * 1.08, 0.95), -1, true)
+		x += rng.randf_range(190.0, 320.0)
+
+	# Band 2: Y-sorted roadside trees facing camera (characters walk in front of & behind trunks)
+	x = 180.0
+	while x < STAGE_RIGHT - 120.0:
+		var def: Dictionary = tree_defs[rng.randi() % tree_defs.size()]
+		var sc := rng.randf_range(0.72, 0.92)
+		var flip := -1.0 if rng.randf() < 0.5 else 1.0
+		var d := rng.randf_range(0.01, 0.11)
+		var y := depth_to_y(d)
+		var shade := rng.randf_range(0.80, 0.95)
+		_spawn_tree(world, def, Vector2(x, y), sc, flip, Color(shade, shade * 0.97, shade * 1.04, 1.0), 0, true)
+		x += rng.randf_range(330.0, 520.0)
+
+	# Band 3: Subtle bottom-edge foreground canopy silhouettes framing camera depth without blocking road
+	x = 920.0
+	while x < STAGE_RIGHT - 260.0:
+		var def: Dictionary = tree_defs[rng.randi() % tree_defs.size()]
+		var sc := rng.randf_range(0.82, 0.98)
+		var flip := -1.0 if rng.randf() < 0.5 else 1.0
+		var y := play_bottom + rng.randf_range(155.0, 190.0)
+		_spawn_tree(fg_layer, def, Vector2(x, y), sc, flip, Color(0.14, 0.12, 0.20, 0.42), 0, false)
+		x += rng.randf_range(760.0, 1080.0)
+
+
+func _spawn_tree(parent: Node, def: Dictionary, pos: Vector2, sc: float, flip: float, tint: Color, z_idx: int, cast_shadow: bool) -> void:
+	var holder := Node2D.new()
+	holder.position = pos
+	holder.z_index = z_idx
+	if cast_shadow:
+		var sh := Polygon2D.new()
+		var pts := PackedVector2Array()
+		var rx := 64.0 * sc
+		var ry := 16.0 * sc
+		for i in 14:
+			var a := TAU * float(i) / 14.0
+			pts.append(Vector2(cos(a) * rx, 4.0 + sin(a) * ry))
+		sh.polygon = pts
+		sh.color = Color(0.02, 0.015, 0.03, 0.42)
+		holder.add_child(sh)
+	var spr := Sprite2D.new()
+	spr.centered = true
+	spr.texture = def["tex"]
+	spr.offset = def["off"]
+	spr.scale = Vector2(flip * sc, sc)
+	spr.modulate = tint
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	holder.add_child(spr)
+	parent.add_child(holder)
+
+
+func _keep_enemies_engaged(delta: float) -> void:
+	var half_w := get_viewport().get_visible_rect().size.x * 0.5
+	for f in fighters:
+		if f.dead or f.team != 1:
+			continue
+		var dist_cam := float(f.pos_x) - cam_x
+		if absf(dist_cam) > half_w + 320.0:
+			f.pos_x = move_toward(float(f.pos_x), cam_x + signf(dist_cam) * (half_w + 80.0), 260.0 * delta)
+
+
+func progress_text() -> String:
+	var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
+	var pct := int(round(clampf((px - STAGE_LEFT) / (STAGE_RIGHT - STAGE_LEFT), 0.0, 1.0) * 100.0))
+	return "Ash Road  %d%%   ·   Allies %d/3" % [pct, recruit_count()]
 
 
 func toggle_pause() -> void:
@@ -185,6 +347,8 @@ func apply_and_save_settings() -> void:
 
 
 func _apply_settings() -> void:
+	if hud_mode == "full":
+		hud_mode = "party"
 	match fx_alpha_level:
 		"low":
 			fx_alpha_mul = 0.55
@@ -203,7 +367,8 @@ func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) != OK:
 		return
-	hud_mode = str(cfg.get_value("ui", "hud_mode", hud_mode))
+	var loaded_hud := str(cfg.get_value("ui", "hud_mode", hud_mode))
+	hud_mode = "party" if loaded_hud == "full" else loaded_hud
 	fx_alpha_level = str(cfg.get_value("fx", "fx_alpha_level", fx_alpha_level))
 	range_indicator_mode = str(cfg.get_value("fx", "range_indicator_mode", range_indicator_mode))
 	shake_scale = float(cfg.get_value("fx", "shake_scale", shake_scale))
@@ -228,7 +393,7 @@ func _begin_wave() -> void:
 	wave += 1
 	pending = WAVE_SIZES[wave - 1]
 	flow = "spawning"
-	spawn_timer = 0.35
+	spawn_timer = 0.30
 	banner("WAVE %d" % wave)
 
 
@@ -238,12 +403,16 @@ func _begin_boss() -> void:
 	banner("WARLORD MALREC")
 	sfx.play("boom")
 	add_shake(8.0)
+	var half_w := get_viewport().get_visible_rect().size.x * 0.5
+	var spawn_x := clampf(cam_x + half_w - 70.0, STAGE_LEFT + 420.0, STAGE_RIGHT - 60.0)
+	if player and absf(spawn_x - float(player.pos_x)) < 220.0:
+		spawn_x = clampf(float(player.pos_x) + 360.0, STAGE_LEFT + 320.0, STAGE_RIGHT - 60.0)
 	var fighter = FighterScript.new()
 	fighter.game = self
 	fighter.char_id = "boss1"
 	fighter.team = 1
 	fighter.is_boss = true
-	fighter.pos_x = play_right - 36.0
+	fighter.pos_x = spawn_x
 	fighter.depth = 0.56
 	fighter.facing = -1.0
 	world.add_child(fighter)
@@ -252,14 +421,13 @@ func _begin_boss() -> void:
 
 
 func _spawn_company() -> void:
-	# Tactical spread matching each hero's range: Vanguard front, Sword mid, Spear mid-back, Bow rear
 	var specs := [
-		{"id": "hero1", "dx": 18.0, "depth": 0.46, "player": true},
-		{"id": "hero2", "dx": 112.0, "depth": 0.62, "player": false},
-		{"id": "hero3", "dx": -190.0, "depth": 0.32, "player": false},
-		{"id": "hero4", "dx": -82.0, "depth": 0.72, "player": false},
+		{"id": "hero1", "dx": 20.0, "depth": 0.48, "player": true},
+		{"id": "hero2", "dx": 116.0, "depth": 0.64, "player": false},
+		{"id": "hero3", "dx": -185.0, "depth": 0.34, "player": false},
+		{"id": "hero4", "dx": -80.0, "depth": 0.74, "player": false},
 	]
-	var center := (play_left + play_right) * 0.40
+	var start_center := 430.0
 	for i in specs.size():
 		var spec: Dictionary = specs[i]
 		var fighter = FighterScript.new()
@@ -268,7 +436,7 @@ func _spawn_company() -> void:
 		fighter.team = 0
 		fighter.hero_index = i
 		fighter.is_player = spec["player"]
-		fighter.pos_x = center + float(spec["dx"])
+		fighter.pos_x = start_center + float(spec["dx"])
 		fighter.depth = float(spec["depth"])
 		fighter.facing = 1.0
 		world.add_child(fighter)
@@ -284,11 +452,19 @@ func _spawn_soldier() -> void:
 	fighter.char_id = "enemy1"
 	fighter.team = 1
 	_spawn_flip = not _spawn_flip
-	var from_left := _spawn_flip if randf() < 0.78 else (randf() < 0.5)
-	fighter.pos_x = play_left + 18.0 if from_left else play_right - 18.0
-	var d := randf_range(0.14, 0.88)
+	var half_w := get_viewport().get_visible_rect().size.x * 0.5
+	var left_edge := cam_x - half_w - 28.0
+	var right_edge := cam_x + half_w + 28.0
+	# Prefer spawning ahead (east) more often while flanking from behind too
+	var from_left := _spawn_flip if randf() < 0.65 else false
+	if left_edge < STAGE_LEFT + 30.0:
+		from_left = false
+	elif right_edge > STAGE_RIGHT - 30.0:
+		from_left = true
+	fighter.pos_x = clampf(left_edge if from_left else right_edge, STAGE_LEFT + 18.0, STAGE_RIGHT - 18.0)
+	var d := randf_range(0.16, 0.88)
 	if absf(d - _last_spawn_depth) < 0.22:
-		d = fposmod(d + 0.38, 0.76) + 0.12
+		d = fposmod(d + 0.38, 0.74) + 0.14
 	_last_spawn_depth = d
 	fighter.depth = d
 	fighter.facing = 1.0 if from_left else -1.0
@@ -492,10 +668,10 @@ func restart() -> void:
 
 func _update_bounds() -> void:
 	var view := get_viewport().get_visible_rect()
-	play_left = view.position.x + 70.0
-	play_right = view.position.x + view.size.x - 70.0
-	play_top = view.position.y + view.size.y * 0.46
-	play_bottom = view.position.y + view.size.y * 0.92
+	play_left = STAGE_LEFT
+	play_right = STAGE_RIGHT
+	play_top = view.size.y * 0.45
+	play_bottom = view.size.y * 0.92
 
 
 func _build_background() -> void:
@@ -505,29 +681,32 @@ func _build_background() -> void:
 	bg = ColorRect.new()
 	bg.color = Color(0.02, 0.015, 0.03)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var material := ShaderMaterial.new()
-	material.shader = ArenaShader
-	bg.material = material
+	bg_mat = ShaderMaterial.new()
+	bg_mat.shader = ArenaShader
+	bg_mat.set_shader_parameter("sky_tex", SkyTileTex)
+	bg_mat.set_shader_parameter("moon_tex", MoonTex)
+	bg_mat.set_shader_parameter("dirt_tex", DirtTileTex)
+	bg.material = bg_mat
 	layer.add_child(bg)
 
 
 func _build_embers() -> void:
 	embers = CPUParticles2D.new()
-	embers.amount = 28
-	embers.lifetime = 4.2
+	embers.amount = 30
+	embers.lifetime = 4.5
 	embers.preprocess = 2.0
 	embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	embers.emission_rect_extents = Vector2(640, 20)
+	embers.emission_rect_extents = Vector2(720, 24)
 	embers.position = Vector2(640, 690)
-	embers.direction = Vector2(0, -1)
-	embers.spread = 18.0
-	embers.gravity = Vector2(0, -6)
+	embers.direction = Vector2(-0.15, -1)
+	embers.spread = 22.0
+	embers.gravity = Vector2(-2, -6)
 	embers.initial_velocity_min = 10.0
-	embers.initial_velocity_max = 32.0
+	embers.initial_velocity_max = 30.0
 	embers.scale_amount_min = 1.4
-	embers.scale_amount_max = 3.0
-	embers.color = Color(1.0, 0.42, 0.18, 0.65)
-	embers.z_index = -2
+	embers.scale_amount_max = 2.8
+	embers.color = Color(0.95, 0.42, 0.22, 0.55)
+	embers.z_index = 6
 	world.add_child(embers)
 
 
@@ -538,6 +717,15 @@ func _register_inputs() -> void:
 			_add_key("pause", KEY_ESCAPE)
 			_add_key("pause", KEY_P)
 			_add_button("pause", JOY_BUTTON_START)
+		if not InputMap.has_action("hero_1"):
+			_add_action("hero_1")
+			_add_action("hero_2")
+			_add_action("hero_3")
+			_add_action("hero_4")
+			_add_key("hero_1", KEY_1)
+			_add_key("hero_2", KEY_2)
+			_add_key("hero_3", KEY_3)
+			_add_key("hero_4", KEY_4)
 		_inputs_ready = true
 		return
 	_add_action("move_left")
@@ -549,6 +737,10 @@ func _register_inputs() -> void:
 	_add_action("switch_hero")
 	_add_action("restart")
 	_add_action("pause")
+	_add_action("hero_1")
+	_add_action("hero_2")
+	_add_action("hero_3")
+	_add_action("hero_4")
 	_add_key("move_left", KEY_A)
 	_add_key("move_left", KEY_LEFT)
 	_add_key("move_right", KEY_D)
@@ -564,6 +756,10 @@ func _register_inputs() -> void:
 	_add_key("restart", KEY_R)
 	_add_key("pause", KEY_ESCAPE)
 	_add_key("pause", KEY_P)
+	_add_key("hero_1", KEY_1)
+	_add_key("hero_2", KEY_2)
+	_add_key("hero_3", KEY_3)
+	_add_key("hero_4", KEY_4)
 	_add_axis("move_left", JOY_AXIS_LEFT_X, -1.0)
 	_add_axis("move_right", JOY_AXIS_LEFT_X, 1.0)
 	_add_axis("move_up", JOY_AXIS_LEFT_Y, -1.0)

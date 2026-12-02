@@ -2,6 +2,8 @@ extends Node2D
 ## Layered translucent Alpha VFX: weapon crescents, lance cones, ground shockwaves,
 ## sprite afterimages, additive hit bursts, and floating combat text.
 
+const GAME_FONT = preload("res://fonts/Pretender.otf")
+
 var game: Node
 var _ground: Node2D
 var _glow: Node2D
@@ -191,7 +193,7 @@ func _draw_ground() -> void:
 
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
+	var font := GAME_FONT
 	var am := _alpha_mul()
 	for item in _mix_items:
 		var t := clampf(float(item["life"]) / float(item["max"]), 0.0, 1.0)

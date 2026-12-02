@@ -22,6 +22,13 @@ const PING_PONG_WALK := {
 
 const PING_PONG_SEQ := [0, 1, 2, 3, 2, 1]
 
+const HALF_BODY_RECTS := {
+	"hero1": Rect2(114, 20, 112, 126),
+	"hero2": Rect2(82, 18, 112, 126),
+	"hero3": Rect2(92, 14, 114, 128),
+	"hero4": Rect2(84, 28, 108, 122),
+}
+
 const STATS := {
 	"hero1": {
 		"name": "Kael", "title": "Oathblade", "range_tag": "Mid · 162",
@@ -187,7 +194,7 @@ func _ready() -> void:
 	var idle_frames: Array = _frames["idle"]
 	var atlas := AtlasTexture.new()
 	atlas.atlas = idle_frames[0]["tex"]
-	atlas.region = Rect2(58, 6, 164, 236)
+	atlas.region = HALF_BODY_RECTS.get(char_id, Rect2(64, 16, 152, 168))
 	portrait = atlas
 	_ready_done = true
 	_animate(0.0)
@@ -247,6 +254,10 @@ func _process(delta: float) -> void:
 		pos_x += knock_v * delta
 		knock_v = move_toward(knock_v, 0.0, delta * 460.0)
 		pos_x = clampf(pos_x, game.play_left, game.play_right)
+		if not is_player and team == 0 and "cam_x" in game:
+			var cx := float(game.cam_x)
+			if absf(pos_x - cx) > 590.0:
+				pos_x = move_toward(pos_x, clampf(pos_x, cx - 540.0, cx + 540.0), speed * 1.45 * delta)
 		depth = clampf(depth, 0.05, 0.95)
 
 	_animate(delta)
@@ -366,17 +377,19 @@ func _ai(delta: float) -> void:
 	var dd := target_d - depth
 	var raw_dd := absf(foe_d - depth)
 
-	# Ranged archer kiting & firing lane logic
+	# Ranged archer kiting & firing lane logic (stays inside visible camera window)
 	if kind == "bow":
+		var cx: float = float(game.cam_x) if ("cam_x" in game) else (float(game.play_left) + float(game.play_right)) * 0.5
+		var win_left: float = maxf(float(game.play_left) + 65.0, cx - 520.0)
+		var win_right: float = minf(float(game.play_right) - 65.0, cx + 520.0)
 		var nearest := _nearest_enemy_dist()
 		var dir_x := 0.0
 		var dir_d := 0.0
 		if nearest.x < engage_min:
 			var away := -signf(nearest.y)
 			if away == 0.0:
-				away = -1.0 if pos_x > (game.play_left + game.play_right) * 0.5 else 1.0
-			# If backed near a wall, slip vertically & dash to open side instead of corner-trapping
-			if (away < 0.0 and pos_x < game.play_left + 95.0) or (away > 0.0 and pos_x > game.play_right - 95.0):
+				away = -1.0 if pos_x > cx else 1.0
+			if (away < 0.0 and pos_x < win_left) or (away > 0.0 and pos_x > win_right):
 				dir_x = -away * 0.65
 				dir_d = 1.0 if depth < 0.5 else -1.0
 			else:
@@ -1023,8 +1036,27 @@ func _draw() -> void:
 		_draw_range_guide()
 
 	if is_player and not dead:
-		var ring := Color(0.95, 0.82, 0.44, 0.82)
-		_stroke_ellipse(Vector2(0, 4), rx + 6.0, 15.5, ring, 2.0)
+		var pulse := 0.5 + 0.5 * sin(life_t * 5.0)
+		var gold_aura := aura_color.lerp(Color(1.0, 0.88, 0.48), 0.45)
+		var fill_c := gold_aura
+		fill_c.a = 0.14 + 0.08 * pulse
+		_fill_ellipse(Vector2(0, 4), rx + 9.0, 17.5, fill_c)
+		var outer_ring := gold_aura
+		outer_ring.a = 0.92
+		_stroke_ellipse(Vector2(0, 4), rx + 8.0, 17.0, outer_ring, 2.4)
+		var inner_ring := Color(1.0, 0.94, 0.72, 0.65)
+		_stroke_ellipse(Vector2(0, 4), rx + 2.0, 13.5, inner_ring, 1.4)
+
+		# Coherent overhead crest matching the active HUD card highlight
+		var bob_y := -base_scale * 336.0 + sin(life_t * 4.2) * 3.0
+		var crest := PackedVector2Array([
+			Vector2(0, bob_y + 9.0),
+			Vector2(-7.5, bob_y - 2.0),
+			Vector2(0, bob_y - 8.5),
+			Vector2(7.5, bob_y - 2.0),
+		])
+		draw_colored_polygon(crest, outer_ring)
+		draw_polyline(PackedVector2Array([crest[0], crest[1], crest[2], crest[3], crest[0]]), Color(1, 0.97, 0.85, 0.95), 1.4, true)
 	elif is_recruit and not dead:
 		_stroke_ellipse(Vector2(0, 4), rx + 4.0, 14.5, Color(0.45, 0.78, 1.0, 0.72), 1.8)
 
