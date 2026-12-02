@@ -27,6 +27,8 @@ const HALF_BODY_RECTS := {
 	"hero2": Rect2(82, 18, 112, 126),
 	"hero3": Rect2(92, 14, 114, 128),
 	"hero4": Rect2(84, 28, 108, 122),
+	"enemy1": Rect2(82, 40, 113, 128),
+	"boss1": Rect2(87, 28, 124, 141),
 }
 
 const STATS := {
@@ -146,6 +148,13 @@ var _target: Node = null
 var _think := 0.0
 var _hit_this: Array = []
 
+var no_surrender := false
+var cutscene_walking := false
+var _cut_tx := 0.0
+var _cut_td := 0.5
+var _cut_face := 0.0
+var _cut_spd := 1.0
+
 static var _library := {}
 static var _spawn_serial := 0
 
@@ -205,11 +214,76 @@ func get_target() -> Node:
 	return _target
 
 
+static func make_half_portrait(cid: String) -> AtlasTexture:
+	var path := "res://art/sprites/%s/%s_idle_1.png" % [cid, cid]
+	var tex: Texture2D = load(path)
+	var atlas := AtlasTexture.new()
+	atlas.atlas = tex
+	atlas.region = HALF_BODY_RECTS.get(cid, Rect2(72, 20, 120, 136))
+	return atlas
+
+
+func walk_to(tx: float, td: float, end_facing := 0.0, spd_mul := 1.0) -> void:
+	cutscene_walking = true
+	_cut_tx = tx
+	_cut_td = clampf(td, 0.06, 0.94)
+	_cut_face = end_facing
+	_cut_spd = spd_mul
+	if state != State.DEAD:
+		state = State.WALK
+
+
+func stop_cutscene_walk(snap_to_goal := false) -> void:
+	if snap_to_goal and cutscene_walking:
+		pos_x = _cut_tx
+		depth = _cut_td
+	cutscene_walking = false
+	_vel_x = 0.0
+	_vel_d = 0.0
+	_move_mag = 0.0
+	if _cut_face != 0.0:
+		facing = _cut_face
+	if not dead:
+		state = State.IDLE
+
+
+func has_arrived() -> bool:
+	return not cutscene_walking
+
+
+func _tick_cutscene(delta: float) -> void:
+	if dead:
+		return
+	if not cutscene_walking:
+		_move_smooth(0.0, 0.0, delta, 1.0)
+		return
+	var dx := _cut_tx - pos_x
+	var dd := _cut_td - depth
+	if absf(dx) <= 9.0 and absf(dd) <= 0.024:
+		pos_x = _cut_tx
+		depth = _cut_td
+		stop_cutscene_walk(false)
+		return
+	var mx := clampf(dx / 32.0, -1.0, 1.0) if absf(dx) > 6.0 else 0.0
+	var md := clampf(dd * 5.0, -1.0, 1.0) if absf(dd) > 0.015 else 0.0
+	if absf(dx) > 6.0:
+		facing = signf(dx)
+	_move_smooth(mx, md, delta, _cut_spd)
+
+
 func _process(delta: float) -> void:
 	if not _ready_done or game == null:
 		return
 	delta = minf(delta, 0.033)
 	if game.paused:
+		queue_redraw()
+		return
+	if "in_cutscene" in game and bool(game.in_cutscene):
+		life_t += delta
+		flash = maxf(flash - delta, 0.0)
+		_tick_cutscene(delta)
+		_animate(delta)
+		_sync(delta)
 		queue_redraw()
 		return
 	if game.hitstop > 0.0 or game.phase != "play":
@@ -276,7 +350,7 @@ func take_damage(amount: float, from: Node) -> void:
 		meter = minf(meter + 6.0, 100.0)
 	if hp <= 0.0:
 		hp = 0.0
-		if team == 1 and not is_boss and not is_recruit and game.can_recruit() and randf() < 0.40:
+		if not no_surrender and team == 1 and not is_boss and not is_recruit and game.can_recruit() and randf() < 0.40:
 			become_recruit()
 			return
 		die()
@@ -625,6 +699,8 @@ func start_attack() -> void:
 
 
 func start_special() -> void:
+	if "skill_mode_unlocked" in game and not bool(game.skill_mode_unlocked):
+		return
 	if meter < 100.0 or dead or is_recruit or is_boss:
 		return
 	if state == State.DEAD or state == State.HURT:

@@ -1,16 +1,25 @@
 extends CanvasLayer
-## Half-body Idle Portraits + Lined-up HP & Mana Party Row with strong Active-Hero Coherence,
-## plus ESC Pause & Settings overlay.
+## 100% English Gothic HUD:
+## - Half-body Idle Portraits + Lined-up HP & MP Party Row with strong Active-Hero Coherence
+## - Interactive Skill Mode Emblem ([K] Oath Skill)
+## - Cinematic Letterbox & Portrait Dialogue Box for Story Cutscenes
+## - ESC Pause & Settings Menu
 
 var game: Node
 
-# Main Party Row (4 half-body portraits with HP & Mana lined up)
+# Main Party Row (up to 4 half-body portraits with HP & MP lined up)
 var _party_row: HBoxContainer
 var _cards: Array[Dictionary] = []
 var _select_pulse := 0.0
 var _last_player: Node = null
 
+# Skill Mode interactive emblem (bottom-center)
+var _skill_panel: PanelContainer
+var _skill_btn: Button
+var _skill_bar: ColorRect
+
 # Top-right subtle status + ESC button
+var _top_right_col: VBoxContainer
 var _corner_box: HBoxContainer
 var _wave_label: Label
 var _dist_label: Label
@@ -25,6 +34,21 @@ var _end_root: Control
 var _end_title: Label
 var _end_body: Label
 var _flash: ColorRect
+
+# Cinematic Cutscene Letterbox & Dialogue UI
+var _cut_root: Control
+var _cut_top_bar: ColorRect
+var _cut_bot_bar: ColorRect
+var _cut_chapter_lbl: Label
+var _cut_skip_btn: Button
+var _cut_dialog_panel: PanelContainer
+var _cut_port_bg: ColorRect
+var _cut_portrait: TextureRect
+var _cut_speaker_lbl: Label
+var _cut_text_lbl: Label
+var _cut_next_lbl: Label
+var _cut_full_text := ""
+var _cut_shown_chars := 0.0
 
 # ESC Pause & Settings menu
 var _pause_root: ColorRect
@@ -57,10 +81,12 @@ func _ready() -> void:
 	game = get_parent()
 	_build_flash()
 	_build_party_row()
+	_build_skill_emblem()
 	_build_corner()
 	_build_boss()
 	_build_banner()
 	_build_touch()
+	_build_cutscene_ui()
 	_build_pause_menu()
 	_build_end()
 	apply_settings()
@@ -75,17 +101,23 @@ func _process(delta: float) -> void:
 	else:
 		_select_pulse = move_toward(_select_pulse, 0.0, delta * 2.4)
 
+	var in_cut: bool = bool(game.in_cutscene) if ("in_cutscene" in game) else false
+	_cut_root.visible = in_cut and not _pause_root.visible
+	if in_cut and not game.paused:
+		_tick_cutscene_text(delta)
+
 	if _party_row.visible:
 		_refresh_cards(delta)
+	_refresh_skill_emblem()
 	_refresh_boss()
 	_wave_label.text = game.wave_text()
-	if "progress_text" in game or game.has_method("progress_text"):
+	if game.has_method("progress_text"):
 		_dist_label.text = game.progress_text()
 
 	if _pause_root.visible:
 		_refresh_pause_party()
 
-	if _atk_button and _touch_on and not game.paused:
+	if _atk_button and _touch_on and not game.paused and not in_cut:
 		game.touch_attack_held = _atk_button.button_pressed
 	else:
 		game.touch_attack_held = false
@@ -106,6 +138,47 @@ func _process(delta: float) -> void:
 		_joy.queue_redraw()
 
 
+func show_cutscene_line(chapter: String, speaker: String, text: String, portrait: Texture2D, accent: Color, flip_portrait := false) -> void:
+	_cut_chapter_lbl.text = chapter
+	if speaker.is_empty() and text.is_empty():
+		_cut_dialog_panel.visible = false
+		_cut_full_text = ""
+		_cut_shown_chars = 0.0
+		return
+	_cut_dialog_panel.visible = true
+	_cut_speaker_lbl.text = speaker
+	_cut_speaker_lbl.modulate = accent.lightened(0.28)
+	_cut_dialog_panel.add_theme_stylebox_override("panel", _dialog_style(accent.lerp(Color(0.92, 0.78, 0.44), 0.45)))
+	_cut_port_bg.color = Color(accent.r * 0.25, accent.g * 0.25, accent.b * 0.32, 0.65)
+	_cut_portrait.texture = portrait
+	_cut_portrait.flip_h = flip_portrait
+	_cut_full_text = text
+	_cut_shown_chars = 0.0
+	_cut_text_lbl.text = ""
+	_cut_next_lbl.modulate.a = 0.35
+
+
+func is_cutscene_typing() -> bool:
+	return _cut_dialog_panel.visible and int(_cut_shown_chars) < _cut_full_text.length()
+
+
+func finish_cutscene_typing() -> void:
+	_cut_shown_chars = float(_cut_full_text.length())
+	_cut_text_lbl.text = _cut_full_text
+	_cut_next_lbl.modulate.a = 0.95
+
+
+func _tick_cutscene_text(delta: float) -> void:
+	if not _cut_dialog_panel.visible:
+		return
+	if int(_cut_shown_chars) < _cut_full_text.length():
+		_cut_shown_chars = minf(_cut_shown_chars + delta * 56.0, float(_cut_full_text.length()))
+		_cut_text_lbl.text = _cut_full_text.substr(0, int(_cut_shown_chars))
+	else:
+		var pulse := 0.55 + 0.45 * absf(sin(Time.get_ticks_msec() / 240.0))
+		_cut_next_lbl.modulate.a = pulse
+
+
 func set_pause_visible(show: bool) -> void:
 	_pause_root.visible = show
 	if show:
@@ -121,8 +194,10 @@ func apply_settings() -> void:
 	if game == null:
 		return
 	var mode: String = game.hud_mode
-	var in_play: bool = not _pause_root.visible
+	var in_cut: bool = bool(game.in_cutscene) if ("in_cutscene" in game) else false
+	var in_play: bool = (not _pause_root.visible) and (not in_cut)
 	_party_row.visible = in_play and mode != "hidden"
+	_top_right_col.visible = not _pause_root.visible and not in_cut
 	_wave_label.visible = in_play and mode != "hidden"
 	_dist_label.visible = in_play and mode != "hidden"
 	_esc_btn.visible = in_play
@@ -136,6 +211,7 @@ func apply_settings() -> void:
 		_:
 			_touch_on = _detect_touch()
 	_touch_root.visible = _touch_on and in_play
+	_refresh_skill_emblem()
 	_refresh_settings_labels()
 
 
@@ -146,13 +222,14 @@ func show_banner(text: String) -> void:
 
 func show_end(won: bool) -> void:
 	_pause_root.visible = false
+	_cut_root.visible = false
 	_end_root.visible = true
 	if won:
-		_end_title.text = "OATH KEPT"
-		_end_body.text = "Warlord Malrec falls. The ash gate holds."
+		_end_title.text = "VARDIM RECLAIMED"
+		_end_body.text = "Warlord Malrec falls. The honor of Vardim shines once more."
 	else:
 		_end_title.text = "OATH BROKEN"
-		_end_body.text = "The company is slain. The gate is lost."
+		_end_body.text = "The sworn company has fallen on the Ash Road."
 
 
 func flash(color: Color) -> void:
@@ -160,24 +237,68 @@ func flash(color: Color) -> void:
 
 
 func read_touch() -> Vector2:
-	if not _touch_on or _pause_root.visible:
+	if not _touch_on or _pause_root.visible or (game and game.in_cutscene):
 		return Vector2.ZERO
 	return _joy_vec
 
 
 func bind_heroes() -> void:
-	for card in _cards:
-		var hero = game.heroes[card["index"]]
-		card["hero"] = hero
-		card["portrait"].texture = hero.portrait
-		card["name"].text = hero.display_name
-		card["accent"].color = hero.aura_color
-	for pcard in _pause_cards:
-		var hero = game.heroes[pcard["index"]]
-		pcard["hero"] = hero
-		pcard["portrait"].texture = hero.portrait
-		pcard["name"].text = hero.display_name + " · " + hero.title
-		pcard["range"].text = hero.range_tag
+	var count: int = game.heroes.size()
+	for i in _cards.size():
+		var card := _cards[i]
+		if i < count:
+			var hero = game.heroes[i]
+			card["hero"] = hero
+			card["portrait"].texture = hero.portrait
+			card["name"].text = hero.display_name
+			card["accent"].color = hero.aura_color
+			card["panel"].visible = true
+		else:
+			card["hero"] = null
+			card["panel"].visible = false
+
+	for i in _pause_cards.size():
+		var pcard := _pause_cards[i]
+		if i < count:
+			var hero = game.heroes[i]
+			pcard["hero"] = hero
+			pcard["portrait"].texture = hero.portrait
+			pcard["name"].text = hero.display_name + " · " + hero.title
+			pcard["range"].text = hero.range_tag
+			pcard["panel"].visible = true
+		else:
+			pcard["hero"] = null
+			pcard["panel"].visible = false
+
+
+func _refresh_skill_emblem() -> void:
+	if _skill_panel == null or game == null:
+		return
+	var in_cut: bool = bool(game.in_cutscene) if ("in_cutscene" in game) else false
+	var unlocked: bool = bool(game.skill_mode_unlocked) if ("skill_mode_unlocked" in game) else false
+	var show: bool = unlocked and not in_cut and not _pause_root.visible and game.hud_mode != "hidden" and not _touch_on
+	_skill_panel.visible = show
+	if not show:
+		return
+	var hero = game.player
+	if hero == null or not is_instance_valid(hero) or hero.dead:
+		_skill_panel.visible = false
+		return
+	var mp := clampf(float(hero.meter) / 100.0, 0.0, 1.0)
+	_skill_bar.anchor_right = mp
+	var aura: Color = hero.aura_color
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 150.0)
+	if mp >= 1.0:
+		var glow_border := aura.lerp(Color(1.0, 0.90, 0.52), 0.35 + 0.25 * pulse)
+		_skill_panel.add_theme_stylebox_override("panel", _card_style(glow_border, Color(0.08, 0.07, 0.13, 0.94), 2))
+		_skill_btn.text = "[K]  %s'S OATH SKILL  ·  READY!" % hero.display_name.to_upper()
+		_skill_btn.modulate = Color(1.05, 1.04, 1.0, 1.0)
+		_skill_bar.color = Color(aura.r * 0.32, aura.g * 0.36, aura.b * 0.48, 0.85)
+	else:
+		_skill_panel.add_theme_stylebox_override("panel", _card_style(Color(1, 1, 1, 0.16), Color(0.04, 0.038, 0.065, 0.76), 1))
+		_skill_btn.text = "[K]  OATH SKILL  ·  %d%%" % int(round(mp * 100.0))
+		_skill_btn.modulate = Color(0.75, 0.78, 0.85, 0.88)
+		_skill_bar.color = Color(0.26, 0.58, 0.92, 0.65)
 
 
 func _refresh_cards(_delta: float) -> void:
@@ -194,7 +315,7 @@ func _refresh_cards(_delta: float) -> void:
 		card["hp"].anchor_right = hp_ratio
 		card["mp"].anchor_right = mp_ratio
 		card["hp_lbl"].text = "%d/%d" % [int(ceil(hero.hp)), int(round(hero.max_hp))]
-		card["mp_lbl"].text = "MAX" if hero.meter >= 100.0 else ("%d%%" % int(round(hero.meter)))
+		card["mp_lbl"].text = "SKILL!" if hero.meter >= 100.0 else ("%d%%" % int(round(hero.meter)))
 		card["mp"].color = Color(0.56, 0.92, 1.0) if hero.meter >= 100.0 else Color(0.28, 0.62, 0.98)
 
 		var aura: Color = hero.aura_color
@@ -209,11 +330,10 @@ func _refresh_cards(_delta: float) -> void:
 			panel.add_theme_stylebox_override("panel", _card_style(Color(0.35, 0.25, 0.28, 0.4), Color(0.03, 0.03, 0.04, 0.68), 1))
 			port_bg.color = Color(0.06, 0.05, 0.07, 0.6)
 			accent.visible = false
-			badge.text = "†"
+			badge.text = "FALLEN"
 			badge.modulate = Color(0.7, 0.4, 0.4)
 			card["portrait"].modulate = Color(0.35, 0.35, 0.4)
 		elif active:
-			# Strong visual coherence for the currently controlled hero
 			var boost := _select_pulse * 0.25
 			var border_col := aura.lerp(Color(1.0, 0.88, 0.52), 0.42 + 0.18 * pulse).lightened(boost)
 			border_col.a = 0.98
@@ -229,7 +349,6 @@ func _refresh_cards(_delta: float) -> void:
 			card["name"].modulate = Color(1.0, 0.97, 0.90)
 			card["portrait"].modulate = Color.WHITE
 		else:
-			# Subdued companion cards so the controlled hero pops immediately
 			panel.custom_minimum_size = Vector2(176 if compact else 192, 76)
 			panel.modulate = Color(0.74, 0.75, 0.80, 0.82 if not compact else 0.70)
 			panel.add_theme_stylebox_override("panel", _card_style(Color(1.0, 1.0, 1.0, 0.14), Color(0.035, 0.032, 0.052, 0.72), 1))
@@ -243,13 +362,14 @@ func _refresh_cards(_delta: float) -> void:
 
 func _refresh_boss() -> void:
 	var boss = game.boss
-	var show: bool = boss != null and game.boss_started and not _pause_root.visible and game.hud_mode != "hidden"
+	var in_cut: bool = bool(game.in_cutscene) if ("in_cutscene" in game) else false
+	var show: bool = boss != null and game.boss_started and not _pause_root.visible and not in_cut and game.hud_mode != "hidden"
 	_boss_root.visible = show
 	if not show:
 		return
 	var ratio := 0.0 if boss.max_hp <= 0.0 else clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 	_boss_fill.anchor_right = ratio
-	_boss_label.text = "WARLORD MALREC"
+	_boss_label.text = "WARLORD MALREC  ·  SCOURGE OF VARDIM"
 
 
 func _refresh_pause_party() -> void:
@@ -329,7 +449,7 @@ func _make_party_card(index: int) -> PanelContainer:
 	panel.add_theme_stylebox_override("panel", _card_style(Color(1, 1, 1, 0.16), Color(0.04, 0.035, 0.06, 0.78), 1))
 	panel.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			if game and index < game.heroes.size():
+			if game and not game.in_cutscene and index < game.heroes.size():
 				var h = game.heroes[index]
 				if h and not h.dead:
 					game.select_hero(h)
@@ -341,7 +461,6 @@ func _make_party_card(index: int) -> PanelContainer:
 	outer_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(outer_v)
 
-	# Top coherent glow strip (visible on active controlled hero)
 	var accent := ColorRect.new()
 	accent.custom_minimum_size = Vector2(0, 3)
 	accent.color = Color(0.95, 0.82, 0.42)
@@ -354,7 +473,6 @@ func _make_party_card(index: int) -> PanelContainer:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer_v.add_child(box)
 
-	# Half-body portrait frame cropped from idle_1
 	var port_wrap := Control.new()
 	port_wrap.custom_minimum_size = Vector2(60, 68)
 	port_wrap.clip_contents = true
@@ -375,7 +493,6 @@ func _make_party_card(index: int) -> PanelContainer:
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	port_wrap.add_child(portrait)
 
-	# Right column: Name + Active Coherence Badge, then HP & Mana stacked cleanly
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -422,6 +539,47 @@ func _make_party_card(index: int) -> PanelContainer:
 		"hero": null,
 	})
 	return panel
+
+
+func _build_skill_emblem() -> void:
+	_skill_panel = PanelContainer.new()
+	_skill_panel.anchor_left = 0.5
+	_skill_panel.anchor_right = 0.5
+	_skill_panel.anchor_top = 1.0
+	_skill_panel.anchor_bottom = 1.0
+	_skill_panel.offset_left = -152
+	_skill_panel.offset_right = 152
+	_skill_panel.offset_top = -52
+	_skill_panel.offset_bottom = -12
+	_skill_panel.visible = false
+	_skill_panel.add_theme_stylebox_override("panel", _card_style(Color(1, 1, 1, 0.2), Color(0.05, 0.04, 0.08, 0.82), 1))
+	add_child(_skill_panel)
+
+	var wrap := Control.new()
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_skill_panel.add_child(wrap)
+
+	_skill_bar = ColorRect.new()
+	_skill_bar.color = Color(0.32, 0.68, 1.0, 0.35)
+	_skill_bar.anchor_right = 0.0
+	_skill_bar.anchor_bottom = 1.0
+	_skill_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(_skill_bar)
+
+	_skill_btn = Button.new()
+	_skill_btn.flat = true
+	_skill_btn.focus_mode = Control.FOCUS_NONE
+	_skill_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_skill_btn.add_theme_font_size_override("font_size", 14)
+	_skill_btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.84))
+	_skill_btn.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	_skill_btn.add_theme_constant_override("shadow_offset_x", 1)
+	_skill_btn.add_theme_constant_override("shadow_offset_y", 1)
+	_skill_btn.pressed.connect(func():
+		if game and not game.paused and not game.in_cutscene:
+			game.special_queued = true
+	)
+	wrap.add_child(_skill_btn)
 
 
 func _labeled_bar(tag: String, fill_color: Color, back_color: Color, height: float) -> Dictionary:
@@ -472,22 +630,22 @@ func _labeled_bar(tag: String, fill_color: Color, back_color: Color, height: flo
 
 
 func _build_corner() -> void:
-	var col := VBoxContainer.new()
-	col.anchor_left = 1.0
-	col.anchor_right = 1.0
-	col.offset_left = -250
-	col.offset_right = -14
-	col.offset_top = 12
-	col.offset_bottom = 68
-	col.add_theme_constant_override("separation", 3)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(col)
+	_top_right_col = VBoxContainer.new()
+	_top_right_col.anchor_left = 1.0
+	_top_right_col.anchor_right = 1.0
+	_top_right_col.offset_left = -260
+	_top_right_col.offset_right = -14
+	_top_right_col.offset_top = 12
+	_top_right_col.offset_bottom = 68
+	_top_right_col.add_theme_constant_override("separation", 3)
+	_top_right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_top_right_col)
 
 	_corner_box = HBoxContainer.new()
 	_corner_box.alignment = BoxContainer.ALIGNMENT_END
 	_corner_box.add_theme_constant_override("separation", 10)
 	_corner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(_corner_box)
+	_top_right_col.add_child(_corner_box)
 
 	_wave_label = Label.new()
 	_wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -506,7 +664,122 @@ func _build_corner() -> void:
 	_dist_label.add_theme_font_size_override("font_size", 12)
 	_dist_label.add_theme_color_override("font_color", Color(0.76, 0.80, 0.88, 0.75))
 	_dist_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(_dist_label)
+	_top_right_col.add_child(_dist_label)
+
+
+func _build_cutscene_ui() -> void:
+	_cut_root = Control.new()
+	_cut_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cut_root.visible = false
+	_cut_root.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			if game and game.has_method("advance_cutscene"):
+				game.advance_cutscene()
+	)
+	add_child(_cut_root)
+
+	_cut_top_bar = ColorRect.new()
+	_cut_top_bar.color = Color(0.015, 0.012, 0.025, 0.90)
+	_cut_top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_cut_top_bar.offset_bottom = 54
+	_cut_top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cut_root.add_child(_cut_top_bar)
+
+	_cut_chapter_lbl = Label.new()
+	_cut_chapter_lbl.offset_left = 24
+	_cut_chapter_lbl.offset_top = 14
+	_cut_chapter_lbl.offset_right = 640
+	_cut_chapter_lbl.offset_bottom = 44
+	_cut_chapter_lbl.add_theme_font_size_override("font_size", 15)
+	_cut_chapter_lbl.add_theme_color_override("font_color", Color(0.88, 0.80, 0.58, 0.92))
+	_cut_chapter_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cut_root.add_child(_cut_chapter_lbl)
+
+	_cut_skip_btn = _small_button("Skip Cutscene  ▸▸", 142)
+	_cut_skip_btn.anchor_left = 1.0
+	_cut_skip_btn.anchor_right = 1.0
+	_cut_skip_btn.offset_left = -164
+	_cut_skip_btn.offset_right = -20
+	_cut_skip_btn.offset_top = 12
+	_cut_skip_btn.offset_bottom = 42
+	_cut_skip_btn.pressed.connect(func():
+		if game and game.has_method("skip_cutscene"):
+			game.skip_cutscene()
+	)
+	_cut_root.add_child(_cut_skip_btn)
+
+	_cut_bot_bar = ColorRect.new()
+	_cut_bot_bar.color = Color(0.015, 0.012, 0.025, 0.86)
+	_cut_bot_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_cut_bot_bar.offset_top = -156
+	_cut_bot_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cut_root.add_child(_cut_bot_bar)
+
+	_cut_dialog_panel = PanelContainer.new()
+	_cut_dialog_panel.anchor_left = 0.5
+	_cut_dialog_panel.anchor_right = 0.5
+	_cut_dialog_panel.anchor_top = 1.0
+	_cut_dialog_panel.anchor_bottom = 1.0
+	_cut_dialog_panel.offset_left = -430
+	_cut_dialog_panel.offset_right = 430
+	_cut_dialog_panel.offset_top = -142
+	_cut_dialog_panel.offset_bottom = -16
+	_cut_dialog_panel.add_theme_stylebox_override("panel", _dialog_style(Color(0.92, 0.78, 0.44)))
+	_cut_dialog_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cut_root.add_child(_cut_dialog_panel)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 16)
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cut_dialog_panel.add_child(hbox)
+
+	var port_wrap := Control.new()
+	port_wrap.custom_minimum_size = Vector2(84, 94)
+	port_wrap.clip_contents = true
+	port_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(port_wrap)
+
+	_cut_port_bg = ColorRect.new()
+	_cut_port_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cut_port_bg.color = Color(0.10, 0.09, 0.16, 0.65)
+	_cut_port_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	port_wrap.add_child(_cut_port_bg)
+
+	_cut_portrait = TextureRect.new()
+	_cut_portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cut_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cut_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_cut_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_cut_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	port_wrap.add_child(_cut_portrait)
+
+	var text_col := VBoxContainer.new()
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_col.add_theme_constant_override("separation", 6)
+	text_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(text_col)
+
+	_cut_speaker_lbl = Label.new()
+	_cut_speaker_lbl.add_theme_font_size_override("font_size", 16)
+	_cut_speaker_lbl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.68))
+	_cut_speaker_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_col.add_child(_cut_speaker_lbl)
+
+	_cut_text_lbl = Label.new()
+	_cut_text_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_cut_text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_cut_text_lbl.add_theme_font_size_override("font_size", 15)
+	_cut_text_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90))
+	_cut_text_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_col.add_child(_cut_text_lbl)
+
+	_cut_next_lbl = Label.new()
+	_cut_next_lbl.text = "Space / J / Click to Continue  ▸"
+	_cut_next_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cut_next_lbl.add_theme_font_size_override("font_size", 12)
+	_cut_next_lbl.add_theme_color_override("font_color", Color(0.88, 0.80, 0.56))
+	_cut_next_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_col.add_child(_cut_next_lbl)
 
 
 func _bar(fill_color: Color, back_color: Color, height := 9.0) -> Dictionary:
@@ -557,13 +830,13 @@ func _build_banner() -> void:
 	_banner.anchor_left = 0.5
 	_banner.anchor_right = 0.5
 	_banner.anchor_top = 0.24
-	_banner.offset_left = -420
-	_banner.offset_right = 420
+	_banner.offset_left = -460
+	_banner.offset_right = 460
 	_banner.offset_top = 0
 	_banner.offset_bottom = 68
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_banner.add_theme_font_size_override("font_size", 34)
+	_banner.add_theme_font_size_override("font_size", 32)
 	_banner.add_theme_color_override("font_color", Color(0.96, 0.88, 0.7))
 	_banner.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	_banner.add_theme_constant_override("shadow_offset_x", 2)
@@ -618,7 +891,7 @@ func _build_pause_menu() -> void:
 	body.add_child(left_col)
 
 	var party_hdr := Label.new()
-	party_hdr.text = "COMPANY & ATTACK RANGES  (Click or press 1–4)"
+	party_hdr.text = "SWORN COMPANY & RANGES  (Click or press 1–4)"
 	party_hdr.add_theme_font_size_override("font_size", 13)
 	party_hdr.add_theme_color_override("font_color", Color(0.86, 0.78, 0.58))
 	left_col.add_child(party_hdr)
@@ -630,7 +903,7 @@ func _build_pause_menu() -> void:
 	ctrl_panel.add_theme_stylebox_override("panel", _panel_style(Color(1, 1, 1, 0.12), 0.55))
 	left_col.add_child(ctrl_panel)
 	var ctrl_lbl := Label.new()
-	ctrl_lbl.text = "Controls:  WASD / Arrows Move  ·  J Attack  ·  K Mana Special  ·  1–4 / Q / Tab Switch\nGamepad:  Left Stick  ·  A / X Attack  ·  B / Y Special  ·  LB / RB Switch"
+	ctrl_lbl.text = "Controls:  WASD / Arrows Move  ·  J Attack  ·  K Oath Skill  ·  1–4 / Q / Tab Switch\nGamepad:  Left Stick  ·  A / X Attack  ·  B / Y Oath Skill  ·  LB / RB Switch"
 	ctrl_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ctrl_lbl.add_theme_font_size_override("font_size", 12)
 	ctrl_lbl.add_theme_color_override("font_color", Color(0.82, 0.82, 0.80))
@@ -642,12 +915,12 @@ func _build_pause_menu() -> void:
 	body.add_child(right_col)
 
 	var set_hdr := Label.new()
-	set_hdr.text = "SETTINGS  (ตั้งค่า)"
+	set_hdr.text = "SETTINGS"
 	set_hdr.add_theme_font_size_override("font_size", 13)
 	set_hdr.add_theme_color_override("font_color", Color(0.86, 0.78, 0.58))
 	right_col.add_child(set_hdr)
 
-	_btn_hud_mode = _add_setting_toggle(right_col, "HUD บนหน้าจอ", func():
+	_btn_hud_mode = _add_setting_toggle(right_col, "HUD Display", func():
 		var order := ["party", "minimal", "hidden"]
 		var idx := (order.find(game.hud_mode) + 1) % order.size()
 		game.hud_mode = order[idx]
@@ -655,7 +928,7 @@ func _build_pause_menu() -> void:
 		game.sfx.play("ui")
 	)
 
-	_btn_fx_alpha = _add_setting_toggle(right_col, "Effect Alpha การต่อสู้", func():
+	_btn_fx_alpha = _add_setting_toggle(right_col, "Combat Alpha FX", func():
 		var order := ["high", "normal", "low"]
 		var idx := (order.find(game.fx_alpha_level) + 1) % order.size()
 		game.fx_alpha_level = order[idx]
@@ -663,7 +936,7 @@ func _build_pause_menu() -> void:
 		game.sfx.play("ui")
 	)
 
-	_btn_range_mode = _add_setting_toggle(right_col, "แสดงเส้นระยะโจมตี", func():
+	_btn_range_mode = _add_setting_toggle(right_col, "Attack Range Guide", func():
 		var order := ["player", "all", "off"]
 		var idx := (order.find(game.range_indicator_mode) + 1) % order.size()
 		game.range_indicator_mode = order[idx]
@@ -671,7 +944,7 @@ func _build_pause_menu() -> void:
 		game.sfx.play("ui")
 	)
 
-	_btn_shake = _add_setting_toggle(right_col, "สั่นหน้าจอ (Shake)", func():
+	_btn_shake = _add_setting_toggle(right_col, "Screen Shake", func():
 		if game.shake_scale >= 0.9:
 			game.shake_scale = 0.5
 		elif game.shake_scale >= 0.25:
@@ -682,7 +955,7 @@ func _build_pause_menu() -> void:
 		game.sfx.play("ui")
 	)
 
-	_btn_touch = _add_setting_toggle(right_col, "ปุ่มสัมผัส (Touch UI)", func():
+	_btn_touch = _add_setting_toggle(right_col, "Touch Controls", func():
 		var order := ["auto", "off", "on"]
 		var idx := (order.find(game.touch_mode) + 1) % order.size()
 		game.touch_mode = order[idx]
@@ -690,7 +963,7 @@ func _build_pause_menu() -> void:
 		game.sfx.play("ui")
 	)
 
-	var sfx_row := _add_setting_slider(right_col, "ระดับเสียงเอฟเฟกต์ (SFX)", func(v: float):
+	var sfx_row := _add_setting_slider(right_col, "SFX Volume", func(v: float):
 		if _syncing_ui:
 			return
 		game.sfx_vol = clampf(v / 100.0, 0.0, 1.0)
@@ -699,7 +972,7 @@ func _build_pause_menu() -> void:
 	_slider_sfx = sfx_row["slider"]
 	_lbl_sfx_val = sfx_row["val"]
 
-	var bgm_row := _add_setting_slider(right_col, "เสียงบรรยากาศ (BGM)", func(v: float):
+	var bgm_row := _add_setting_slider(right_col, "Ambient Volume", func(v: float):
 		if _syncing_ui:
 			return
 		game.bgm_vol = clampf(v / 100.0, 0.0, 1.0)
@@ -908,7 +1181,7 @@ func _build_touch() -> void:
 	var swap := _round_button("SWAP", 92, Color(0.16, 0.16, 0.22, 0.68), Color(0.8, 0.8, 0.88))
 	swap.button_down.connect(func(): game.switch_queued = true)
 	column.add_child(swap)
-	_ult_button = _round_button("ULT", 106, Color(0.12, 0.18, 0.28, 0.72), Color(0.55, 0.78, 1.0))
+	_ult_button = _round_button("SKILL", 106, Color(0.12, 0.18, 0.28, 0.72), Color(0.55, 0.78, 1.0))
 	_ult_button.button_down.connect(func(): game.special_queued = true)
 	column.add_child(_ult_button)
 	_atk_button = _round_button("ATK", 124, Color(0.28, 0.1, 0.12, 0.76), Color(1.0, 0.55, 0.45))
@@ -989,7 +1262,7 @@ func _round_button(text: String, diameter: float, fill: Color, border: Color) ->
 	button.add_theme_stylebox_override("hover", pressed)
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("focus", style)
-	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_font_size_override("font_size", 16)
 	button.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92))
 	button.add_theme_color_override("font_pressed_color", Color(1, 0.95, 0.8))
 	button.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -1030,8 +1303,8 @@ func _dialog_style(border: Color) -> StyleBoxFlat:
 	style.set_corner_radius_all(10)
 	style.content_margin_left = 20
 	style.content_margin_right = 20
-	style.content_margin_top = 16
-	style.content_margin_bottom = 16
+	style.content_margin_top = 14
+	style.content_margin_bottom = 14
 	return style
 
 
@@ -1048,7 +1321,7 @@ func _detect_touch() -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if not _touch_on or _pause_root.visible:
+	if not _touch_on or _pause_root.visible or (game and game.in_cutscene):
 		return
 	var rect := _joy.get_global_rect().grow(24.0)
 	if event is InputEventScreenTouch:

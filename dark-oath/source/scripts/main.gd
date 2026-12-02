@@ -1,5 +1,7 @@
 extends Node2D
-## Dark Oath — long-stage Gothic belt-scroller. Four heroes, scrolling forest road, enemy waves, then Malrec.
+## Dark Oath — Gothic belt-scroller:
+## Prologue Cutscene (Kael solo) -> Solo Duel (vs 2 Sentries) ->
+## 10-Soldier Ambush & 3-Hero Reinforcement Cutscene -> Skill Mode & Stage 1: Road to Vardim -> Warlord Malrec.
 
 const FighterScript = preload("res://scripts/fighter.gd")
 const ArrowScript = preload("res://scripts/arrow.gd")
@@ -16,11 +18,11 @@ const TreeTex2 = preload("res://art/env/tree_2.png")
 const TreeTex3 = preload("res://art/env/tree_3.png")
 
 const SETTINGS_PATH := "user://dark_oath_settings.cfg"
-const WAVE_SIZES := [5, 7, 8]
+const WAVE_SIZES := [6, 7, 8]
 const STAGE_LEFT := 90.0
 const STAGE_RIGHT := 4600.0
-const WAVE_TRIGGERS := [0.0, 1550.0, 2750.0]
-const BOSS_TRIGGER_X := 3820.0
+const WAVE_TRIGGERS := [1550.0, 2550.0, 3450.0]
+const BOSS_TRIGGER_X := 4020.0
 
 var fighters: Array = []
 var heroes: Array = []
@@ -36,13 +38,25 @@ var bg_mat: ShaderMaterial
 var cam: Camera2D
 var embers: CPUParticles2D
 
-var cam_x := 640.0
+var cam_x := 560.0
+var _cut_cam_x := 560.0
 var phase := "play"
 var paused := false
-var flow := "intro"
+var in_cutscene := false
+var skill_mode_unlocked := false
+var _companions_spawned := false
+var _ambush_spawned := false
+
+var flow := "intro_cutscene"
+var _cut_id := ""
+var _cut_step := 0
+var _cut_wait := 0.0
+var _cut_steps: Array[Dictionary] = []
+var _portraits := {}
+
 var wave := 0
 var pending := 0
-var spawn_timer := 1.15
+var spawn_timer := 0.85
 var clear_timer := 0.0
 var march_timer := 0.0
 var end_timer := 0.0
@@ -62,7 +76,7 @@ var hitstop := 0.0
 var _hitstop_until := 0
 var shake_mag := 0.0
 
-# User-configurable settings (managed in ESC Pause menu & persisted)
+# User-configurable settings (100% English UI, persisted in user://)
 var hud_mode := "party"              # "party", "minimal", "hidden"
 var fx_alpha_level := "high"         # "low", "normal", "high"
 var fx_alpha_mul := 1.18
@@ -85,6 +99,7 @@ func _ready() -> void:
 	add_to_group("game")
 	_register_inputs()
 	_load_settings()
+	_build_portraits()
 	_build_background()
 	world = Node2D.new()
 	world.y_sort_enabled = true
@@ -101,16 +116,16 @@ func _ready() -> void:
 	add_child(sfx)
 	hud = HudScript.new()
 	add_child(hud)
-	_apply_settings()
 	_update_bounds()
 	_build_forest()
-	_spawn_company()
-	if player:
-		cam_x = clampf(player.pos_x + 120.0, _cam_min_x(), _cam_max_x())
-		_sync_camera(Vector2.ZERO)
-	hud.bind_heroes()
-	banner("DARK OATH")
+	_begin_intro_cutscene()
+	_apply_settings()
 	print("DARK_OATH_READY")
+
+
+func _build_portraits() -> void:
+	for cid in ["hero1", "hero2", "hero3", "hero4", "enemy1", "boss1"]:
+		_portraits[cid] = FighterScript.make_half_portrait(cid)
 
 
 func _process(delta: float) -> void:
@@ -127,9 +142,19 @@ func _process(delta: float) -> void:
 			restart()
 		return
 
+	if in_cutscene:
+		_tick_cutscene_director(delta)
+		var cut_target := clampf(_cut_cam_x, _cam_min_x(), _cam_max_x())
+		cam_x = lerpf(cam_x, cut_target, 1.0 - exp(-delta * 5.2))
+		var cut_shake := Vector2.ZERO
+		if shake_mag > 0.0:
+			cut_shake = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_mag * shake_scale
+			shake_mag = move_toward(shake_mag, 0.0, delta * 36.0)
+		_sync_camera(cut_shake)
+		return
+
 	hitstop = 0.05 if Time.get_ticks_msec() < _hitstop_until else 0.0
 
-	# Direct hero selection keys 1..4 + Q/Tab cycle
 	if phase == "play":
 		for idx in 4:
 			if Input.is_action_just_pressed("hero_%d" % (idx + 1)) and idx < heroes.size():
@@ -140,7 +165,6 @@ func _process(delta: float) -> void:
 			switch_queued = false
 			switch_hero()
 
-	# Smooth camera follow on the currently controlled hero
 	if player and is_instance_valid(player) and not player.dead:
 		var target_cx := clampf(float(player.pos_x) + float(player.facing) * 64.0, _cam_min_x(), _cam_max_x())
 		cam_x = lerpf(cam_x, target_cx, 1.0 - exp(-delta * 6.2))
@@ -160,10 +184,19 @@ func _process(delta: float) -> void:
 	_keep_enemies_engaged(delta)
 
 	match flow:
-		"intro":
-			spawn_timer -= delta
-			if spawn_timer <= 0.0:
-				_begin_wave()
+		"prologue_duel":
+			if enemy_count() == 0:
+				flow = "prologue_aftermath"
+				clear_timer = 0.65
+		"prologue_aftermath":
+			clear_timer -= delta
+			if clear_timer <= 0.0:
+				_begin_ambush_cutscene()
+		"ambush_battle":
+			if enemy_count() == 0:
+				flow = "clearing"
+				clear_timer = 1.0
+				banner("AMBUSH BROKEN  ·  ONWARD TO VARDIM")
 		"spawning":
 			if pending > 0 and enemy_count() < 5:
 				spawn_timer -= delta
@@ -180,9 +213,9 @@ func _process(delta: float) -> void:
 				flow = "marching"
 				march_timer = 6.5
 				if wave < WAVE_SIZES.size():
-					banner("ADVANCE EAST  →")
+					banner("STAGE 1 · ADVANCE TOWARD VARDIM  →")
 				else:
-					banner("APPROACH THE ASH GATE  →")
+					banner("APPROACH VARDIM'S ASH GATE  →")
 		"marching":
 			march_timer -= delta
 			var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
@@ -203,6 +236,344 @@ func _process(delta: float) -> void:
 					restart_lock = 0.55
 					flow = "done"
 
+
+# ---------------------------------------------------------------------------
+# Cutscene Director: Prologue & 10-Soldier Ambush / Reinforcements
+# ---------------------------------------------------------------------------
+
+func _begin_intro_cutscene() -> void:
+	flow = "intro_cutscene"
+	_cut_id = "intro"
+	in_cutscene = true
+	skill_mode_unlocked = false
+	_companions_spawned = false
+
+	# Spawn ONLY Kael at the western mist, walking in to confront 2 Sentries
+	var kael := _make_hero("hero1", 0, 145.0, 0.54, true)
+	player = kael
+	hud.bind_heroes()
+
+	var s1 := _make_enemy(745.0, 0.45, -1.0, true)
+	var s2 := _make_enemy(810.0, 0.65, -1.0, true)
+	s1.hp = 44.0
+	s1.max_hp = 44.0
+	s2.hp = 44.0
+	s2.max_hp = 44.0
+
+	kael.walk_to(505.0, 0.54, 1.0, 0.92)
+	cam_x = _cam_min_x()
+	_cut_cam_x = 650.0
+
+	_cut_steps = [
+		{
+			"chapter": "PROLOGUE  ·  ASH ON THE ROAD TO VARDIM",
+			"speaker": "",
+			"text": "",
+			"cid": "hero1",
+			"color": Color(0.48, 0.82, 1.0),
+			"flip": false,
+			"auto_wait": 1.45,
+		},
+		{
+			"chapter": "PROLOGUE  ·  ASH ON THE ROAD TO VARDIM",
+			"speaker": "ASHBLADE SENTRY  ·  Malrec's Vanguard",
+			"text": "Halt, wanderer! Beyond these dead woods lies the conquered citadel of Vardim. By Warlord Malrec's decree, any knight bearing the old crest dies on this road.",
+			"cid": "enemy1",
+			"color": Color(1.0, 0.42, 0.28),
+			"flip": true,
+		},
+		{
+			"chapter": "PROLOGUE  ·  ASH ON THE ROAD TO VARDIM",
+			"speaker": "KAEL  ·  Oathblade of Vardim",
+			"text": "Vardim did not fall to your master's valor. Its gates were sold by traitors in the dark while the Watch bled upon the outer wall.",
+			"cid": "hero1",
+			"color": Color(0.48, 0.82, 1.0),
+			"flip": false,
+		},
+		{
+			"chapter": "PROLOGUE  ·  ASH ON THE ROAD TO VARDIM",
+			"speaker": "ASHBLADE SENTRY  ·  Malrec's Vanguard",
+			"text": "Words will not mend burned banners, stray knight! One lone swordsman, come to reclaim a ruined city's honor? Take his head, brother!",
+			"cid": "enemy1",
+			"color": Color(1.0, 0.42, 0.28),
+			"flip": true,
+		},
+		{
+			"chapter": "PROLOGUE  ·  ASH ON THE ROAD TO VARDIM",
+			"speaker": "KAEL  ·  Oathblade of Vardim",
+			"text": "So long as a single blade remembers its vow, the honor of Vardim endures. Stand aside—or taste steel!",
+			"cid": "hero1",
+			"color": Color(0.48, 0.82, 1.0),
+			"flip": false,
+		},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _begin_ambush_cutscene() -> void:
+	flow = "ambush_cutscene"
+	_cut_id = "ambush"
+	in_cutscene = true
+	_ambush_spawned = false
+
+	var center_x := clampf(float(player.pos_x) if player else 680.0, 520.0, 1250.0)
+	_cut_cam_x = center_x
+	if player:
+		player.walk_to(center_x, 0.52, 1.0, 0.95)
+
+	_spawn_ambush_ten(center_x)
+	sfx.play("boom")
+	add_shake(6.0)
+
+	_cut_steps = [
+		{
+			"chapter": "THE AMBUSH  ·  TEN AGAINST ONE",
+			"speaker": "",
+			"text": "",
+			"cid": "enemy1",
+			"color": Color(1.0, 0.42, 0.28),
+			"flip": true,
+			"auto_wait": 1.25,
+		},
+		{
+			"chapter": "THE AMBUSH  ·  TEN AGAINST ONE",
+			"speaker": "ASHBLADE CAPTAIN  ·  Iron Legion",
+			"text": "Sound the war-horn—close the ring! Ten blades against one knight! Carve the last pride of Vardim into the mud!",
+			"cid": "enemy1",
+			"color": Color(1.0, 0.42, 0.28),
+			"flip": true,
+		},
+		{
+			"chapter": "THE AMBUSH  ·  TEN AGAINST ONE",
+			"speaker": "KAEL  ·  Oathblade of Vardim",
+			"text": "Ten blades or a hundred... I will not yield a single step upon this road.",
+			"cid": "hero1",
+			"color": Color(0.48, 0.82, 1.0),
+			"flip": false,
+		},
+		{
+			"chapter": "THE OATH REUNITED  ·  CHAMPIONS OF VARDIM",
+			"speaker": "SERA  ·  Silver Ashbow",
+			"text": "Ten to one? Careless as ever, Kael! Keep your eyes forward—my bow still watches your back!",
+			"cid": "hero3",
+			"color": Color(0.42, 0.95, 0.88),
+			"flip": false,
+			"event": "spawn_allies",
+		},
+		{
+			"chapter": "THE OATH REUNITED  ·  CHAMPIONS OF VARDIM",
+			"speaker": "BRYNN  ·  Iron Warhammer",
+			"text": "Ha! Did you truly think we would let you march on Vardim alone without my warhammer shattering their shields?!",
+			"cid": "hero2",
+			"color": Color(1.0, 0.64, 0.28),
+			"flip": false,
+			"event": "brynn_slam",
+		},
+		{
+			"chapter": "THE OATH REUNITED  ·  CHAMPIONS OF VARDIM",
+			"speaker": "DORAN  ·  Watch Spearman",
+			"text": "Four sworn guardians remain beneath the pale moon. Tonight, we relight the beacons and reclaim the honor of Vardim!",
+			"cid": "hero4",
+			"color": Color(0.60, 1.0, 0.72),
+			"flip": false,
+		},
+		{
+			"chapter": "STAGE 1  ·  RECLAIM THE HONOR OF VARDIM",
+			"speaker": "KAEL  ·  Oathblade of Vardim",
+			"text": "Brynn, Sera, Doran... Our Oath burns whole once more! Unleash your Oath Skills—break this legion and march on Vardim!",
+			"cid": "hero1",
+			"color": Color(0.48, 0.82, 1.0),
+			"flip": false,
+			"event": "empower_oath",
+		},
+	]
+	_cut_step = -1
+	hud.apply_settings()
+	_advance_to_next_cut_step()
+
+
+func _spawn_ambush_ten(center_x: float) -> void:
+	if _ambush_spawned:
+		return
+	_ambush_spawned = true
+	# 6 soldiers rush in from East, 4 soldiers rush in from West = 10 ambush soldiers
+	var east_slots := [
+		Vector2(215.0, 0.26), Vector2(265.0, 0.46), Vector2(235.0, 0.68),
+		Vector2(330.0, 0.36), Vector2(360.0, 0.58), Vector2(315.0, 0.82),
+	]
+	for i in east_slots.size():
+		var slot: Vector2 = east_slots[i]
+		var start_x := clampf(center_x + 560.0 + float(i) * 42.0, STAGE_LEFT + 40.0, STAGE_RIGHT - 30.0)
+		var goal_x := clampf(center_x + slot.x, STAGE_LEFT + 60.0, STAGE_RIGHT - 40.0)
+		var sol := _make_enemy(start_x, slot.y, -1.0, false)
+		sol.walk_to(goal_x, slot.y, -1.0, 1.18)
+
+	var west_slots := [
+		Vector2(-215.0, 0.30), Vector2(-265.0, 0.54),
+		Vector2(-225.0, 0.76), Vector2(-335.0, 0.44),
+	]
+	for i in west_slots.size():
+		var slot: Vector2 = west_slots[i]
+		var start_x := maxf(STAGE_LEFT - 40.0, center_x - 540.0 - float(i) * 44.0)
+		var goal_x := maxf(STAGE_LEFT + 35.0, center_x + slot.x)
+		var sol := _make_enemy(start_x, slot.y, 1.0, false)
+		sol.walk_to(goal_x, slot.y, 1.0, 1.18)
+
+
+func _spawn_reinforcement_heroes(instant := false) -> void:
+	if _companions_spawned:
+		return
+	_companions_spawned = true
+	var cx := float(player.pos_x) if player else 680.0
+	var specs := [
+		{"id": "hero2", "idx": 1, "start_dx": -420.0, "goal_dx": 86.0, "depth": 0.64, "face": 1.0},
+		{"id": "hero3", "idx": 2, "start_dx": -480.0, "goal_dx": -145.0, "depth": 0.34, "face": -1.0},
+		{"id": "hero4", "idx": 3, "start_dx": -450.0, "goal_dx": -68.0, "depth": 0.72, "face": -1.0},
+	]
+	for spec in specs:
+		var goal_x := clampf(cx + float(spec["goal_dx"]), STAGE_LEFT + 45.0, STAGE_RIGHT - 45.0)
+		var spawn_x := goal_x if instant else maxf(STAGE_LEFT - 30.0, cx + float(spec["start_dx"]))
+		var h := _make_hero(str(spec["id"]), int(spec["idx"]), spawn_x, float(spec["depth"]), false)
+		h.facing = float(spec["face"])
+		if not instant:
+			h.walk_to(goal_x, float(spec["depth"]), float(spec["face"]), 1.25)
+	hud.bind_heroes()
+	if not instant:
+		sfx.play("special")
+		fx.bow_release(Vector2(maxf(STAGE_LEFT + 30.0, cx - 220.0), depth_to_y(0.34)), 1.0, Color(0.42, 0.95, 0.88))
+
+
+func _trigger_cutscene_event(ev: String) -> void:
+	match ev:
+		"spawn_allies":
+			_spawn_reinforcement_heroes(false)
+		"brynn_slam":
+			if heroes.size() > 1:
+				var brynn = heroes[1]
+				fx.aura_burst(brynn.position, brynn.aura_color, 130.0)
+				sfx.play("boom")
+				add_shake(6.0)
+		"empower_oath":
+			_empower_all_heroes()
+
+
+func _empower_all_heroes() -> void:
+	skill_mode_unlocked = true
+	for h in heroes:
+		if h and not h.dead:
+			h.meter = 100.0
+			fx.aura_burst(h.position, h.aura_color, 115.0)
+	sfx.play("recruit")
+	flash(Color(0.65, 0.84, 1.0, 0.22))
+
+
+func _tick_cutscene_director(delta: float) -> void:
+	if _cut_wait > 0.0:
+		_cut_wait -= delta
+		if _cut_wait <= 0.0:
+			_advance_to_next_cut_step()
+		return
+	if Input.is_action_just_pressed("cut_next") or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("special") or attack_queued or special_queued:
+		attack_queued = false
+		special_queued = false
+		advance_cutscene()
+
+
+func advance_cutscene() -> void:
+	if not in_cutscene or paused:
+		return
+	if _cut_wait > 0.0:
+		return
+	if hud.is_cutscene_typing():
+		hud.finish_cutscene_typing()
+		sfx.play("ui")
+		return
+	sfx.play("ui")
+	_advance_to_next_cut_step()
+
+
+func _advance_to_next_cut_step() -> void:
+	_cut_step += 1
+	if _cut_step >= _cut_steps.size():
+		_finish_cutscene(false)
+		return
+	var step: Dictionary = _cut_steps[_cut_step]
+	if step.has("event"):
+		_trigger_cutscene_event(str(step["event"]))
+	_cut_wait = float(step.get("auto_wait", 0.0))
+	var cid := str(step.get("cid", "hero1"))
+	var port: Texture2D = _portraits.get(cid)
+	var col: Color = step.get("color", Color(0.9, 0.8, 0.5))
+	var flip := bool(step.get("flip", false))
+	hud.show_cutscene_line(str(step["chapter"]), str(step["speaker"]), str(step["text"]), port, col, flip)
+
+
+func skip_cutscene() -> void:
+	if not in_cutscene:
+		return
+	sfx.play("ui")
+	_finish_cutscene(true)
+
+
+func _finish_cutscene(skipped: bool) -> void:
+	for f in fighters:
+		if f and is_instance_valid(f):
+			f.stop_cutscene_walk(skipped)
+	in_cutscene = false
+	_cut_wait = 0.0
+	attack_queued = false
+	special_queued = false
+
+	if _cut_id == "intro":
+		flow = "prologue_duel"
+		hud.apply_settings()
+		banner("DEFEAT MALREC'S SENTRIES")
+	elif _cut_id == "ambush":
+		_spawn_reinforcement_heroes(true)
+		for f in fighters:
+			if f and is_instance_valid(f):
+				f.stop_cutscene_walk(true)
+		_empower_all_heroes()
+		flow = "ambush_battle"
+		hud.bind_heroes()
+		hud.apply_settings()
+		banner("STAGE 1 · VARDIM ROAD  —  PRESS [K] OATH SKILL!")
+
+
+func _make_hero(cid: String, idx: int, x: float, d: float, as_player: bool) -> Node:
+	var fighter = FighterScript.new()
+	fighter.game = self
+	fighter.char_id = cid
+	fighter.team = 0
+	fighter.hero_index = idx
+	fighter.is_player = as_player
+	fighter.pos_x = x
+	fighter.depth = d
+	fighter.facing = 1.0
+	world.add_child(fighter)
+	fighters.append(fighter)
+	heroes.append(fighter)
+	return fighter
+
+
+func _make_enemy(x: float, d: float, face: float, prevent_surrender: bool) -> Node:
+	var fighter = FighterScript.new()
+	fighter.game = self
+	fighter.char_id = "enemy1"
+	fighter.team = 1
+	fighter.no_surrender = prevent_surrender
+	fighter.pos_x = x
+	fighter.depth = d
+	fighter.facing = face
+	world.add_child(fighter)
+	fighters.append(fighter)
+	return fighter
+
+
+# ---------------------------------------------------------------------------
+# Camera, Environment & Stage Flow
+# ---------------------------------------------------------------------------
 
 func _build_camera() -> void:
 	cam = Camera2D.new()
@@ -244,7 +615,7 @@ func _build_forest() -> void:
 		{"tex": TreeTex3, "off": Vector2(2.5, -197.0)},
 	]
 
-	# Band 1: Gothic back-forest treeline along the horizon (airy gaps reveal cathedral spires & moon)
+	# Band 1: Gothic back-forest treeline along the horizon
 	var x := -160.0
 	while x < STAGE_RIGHT + 260.0:
 		var def: Dictionary = tree_defs[rng.randi() % tree_defs.size()]
@@ -255,7 +626,7 @@ func _build_forest() -> void:
 		_spawn_tree(world, def, Vector2(x, y), sc, flip, Color(shade * 0.95, shade * 0.92, shade * 1.08, 0.95), -1, true)
 		x += rng.randf_range(190.0, 320.0)
 
-	# Band 2: Y-sorted roadside trees facing camera (characters walk in front of & behind trunks)
+	# Band 2: Y-sorted roadside trees facing camera
 	x = 180.0
 	while x < STAGE_RIGHT - 120.0:
 		var def: Dictionary = tree_defs[rng.randi() % tree_defs.size()]
@@ -267,7 +638,7 @@ func _build_forest() -> void:
 		_spawn_tree(world, def, Vector2(x, y), sc, flip, Color(shade, shade * 0.97, shade * 1.04, 1.0), 0, true)
 		x += rng.randf_range(330.0, 520.0)
 
-	# Band 3: Subtle bottom-edge foreground canopy silhouettes framing camera depth without blocking road
+	# Band 3: Subtle bottom-edge foreground canopy silhouettes
 	x = 920.0
 	while x < STAGE_RIGHT - 260.0:
 		var def: Dictionary = tree_defs[rng.randi() % tree_defs.size()]
@@ -317,7 +688,7 @@ func _keep_enemies_engaged(delta: float) -> void:
 func progress_text() -> String:
 	var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
 	var pct := int(round(clampf((px - STAGE_LEFT) / (STAGE_RIGHT - STAGE_LEFT), 0.0, 1.0) * 100.0))
-	return "Ash Road  %d%%   ·   Allies %d/3" % [pct, recruit_count()]
+	return "Road to Vardim  %d%%   ·   Allies %d/3" % [pct, recruit_count()]
 
 
 func toggle_pause() -> void:
@@ -394,13 +765,13 @@ func _begin_wave() -> void:
 	pending = WAVE_SIZES[wave - 1]
 	flow = "spawning"
 	spawn_timer = 0.30
-	banner("WAVE %d" % wave)
+	banner("STAGE 1  ·  GARRISON WAVE %d" % wave)
 
 
 func _begin_boss() -> void:
 	flow = "boss"
 	boss_started = true
-	banner("WARLORD MALREC")
+	banner("WARLORD MALREC  ·  USURPER OF VARDIM")
 	sfx.play("boom")
 	add_shake(8.0)
 	var half_w := get_viewport().get_visible_rect().size.x * 0.5
@@ -420,56 +791,22 @@ func _begin_boss() -> void:
 	boss = fighter
 
 
-func _spawn_company() -> void:
-	var specs := [
-		{"id": "hero1", "dx": 20.0, "depth": 0.48, "player": true},
-		{"id": "hero2", "dx": 116.0, "depth": 0.64, "player": false},
-		{"id": "hero3", "dx": -185.0, "depth": 0.34, "player": false},
-		{"id": "hero4", "dx": -80.0, "depth": 0.74, "player": false},
-	]
-	var start_center := 430.0
-	for i in specs.size():
-		var spec: Dictionary = specs[i]
-		var fighter = FighterScript.new()
-		fighter.game = self
-		fighter.char_id = spec["id"]
-		fighter.team = 0
-		fighter.hero_index = i
-		fighter.is_player = spec["player"]
-		fighter.pos_x = start_center + float(spec["dx"])
-		fighter.depth = float(spec["depth"])
-		fighter.facing = 1.0
-		world.add_child(fighter)
-		fighters.append(fighter)
-		heroes.append(fighter)
-		if spec["player"]:
-			player = fighter
-
-
 func _spawn_soldier() -> void:
-	var fighter = FighterScript.new()
-	fighter.game = self
-	fighter.char_id = "enemy1"
-	fighter.team = 1
-	_spawn_flip = not _spawn_flip
 	var half_w := get_viewport().get_visible_rect().size.x * 0.5
 	var left_edge := cam_x - half_w - 28.0
 	var right_edge := cam_x + half_w + 28.0
-	# Prefer spawning ahead (east) more often while flanking from behind too
+	_spawn_flip = not _spawn_flip
 	var from_left := _spawn_flip if randf() < 0.65 else false
 	if left_edge < STAGE_LEFT + 30.0:
 		from_left = false
 	elif right_edge > STAGE_RIGHT - 30.0:
 		from_left = true
-	fighter.pos_x = clampf(left_edge if from_left else right_edge, STAGE_LEFT + 18.0, STAGE_RIGHT - 18.0)
+	var sx := clampf(left_edge if from_left else right_edge, STAGE_LEFT + 18.0, STAGE_RIGHT - 18.0)
 	var d := randf_range(0.16, 0.88)
 	if absf(d - _last_spawn_depth) < 0.22:
 		d = fposmod(d + 0.38, 0.74) + 0.14
 	_last_spawn_depth = d
-	fighter.depth = d
-	fighter.facing = 1.0 if from_left else -1.0
-	world.add_child(fighter)
-	fighters.append(fighter)
+	_make_enemy(sx, d, 1.0 if from_left else -1.0, false)
 
 
 func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0) -> void:
@@ -491,7 +828,7 @@ func depth_to_y(depth: float) -> float:
 
 
 func read_move() -> Vector2:
-	if paused:
+	if paused or in_cutscene:
 		return Vector2.ZERO
 	var stick := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var touch: Vector2 = hud.read_touch()
@@ -501,7 +838,7 @@ func read_move() -> Vector2:
 
 
 func consume_attack() -> bool:
-	if paused:
+	if paused or in_cutscene:
 		attack_queued = false
 		return false
 	var pressed := attack_queued or Input.is_action_just_pressed("attack")
@@ -510,13 +847,13 @@ func consume_attack() -> bool:
 
 
 func attack_held() -> bool:
-	if paused:
+	if paused or in_cutscene:
 		return false
 	return touch_attack_held or Input.is_action_pressed("attack") or attack_queued
 
 
 func consume_special() -> bool:
-	if paused:
+	if paused or in_cutscene:
 		special_queued = false
 		return false
 	var pressed := special_queued or Input.is_action_just_pressed("special")
@@ -527,7 +864,6 @@ func consume_special() -> bool:
 func switch_hero() -> void:
 	var living := living_heroes()
 	if living.size() < 2:
-		banner("No one else stands")
 		return
 	var index := living.find(player)
 	if index < 0:
@@ -592,7 +928,7 @@ func recruit_count() -> int:
 
 
 func can_recruit() -> bool:
-	return recruit_count() < 3
+	return skill_mode_unlocked and recruit_count() < 3
 
 
 func mark_recruit() -> void:
@@ -611,7 +947,7 @@ func on_hero_dead(hero: Node) -> void:
 
 func on_boss_dead() -> void:
 	boss_warn = null
-	banner("THE WARLORD FALLS")
+	banner("VARDIM'S HONOR IS RESTORED!")
 	_start_ending("win")
 
 
@@ -655,14 +991,19 @@ func flash(color: Color) -> void:
 
 func wave_text() -> String:
 	if boss_started:
-		return "BOSS"
+		return "VARDIM GATE · BOSS"
+	if flow == "prologue_duel" or flow == "prologue_aftermath":
+		return "PROLOGUE"
+	if flow == "ambush_battle":
+		return "STAGE 1 · AMBUSH (%d)" % enemy_count()
 	if wave <= 0:
-		return "DARK OATH"
-	return "Wave %d / %d" % [wave, WAVE_SIZES.size()]
+		return "STAGE 1 · VARDIM ROAD"
+	return "Stage 1 · Wave %d/%d" % [wave, WAVE_SIZES.size()]
 
 
 func restart() -> void:
 	paused = false
+	in_cutscene = false
 	get_tree().reload_current_scene()
 
 
@@ -712,20 +1053,11 @@ func _build_embers() -> void:
 
 func _register_inputs() -> void:
 	if InputMap.has_action("move_left"):
-		if not InputMap.has_action("pause"):
-			_add_action("pause")
-			_add_key("pause", KEY_ESCAPE)
-			_add_key("pause", KEY_P)
-			_add_button("pause", JOY_BUTTON_START)
-		if not InputMap.has_action("hero_1"):
-			_add_action("hero_1")
-			_add_action("hero_2")
-			_add_action("hero_3")
-			_add_action("hero_4")
-			_add_key("hero_1", KEY_1)
-			_add_key("hero_2", KEY_2)
-			_add_key("hero_3", KEY_3)
-			_add_key("hero_4", KEY_4)
+		if not InputMap.has_action("cut_next"):
+			_add_action("cut_next")
+			_add_key("cut_next", KEY_SPACE)
+			_add_key("cut_next", KEY_ENTER)
+			_add_key("cut_next", KEY_KP_ENTER)
 		_inputs_ready = true
 		return
 	_add_action("move_left")
@@ -737,6 +1069,7 @@ func _register_inputs() -> void:
 	_add_action("switch_hero")
 	_add_action("restart")
 	_add_action("pause")
+	_add_action("cut_next")
 	_add_action("hero_1")
 	_add_action("hero_2")
 	_add_action("hero_3")
@@ -756,6 +1089,9 @@ func _register_inputs() -> void:
 	_add_key("restart", KEY_R)
 	_add_key("pause", KEY_ESCAPE)
 	_add_key("pause", KEY_P)
+	_add_key("cut_next", KEY_SPACE)
+	_add_key("cut_next", KEY_ENTER)
+	_add_key("cut_next", KEY_KP_ENTER)
 	_add_key("hero_1", KEY_1)
 	_add_key("hero_2", KEY_2)
 	_add_key("hero_3", KEY_3)
