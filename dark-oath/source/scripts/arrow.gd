@@ -13,6 +13,7 @@ var pierce := 0
 var shooter: Node = null
 var _hit_ids: Array = []
 var _trail_len := 0.0
+var spell := false
 
 
 func _process(delta: float) -> void:
@@ -65,7 +66,8 @@ func _draw() -> void:
 			tail + Vector2(0, 8.5),
 			tip + Vector2(0, 2.0),
 		])
-		draw_colored_polygon(outer, Color(0.38, 0.90, 0.86, 0.22 * fade * am))
+		var wake := Color(0.62, 0.28, 1.0, 0.28 * fade * am) if spell else Color(0.38, 0.90, 0.86, 0.22 * fade * am)
+		draw_colored_polygon(outer, wake)
 		var inner := PackedVector2Array([
 			tip,
 			tail + Vector2(0, -3.5),
@@ -75,7 +77,8 @@ func _draw() -> void:
 		draw_colored_polygon(inner, Color(0.72, 0.98, 0.96, 0.42 * fade * am))
 		draw_circle(tip, 9.0, Color(0.45, 0.95, 0.90, 0.24 * fade * am))
 
-	draw_line(tail, tip, Color(0.88, 0.98, 1.0, 0.95 * fade), 3.0)
+	var shaft := Color(0.78, 0.55, 1.0, 0.95 * fade) if spell else Color(0.88, 0.98, 1.0, 0.95 * fade)
+	draw_line(tail, tip, shaft, 3.0)
 	draw_line(tip, tip + Vector2(-10.0 * dir, -5.5), Color(0.58, 0.95, 0.92, 0.9 * fade), 2.2)
 	draw_line(tip, tip + Vector2(-10.0 * dir, 5.5), Color(0.58, 0.95, 0.92, 0.9 * fade), 2.2)
 	draw_circle(tip, 3.0, Color(0.86, 1.0, 0.98, 0.95 * fade))
