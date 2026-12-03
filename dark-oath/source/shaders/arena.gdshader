@@ -11,6 +11,7 @@ uniform float cloister = 0.0;
 uniform float foundry = 0.0;
 uniform float spire = 0.0;
 uniform float mint = 0.0;
+uniform float village = 0.0;
 uniform float pixel_snap = 0.0;
 
 void fragment() {
@@ -121,6 +122,11 @@ void fragment() {
 			float sheen = sin((uv.x * view_size.x + cam_x) * 0.018 + TIME * 0.8) * 0.5 + 0.5;
 			col += vec3(0.1, 0.07, 0.01) * sheen * mint * 0.16;
 		}
+	}
+
+	if (village > 0.01) {
+		vec3 lane = col * vec3(0.95, 1.02, 0.78) + vec3(0.02, 0.025, 0.0);
+		col = mix(col, lane, village * 0.55);
 	}
 
 	// Subtle Gothic edge vignette
