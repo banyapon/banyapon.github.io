@@ -985,7 +985,7 @@ func _build_war_camp_ui() -> void:
 
 	var tiers := [
 		{"lv": 1, "name": "Lv.1 Vardim Levy", "cost": 35, "stats": "HP: 85\nATK: 11\nSkill: Basic Footman", "col": Color(0.42, 0.74, 1.0)},
-		{"lv": 2, "name": "Lv.2 Vardim Guard", "cost": 65, "stats": "HP: 148\nATK: 17\nSkill: Veteran Soldier", "col": Color(0.32, 0.78, 1.0)},
+		{"lv": 2, "name": "Lv.2 Silver Lancer", "cost": 65, "stats": "HP: 148\nATK: 17\nSkill: Female Spear Guard", "col": Color(0.32, 0.78, 1.0)},
 		{"lv": 3, "name": "Lv.3 Royal Oathguard", "cost": 110, "stats": "HP: 235\nATK: 25\nSkill: Elite Champion", "col": Color(0.45, 0.90, 1.0)},
 	]
 	_camp_tier_btns.clear()
@@ -1047,7 +1047,7 @@ func _build_war_camp_ui() -> void:
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(foot)
 
-	var launch := _action_button("SOUND THE HORN — BEGIN THE BATTLE OF VARDIM!", Color(0.24, 0.10, 0.12, 0.96), Color(0.96, 0.82, 0.42))
+	var launch := _action_button("SOUND THE HORN - BEGIN WAVE 3!", Color(0.24, 0.10, 0.12, 0.96), Color(0.96, 0.82, 0.42))
 	launch.custom_minimum_size = Vector2(420, 44)
 	launch.pressed.connect(func():
 		if game:
@@ -1073,8 +1073,11 @@ func _refresh_war_camp() -> void:
 			c3 += 1
 	var total_blue: int = game.recruited_army.size()
 	var effective_blue := maxi(total_blue, 12)
-	_camp_counts_lbl.text = "Recruited Blue Army:  Lv.1 Levy x%d   ·   Lv.2 Guard x%d   ·   Lv.3 Oathguard x%d   (%d / %d)" % [c1, c2, c3, total_blue, int(game.MAX_BLUE_ARMY)]
+	_camp_counts_lbl.text = "Recruited Blue Army:  Lv.1 Levy x%d   ·   Lv.2 Lancer x%d   ·   Lv.3 Oathguard x%d   (%d / %d)" % [c1, c2, c3, total_blue, int(game.MAX_BLUE_ARMY)]
 	var enemy_count := 16 if game.stage == 4 else 14
+	if game.stage not in [1, 4]:
+		var wave_sizes: Array = game._stage_wave_sizes()
+		enemy_count = int(wave_sizes[mini(2, wave_sizes.size() - 1)])
 	_camp_army_lbl.text = "%d heroes + %d soldiers vs %d enemies" % [game.living_heroes().size(), effective_blue, enemy_count]
 	var upgrade_index: int = game.army_upgrade_index()
 	var maximum := upgrade_index < 0

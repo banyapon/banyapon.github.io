@@ -40,7 +40,10 @@ func run() -> void:
 	check(game.in_cutscene and game._cut_id == "succession", "Explicit abandonment starts succession")
 	check(not kael.can_revive() and not kael.gibbed, "Abandonment ends revival without shattering Kael")
 	game.skip_cutscene()
-	game._open_wave3_war_camp()
+	game._prepare_war_camp()
+	game.player.pos_x = game.camp_x
+	game.player.depth = game.camp_depth
+	game._tick_camp_approach()
 	game.gold = 2000
 	check(game.recruited_army.size() == 12, "Twelve soldiers ready at camp")
 	check(game.upgrade_army_soldier() and game.recruited_army[0] == 2, "Upgrade starting soldier")

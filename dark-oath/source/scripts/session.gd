@@ -285,7 +285,7 @@ func read_save() -> Dictionary:
 		return {}
 	var valid_flows := [
 		"prologue_duel", "prologue_aftermath", "ambush_battle",
-		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp"
+		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp", "approach_camp"
 	]
 	if not str(data.get("flow", "")) in valid_flows:
 		return {}
@@ -297,8 +297,8 @@ func read_save() -> Dictionary:
 				return {}
 	var valid_cids := [
 		"hero1", "hero2", "hero3", "hero4",
-		"enemy1", "enemy2", "ally1", "skel1",
-		"boss1", "boss2", "boss5"
+		"enemy1", "enemy2", "ally1", "ally2", "skel1",
+		"boss1", "boss2", "boss5", "enemy3", "enemy4", "boss3", "boss4"
 	]
 	var living_hero := false
 	for actor in data["actors"]:

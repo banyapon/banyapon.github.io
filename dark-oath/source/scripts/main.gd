@@ -23,10 +23,10 @@ const TreeTex3 = preload("res://art/env/tree_3.png")
 const SETTINGS_PATH := "user://dark_oath_settings.cfg"
 const WAVE_SIZES := [6, 7, 13]
 const RELIC_COOLDOWN := 30.0
-const MAX_BLUE_ARMY := 12
+const MAX_BLUE_ARMY := 30
 const BLUE_SOLDIER_TIERS := [
 	{"level": 1, "name": "Vardim Levy", "cost": 35, "hp": 85, "atk": 11, "skill": "Basic"},
-	{"level": 2, "name": "Vardim Guard", "cost": 65, "hp": 148, "atk": 17, "skill": "Veteran"},
+	{"level": 2, "name": "Silver Lancer", "cost": 65, "hp": 148, "atk": 17, "skill": "Spear Guard"},
 	{"level": 3, "name": "Royal Oathguard", "cost": 110, "hp": 235, "atk": 25, "skill": "Elite"},
 ]
 const STAGE_LEFT := 90.0
@@ -80,6 +80,9 @@ var _cut_cam_x := 560.0
 var phase := "play"
 var paused := false
 var war_camp_open := false
+var camp_x := 0.0
+var camp_depth := 0.60
+var _camp_sprite: Sprite2D
 var in_cutscene := false
 var skill_mode_unlocked := false
 var _companions_spawned := false
@@ -204,7 +207,7 @@ func _pick_random_name(cid: String) -> Dictionary:
 
 
 func _build_portraits() -> void:
-	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "skel1", "enemy1", "boss1", "enemy2", "boss2", "boss5", "enemy3", "boss3", "enemy4", "boss4"]:
+	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "ally2", "skel1", "enemy1", "boss1", "enemy2", "boss2", "boss5", "enemy3", "boss3", "enemy4", "boss4"]:
 		_portraits[cid] = FighterScript.make_half_portrait(cid)
 
 
@@ -310,6 +313,8 @@ func _process(delta: float) -> void:
 	_keep_enemies_engaged(delta)
 
 	match flow:
+		"approach_camp":
+			_tick_camp_approach()
 		"prologue_duel":
 			if enemy_count() == 0:
 				flow = "prologue_aftermath"
@@ -343,6 +348,9 @@ func _process(delta: float) -> void:
 		"clearing":
 			clear_timer -= delta
 			if clear_timer <= 0.0:
+				if wave == 2 and _stage_wave_sizes().size() >= 3:
+					_prepare_war_camp()
+					return
 				flow = "marching"
 				march_timer = 6.5
 				var wave_count := _stage_wave_sizes().size()
@@ -367,7 +375,7 @@ func _process(delta: float) -> void:
 			var wave_count := _stage_wave_sizes().size()
 			if stage == 4:
 				if march_timer <= 0.0:
-					_open_wave3_war_camp()
+					_prepare_war_camp()
 			elif wave < wave_count:
 				var trigger_x: float = triggers[wave]
 				if px >= trigger_x or march_timer <= 0.0:
@@ -722,9 +730,11 @@ func _finish_cutscene(skipped: bool) -> void:
 		hud.apply_settings()
 		banner("THE CHOIR GOES DARK — THE OATH IS NOT FINISHED")
 		_start_ending("win")
+	elif _cut_id == "dragon_victory":
+		_enter_stage4()
 	elif _cut_id == "s4_intro":
 		hud.apply_settings()
-		_open_wave3_war_camp()
+		_prepare_war_camp()
 	elif _cut_id == "succession":
 		flow = _cut_return_flow if not _cut_return_flow.is_empty() else "marching"
 		hud.bind_heroes()
@@ -1026,11 +1036,11 @@ func _stage_boss_x() -> float:
 	return BOSS_TRIGGER_X
 
 
-func _begin_wave() -> void:
-	wave += 1
-	if stage == 1 and wave == 3:
-		_open_wave3_war_camp()
+func _begin_wave(from_camp := false) -> void:
+	if wave == 2 and not from_camp:
+		_prepare_war_camp()
 		return
+	wave += 1
 	var sizes: Array = _stage_wave_sizes()
 	pending = int(sizes[wave - 1])
 	flow = "spawning"
@@ -1049,9 +1059,47 @@ func _begin_wave() -> void:
 		banner("STAGE 1  ·  GARRISON WAVE %d" % wave)
 
 
+func _prepare_war_camp() -> void:
+	if flow == "approach_camp" or war_camp_open:
+		return
+	var px: float = float(player.pos_x) if is_instance_valid(player) else cam_x
+	camp_x = clampf(px + 360.0, STAGE_LEFT + 320.0, stage_limit - 320.0)
+	flow = "approach_camp"
+	paused = false
+	pending = 0
+	_show_world_camp()
+	banner("WAR CAMP AHEAD - WALK TO THE TENT ENTRANCE")
+	save_checkpoint()
+
+
+func _show_world_camp() -> void:
+	if not is_instance_valid(_camp_sprite):
+		_camp_sprite = Sprite2D.new()
+		_camp_sprite.texture = preload("res://art/sprites/camp/war_camp.png")
+		_camp_sprite.offset.y = -_camp_sprite.texture.get_height() * 0.5
+		_camp_sprite.scale = Vector2.ONE * (600.0 / _camp_sprite.texture.get_width())
+		world.add_child(_camp_sprite)
+	_camp_sprite.position = Vector2(camp_x, depth_to_y(camp_depth))
+	_camp_sprite.visible = true
+
+
+func _at_camp_entrance() -> bool:
+	return is_instance_valid(player) and not player.dead and absf(float(player.pos_x) - camp_x) <= 82.0 and absf(float(player.depth) - camp_depth) <= 0.14
+
+
+func _tick_camp_approach() -> void:
+	_show_world_camp()
+	if _at_camp_entrance():
+		_open_wave3_war_camp()
+
+
 func _open_wave3_war_camp() -> void:
+	if flow != "approach_camp" or not _at_camp_entrance() or war_camp_open:
+		return
 	gold += 240 if stage == 4 else 150
 	recruited_army.clear()
+	for i in 12:
+		recruited_army.append(1)
 	war_camp_open = true
 	paused = true
 	flow = "war_camp"
@@ -1060,9 +1108,40 @@ func _open_wave3_war_camp() -> void:
 	sfx.play("recruit")
 	if hud and hud.has_method("set_war_camp_visible"):
 		hud.set_war_camp_visible(true)
+	save_checkpoint()
+
+
+func army_upgrade_index() -> int:
+	for level in [1, 2]:
+		var index := recruited_army.find(level)
+		if index >= 0:
+			return index
+	return -1
+
+
+func army_upgrade_cost() -> int:
+	var index := army_upgrade_index()
+	return (30 if recruited_army[index] == 1 else 45) if index >= 0 else 0
+
+
+func upgrade_army_soldier() -> bool:
+	var index := army_upgrade_index()
+	if not war_camp_open or index < 0 or gold < army_upgrade_cost():
+		return false
+	gold -= army_upgrade_cost()
+	recruited_army[index] += 1
+	save_checkpoint()
+	sfx.play("coin")
+	return true
+
+
+static func blue_soldier_char_id(level: int) -> String:
+	return "ally2" if level == 2 else "ally1"
 
 
 func recruit_blue_soldier(level: int) -> bool:
+	if not war_camp_open:
+		return false
 	if recruited_army.size() >= MAX_BLUE_ARMY:
 		return false
 	var idx := clampi(level - 1, 0, BLUE_SOLDIER_TIERS.size() - 1)
@@ -1071,7 +1150,8 @@ func recruit_blue_soldier(level: int) -> bool:
 	if gold < cost:
 		return false
 	gold -= cost
-	recruited_army.append(level)
+	recruited_army.append(int(tier["level"]))
+	save_checkpoint()
 	sfx.play("coin")
 	return true
 
@@ -1081,13 +1161,15 @@ func launch_wave3_war() -> void:
 		return
 	war_camp_open = false
 	paused = false
+	if is_instance_valid(_camp_sprite):
+		_camp_sprite.hide()
 	if embers:
 		embers.speed_scale = 1.0
 	if hud and hud.has_method("set_war_camp_visible"):
 		hud.set_war_camp_visible(false)
 
-	# Ensure at least 4 blue troops join so the war always feels massive (20-30 units total)
-	while recruited_army.size() < (6 if stage == 4 else 4):
+	# Each muster starts with twelve troops before paid reinforcements.
+	while recruited_army.size() < 12:
 		recruited_army.append(2 if stage == 4 else 1)
 
 	var anchor_x := clampf(float(player.pos_x) if (player and is_instance_valid(player)) else cam_x, STAGE_LEFT + 600.0, stage_limit - 720.0)
@@ -1100,9 +1182,15 @@ func launch_wave3_war() -> void:
 		var lane_d: float = float([0.20, 0.52, 0.82][lane]) + randf_range(-0.06, 0.06)
 		var sx := clampf(anchor_x - 85.0 - float(rank) * 95.0 - float(lane) * 28.0 + randf_range(-22.0, 22.0), STAGE_LEFT + 30.0, stage_limit - 200.0)
 		var d := clampf(lane_d, 0.10, 0.90)
-		var ally := _make_enemy(sx, d, 1.0, true, "ally1")
+		var ally := _make_enemy(sx, d, 1.0, true, blue_soldier_char_id(lv))
 		ally.configure_blue_soldier(lv)
 		fx.aura_burst(ally.position, Color(0.32, 0.78, 1.0), 75.0)
+
+	if stage not in [1, 4]:
+		_begin_wave(true)
+		save_checkpoint()
+		return
+	wave = 3
 
 	# Spread Red Ashblade Soldiers across matching wide skirmish corridors
 	var enemy_total := 14 if stage == 4 else 13
@@ -1498,7 +1586,7 @@ func _promote_ally_into_slot(slot_idx: int) -> Node:
 	if candidate == null and not recruited_army.is_empty():
 		var lv: int = int(recruited_army.pop_back())
 		var sx := float(player.pos_x) - 110.0 if (player and is_instance_valid(player)) else cam_x - 100.0
-		candidate = _make_enemy(clampf(sx, STAGE_LEFT + 30.0, stage_limit - 30.0), 0.54, 1.0, true, "ally1")
+		candidate = _make_enemy(clampf(sx, STAGE_LEFT + 30.0, stage_limit - 30.0), 0.54, 1.0, true, blue_soldier_char_id(lv))
 		candidate.configure_blue_soldier(lv)
 	if candidate == null:
 		return null
@@ -1530,7 +1618,7 @@ func _begin_succession_cutscene(fallen_name: String, new_leader: Node) -> void:
 		{
 			"chapter": "THE OATH ENDURES  ·  A NEW LEADER RISES",
 			"speaker": "%s  ·  %s" % [lname, ltitle],
-			"text": "%s's body was shattered on the ash... there is nothing left to raise. Even so, the oath of Vardim does not die with one blade." % fallen_name,
+			"text": "%s will not return to this battle. We must carry on, but the oath of Vardim does not die with one blade." % fallen_name,
 			"cid": lcid,
 			"color": lcol,
 		},
@@ -1544,6 +1632,24 @@ func _begin_succession_cutscene(fallen_name: String, new_leader: Node) -> void:
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
+
+
+func fallen_kael() -> Node:
+	for hero in heroes:
+		if is_instance_valid(hero) and hero.char_id == "hero1" and hero.can_revive():
+			return hero
+	return null
+
+
+func carry_on_without_kael() -> void:
+	var kael := fallen_kael()
+	if kael == null or in_cutscene or paused or living_heroes().is_empty():
+		return
+	kael.oath_abandoned = true
+	var leader: Node = player if is_instance_valid(player) and not player.dead else living_heroes()[0]
+	main_hero_index = int(leader.hero_index)
+	_set_player(leader)
+	_begin_succession_cutscene("Kael", leader)
 
 
 func on_hero_dead(hero: Node) -> void:
@@ -1898,7 +2004,7 @@ func _maybe_jump_stage2() -> void:
 			in_cutscene = false
 			if hud:
 				hud.show_cutscene_line("", "", "", null, Color.WHITE)
-			_open_wave3_war_camp()
+			_prepare_war_camp()
 	elif which == "#stage3" or which == "#boss3":
 		if player:
 			player.pos_x = 9200.0 if which == "#stage3" else 12100.0
@@ -1921,6 +2027,21 @@ func _maybe_jump_stage2() -> void:
 		hud.apply_settings()
 
 
+func _begin_dragon_victory() -> void:
+	if _cut_id == "dragon_victory" and in_cutscene:
+		return
+	flow = "dragon_victory"
+	_cut_id = "dragon_victory"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "VICTORY - THE THREE-HEADED WYRM", "speaker": "THE COMPANY", "text": "All three skulls are broken. The bone dragon is defeated, and its fire finally fades.", "cid": str(player.char_id), "color": Color(1.0, 0.82, 0.40)},
+		{"chapter": "VICTORY - THE ROAD OPENS", "speaker": str(player.display_name), "text": "We have prevailed. Gather the wounded and rally the company. The next battlefield awaits!", "cid": str(player.char_id), "color": player.aura_color},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
 func on_boss_dead() -> void:
 	boss_warn = null
 	if stage == 4 and living_boss_count() > 0:
@@ -1937,7 +2058,7 @@ func on_boss_dead() -> void:
 		_enter_stage3()
 		return
 	if stage == 3:
-		_enter_stage4()
+		_begin_dragon_victory()
 		return
 	if stage == 4:
 		_enter_stage5()
@@ -2007,6 +2128,8 @@ func flash(color: Color) -> void:
 
 
 func wave_text() -> String:
+	if flow == "approach_camp":
+		return "WAR CAMP - WALK TO THE ENTRANCE"
 	if boss_started and stage == 7:
 		return "SPIRE · SOLUN"
 	if boss_started and stage == 6:
@@ -2067,10 +2190,10 @@ func return_to_title() -> void:
 func save_checkpoint() -> void:
 	if in_cutscene or phase != "play" or flow in ["ending", "done"] or living_heroes().is_empty():
 		return
-	var data := {"version": 2, "actors": [], "ally_reserve_pool": ally_reserve_pool.duplicate()}
+	var data := {"version": 2, "actors": [], "ally_reserve_pool": ally_reserve_pool.duplicate(), "recruited_army": recruited_army.duplicate()}
 	for key in [
 		"stage", "stage_limit", "flow", "wave", "pending", "spawn_timer",
-		"clear_timer", "march_timer", "boss_started", "cam_x", "gold",
+		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss"
 	]:
@@ -2083,7 +2206,7 @@ func save_checkpoint() -> void:
 			"char_id", "team", "is_player", "is_boss", "is_recruit", "is_conscript",
 			"is_promoted", "hero_index", "custom_name", "custom_title", "unit_level",
 			"pos_x", "depth", "facing", "hp", "max_hp", "dmg", "speed", "meter",
-			"dead", "no_surrender", "gibbed"
+			"dead", "no_surrender", "gibbed", "oath_abandoned"
 		]:
 			actor[key] = fighter.get(key)
 		data["actors"].append(actor)
@@ -2093,12 +2216,14 @@ func save_checkpoint() -> void:
 func _restore_checkpoint(data: Dictionary) -> void:
 	for key in [
 		"stage", "stage_limit", "flow", "wave", "pending", "spawn_timer",
-		"clear_timer", "march_timer", "boss_started", "cam_x", "gold",
+		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss"
 	]:
 		if data.has(key):
 			set(key, data[key])
+	if data.get("recruited_army") is Array:
+		recruited_army.assign(data["recruited_army"])
 	if data.has("ally_reserve_pool") and data["ally_reserve_pool"] is Array:
 		ally_reserve_pool = data["ally_reserve_pool"].duplicate()
 	if bg_mat:
@@ -2119,7 +2244,9 @@ func _restore_checkpoint(data: Dictionary) -> void:
 			if actor.has(key):
 				fighter.set(key, actor[key])
 		world.add_child(fighter)
-		for key in ["hp", "max_hp", "dmg", "speed", "meter", "dead", "gibbed"]:
+		if fighter.is_conscript:
+			fighter.configure_blue_soldier(fighter.unit_level)
+		for key in ["hp", "max_hp", "dmg", "speed", "meter", "dead", "gibbed", "oath_abandoned"]:
 			if actor.has(key):
 				fighter.set(key, actor[key])
 		if fighter.is_promoted:
@@ -2148,6 +2275,12 @@ func _restore_checkpoint(data: Dictionary) -> void:
 	hud.bind_heroes()
 	hud.apply_settings()
 	_sync_camera(Vector2.ZERO)
+	if flow in ["approach_camp", "war_camp"]:
+		_show_world_camp()
+	if flow == "war_camp":
+		war_camp_open = true
+		paused = true
+		hud.set_war_camp_visible(true)
 	banner("CHECKPOINT RESTORED")
 
 

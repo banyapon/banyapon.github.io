@@ -11,13 +11,14 @@ const CORPSE_BODY_LENGTHS := {
 	"hero1": Vector2(288, 163), "hero2": Vector2(284, 167),
 	"hero3": Vector2(292, 171), "hero4": Vector2(270, 165),
 	"ally1": Vector2(274, 122),
+	"ally2": Vector2(292, 292),
 	"skel1": Vector2(227, 157),
 	"enemy1": Vector2(252, 151), "enemy2": Vector2(298, 236),
 	"boss1": Vector2(229, 165), "boss2": Vector2(306, 311),
 	"boss5": Vector2(259, 249),
-	"enemy3": Vector2(304, 178),
+	"enemy3": Vector2(304, 304),
 	"boss3": Vector2(304, 180),
-	"enemy4": Vector2(287, 168),
+	"enemy4": Vector2(287, 287),
 	"boss4": Vector2(304, 176),
 }
 
@@ -27,12 +28,13 @@ const ANIMS := {
 	"hero3": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"hero4": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"ally1": ["idle", "walk", "attack", "hurt", "death"],
+	"ally2": ["idle", "walk", "attack", "hurt", "death"],
 	"skel1": ["idle", "walk", "attack", "hurt", "death"],
 	"enemy1": ["idle", "walk", "attack", "hurt", "death"],
 	"enemy2": ["idle", "walk", "attack", "hurt", "death"],
 	"boss1": ["idle", "attack", "hurt", "death"],
 	"boss2": ["idle", "attack", "hurt", "death", "special"],
-	"boss5": ["idle", "attack", "hurt", "death"],
+	"boss5": ["idle", "walk", "attack", "hurt", "death"],
 	"enemy3": ["idle", "walk", "attack", "hurt", "death"],
 	"boss3": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"enemy4": ["idle", "walk", "attack", "hurt", "death"],
@@ -41,9 +43,9 @@ const ANIMS := {
 
 const PING_PONG_WALK := {
 	"hero1": true,
-	"hero3": true,
+
 	"enemy1": true,
-	"skel1": true,
+
 }
 
 const PING_PONG_SEQ := [0, 1, 2, 3, 2, 1]
@@ -54,19 +56,26 @@ const HALF_BODY_RECTS := {
 	"hero3": Rect2(92, 14, 114, 128),
 	"hero4": Rect2(84, 28, 108, 122),
 	"ally1": Rect2(80, 22, 120, 136),
+	"ally2": Rect2(115, 24, 140, 145),
 	"skel1": Rect2(78, 28, 124, 136),
 	"enemy1": Rect2(82, 40, 113, 128),
 	"enemy2": Rect2(78, 16, 124, 150),
 	"boss1": Rect2(87, 28, 124, 141),
 	"boss2": Rect2(78, 18, 130, 150),
 	"boss5": Rect2(130, 56, 150, 150),
-	"enemy3": Rect2(78, 28, 124, 148),
+	"enemy3": Rect2(110, 20, 130, 155),
 	"boss3": Rect2(78, 22, 124, 150),
-	"enemy4": Rect2(74, 16, 132, 150),
+	"enemy4": Rect2(120, 20, 130, 155),
 	"boss4": Rect2(72, 12, 136, 156),
 }
 
 const STATS := {
+	"ally2": {
+		"name": "Silver Lancer", "title": "Spear Guard", "range_tag": "Long - 210",
+		"hp": 148.0, "dmg": 17.5, "speed": 188.0,
+		"reach": 210.0, "engage_min": 130.0, "engage_max": 188.0, "depth_slop": 0.16,
+		"scale": 0.48, "kind": "spear", "combo": 1, "aura": Color(0.36, 0.78, 1.0),
+	},
 	"hero1": {
 		"name": "Kael", "title": "Oathblade", "range_tag": "Mid · 162",
 		"hp": 155.0, "dmg": 15.5, "speed": 250.0,
@@ -141,9 +150,9 @@ const STATS := {
 	},
 	"boss3": {
 		"name": "Ysold", "title": "Bell-Warden", "range_tag": "Bellbow · 320",
-		"hp": 1980.0, "dmg": 40.0, "speed": 148.0,
+		"hp": 1980.0, "dmg": 40.0, "speed": 310.0,
 		"reach": 320.0, "engage_min": 160.0, "engage_max": 280.0, "depth_slop": 0.20,
-		"scale": 0.72, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.55, 0.22),
+		"scale": 0.50, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.55, 0.22),
 	},
 	"enemy4": {
 		"name": "Orren", "title": "Pike-Saint", "range_tag": "Long · 248",
@@ -196,6 +205,7 @@ var aura_color := Color(0.55, 0.82, 1.0)
 var meter := 0.0
 var dead := false
 var gibbed := false
+var oath_abandoned := false
 var _blood_pool: Sprite2D
 var portrait: Texture2D
 
@@ -446,6 +456,9 @@ func _process(delta: float) -> void:
 
 	_animate(delta)
 	_sync(delta)
+	if char_id == "boss3" and not dead and state == State.WALK and _move_mag > 0.35 and _ghost_cd <= 0.0:
+		_ghost_cd = 0.065
+		_emit_afterimage(0.28, 0.22)
 	queue_redraw()
 
 
@@ -553,11 +566,19 @@ func configure_blue_soldier(level: int) -> void:
 			engage_max = 142.0
 			base_scale = 0.51
 			modulate = Color(1.02, 1.08, 1.18)
+	if char_id == "ally2":
+		display_name = "Silver Lancer"
+		title = "Spear Guard"
+		kind = "spear"
+		reach = 210.0
+		engage_min = 130.0
+		engage_max = 188.0
+		range_tag = "Long - 210"
 	hp = max_hp
 
 
 func can_revive() -> bool:
-	return dead and not gibbed and hero_index >= 0
+	return dead and not gibbed and not oath_abandoned and hero_index >= 0
 
 
 func revive(hp_ratio: float = 0.65) -> bool:
@@ -598,7 +619,7 @@ func promote_to_hero(slot_index: int, new_name: String, new_title: String) -> vo
 	combo_max = 3 if kind != "bow" and kind != "magic" else 1
 	meter = 65.0
 	base_scale = maxf(base_scale, 0.50)
-	aura_color = Color(0.46, 0.86, 1.0) if char_id == "ally1" else (Color(0.76, 0.52, 1.0) if char_id == "enemy2" else Color(1.0, 0.72, 0.36))
+	aura_color = Color(0.46, 0.86, 1.0) if char_id in ["ally1", "ally2"] else (Color(0.76, 0.52, 1.0) if char_id == "enemy2" else Color(1.0, 0.72, 0.36))
 	modulate = Color.WHITE
 	state = State.IDLE
 	iframe = 1.4
@@ -611,7 +632,7 @@ func promote_to_hero(slot_index: int, new_name: String, new_title: String) -> vo
 func die(shatter: Variant = null) -> void:
 	if dead:
 		return
-	gibbed = bool(shatter) if shatter != null else randf() < 0.30
+	gibbed = false if char_id == "hero1" else (bool(shatter) if shatter != null else randf() < 0.30)
 	if gibbed:
 		game.fx.shatter_body(_sprite.texture, position + _sprite.position, _sprite.offset, _sprite.scale)
 	game.fx.blood_hit(position + Vector2(0, -100.0 * base_scale), -facing, true)
@@ -1452,7 +1473,7 @@ func _sync(delta: float) -> void:
 
 func _draw() -> void:
 	var shadow := Color(0.05, 0.0, 0.0, 0.44) if team == 1 else Color(0, 0, 0, 0.40)
-	var rx := 46.0 * (1.35 if is_boss else 1.0)
+	var rx := 46.0 * (1.35 if is_boss and char_id != "boss3" else 1.0)
 	if not dead:
 		_fill_ellipse(Vector2(0, 4), rx, 13.0, shadow)
 
