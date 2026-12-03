@@ -1,0 +1,138 @@
+extends Control
+@export var options := false
+const SETTINGS := "user://dark_oath_settings.cfg"
+const LOGO = preload("res://art/logo/logo.png")
+var _audio: Node
+var _config := ConfigFile.new()
+var _panel: VBoxContainer
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_config.load(SETTINGS)
+	_audio = preload("res://scripts/sfx.gd").new()
+	add_child(_audio)
+	_apply_audio()
+	var background := ColorRect.new()
+	background.color = Color("090909")
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
+	var logo := TextureRect.new()
+	logo.texture = LOGO
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo.anchor_left = 0.20
+	logo.anchor_right = 0.80
+	logo.anchor_top = 0.04
+	logo.anchor_bottom = 0.56 if not options else 0.40
+	add_child(logo)
+	_panel = VBoxContainer.new()
+	_panel.anchor_left = 0.32
+	_panel.anchor_right = 0.68
+	_panel.anchor_top = 0.56 if not options else 0.40
+	_panel.anchor_bottom = 0.94
+	_panel.add_theme_constant_override("separation", 12)
+	add_child(_panel)
+	if options:
+		_build_options()
+	else:
+		_button("START GAME", Session.start_new).grab_focus()
+		var resume := _button("CONTINUE", Session.continue_game)
+		resume.disabled = not Session.has_save()
+		resume.tooltip_text = "Resume the latest autosave" if not resume.disabled else "Start a game to create a checkpoint"
+		_button("OPTIONS", func(): Session.go(Session.OPTIONS))
+		var hint := Label.new()
+		hint.text = "YOUR JOURNEY IS SAVED AUTOMATICALLY"
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hint.add_theme_font_size_override("font_size", 16)
+		hint.modulate = Color("8c8170")
+		_panel.add_child(hint)
+
+func _button(text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size.y = 50
+	button.add_theme_font_size_override("font_size", 28)
+	button.add_theme_color_override("font_color", Color("dfd0ab"))
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("171419") if state == "normal" else Color("312026")
+		style.border_color = Color("695239") if state == "normal" else Color("c49b5a")
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(4)
+		button.add_theme_stylebox_override(state, style)
+	button.pressed.connect(func():
+		_audio.play("ui")
+		action.call()
+	)
+	_panel.add_child(button)
+	return button
+
+func _build_options() -> void:
+	var title := Label.new()
+	title.text = "OPTIONS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 32)
+	_panel.add_child(title)
+	_slider("SFX", "sfx_vol", 0.8)
+	_slider("BGM", "bgm_vol", 0.7)
+	var row := HBoxContainer.new()
+	_panel.add_child(row)
+	var label := Label.new()
+	label.text = "DIFFICULTY"
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.add_theme_font_size_override("font_size", 24)
+	row.add_child(label)
+	var choice := OptionButton.new()
+	choice.custom_minimum_size = Vector2(180, 44)
+	choice.add_theme_font_size_override("font_size", 24)
+	for item in ["EASY", "NORMAL", "HARD"]:
+		choice.add_item(item)
+	choice.selected = clampi(int(_config.get_value("game", "difficulty", 1)), 0, 2)
+	choice.item_selected.connect(func(index: int):
+		_config.set_value("game", "difficulty", index)
+		_config.save(SETTINGS)
+		_audio.play("ui")
+	)
+	row.add_child(choice)
+	_button("BACK", func(): Session.go(Session.TITLE))
+	choice.grab_focus()
+
+func _slider(label_text: String, key: String, default: float) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	_panel.add_child(row)
+	var label := Label.new()
+	label.text = label_text
+	label.custom_minimum_size.x = 60
+	label.add_theme_font_size_override("font_size", 24)
+	row.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = 0
+	slider.max_value = 100
+	slider.step = 1
+	slider.value = float(_config.get_value("audio", key, default)) * 100.0
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size.y = 44
+	row.add_child(slider)
+	var value := Label.new()
+	value.text = "%d%%" % int(slider.value)
+	value.custom_minimum_size.x = 50
+	value.add_theme_font_size_override("font_size", 22)
+	row.add_child(value)
+	slider.value_changed.connect(func(level: float):
+		value.text = "%d%%" % int(level)
+		_config.set_value("audio", key, level / 100.0)
+		_config.save(SETTINGS)
+		_apply_audio()
+		if key == "sfx_vol":
+			_audio.play("ui")
+	)
+
+func _apply_audio() -> void:
+	_audio.set_sfx_volume(float(_config.get_value("audio", "sfx_vol", 0.8)))
+	_audio.set_bgm_volume(float(_config.get_value("audio", "bgm_vol", 0.7)))
+
+func _unhandled_input(event: InputEvent) -> void:
+	if options and event.is_action_pressed("ui_cancel"):
+		Session.go(Session.TITLE)

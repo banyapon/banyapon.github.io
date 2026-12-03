@@ -3,6 +3,7 @@ extends Node2D
 ## sprite afterimages, additive hit bursts, and floating combat text.
 
 const GAME_FONT = preload("res://fonts/Pretender.otf")
+const BLOOD_SPLASH = preload("res://art/sprites/blood/bloog_splash.png")
 
 var game: Node
 var _ground: Node2D
@@ -136,6 +137,29 @@ func text(pos: Vector2, message: String, color: Color) -> void:
 	})
 
 
+func blood_hit(pos: Vector2, direction: float, heavy := false) -> void:
+	var count := 22 if heavy else 12
+	for i in count:
+		var velocity := Vector2(direction * randf_range(45.0, 230.0) + randf_range(-85.0, 85.0), randf_range(-230.0, -45.0))
+		_mix_items.append({"k": "blood_drop", "p": pos, "v": velocity,
+			"r": randf_range(1.4, 3.6), "life": 0.65, "max": 0.65})
+	_mix_items.append({"k": "blood_splash", "p": pos, "f": direction,
+		"r": 145.0 if heavy else 95.0, "life": 0.22, "max": 0.22})
+
+
+func shatter_body(tex: Texture2D, pos: Vector2, offset: Vector2, scale_vec: Vector2) -> void:
+	# Actual pieces of this fighter's sprite disperse, then leave only the blood pool.
+	var bounds := tex.get_image().get_used_rect()
+	var tile := Vector2(bounds.size) / Vector2(3, 4)
+	for y in 4:
+		for x in 3:
+			var region := Rect2(Vector2(bounds.position) + Vector2(x, y) * tile, tile)
+			var origin := pos + (offset - tex.get_size() * 0.5 + region.get_center()) * scale_vec
+			_mix_items.append({"k": "gib", "tex": tex, "region": region, "p": origin,
+				"sc": scale_vec, "v": Vector2(randf_range(-210, 210), randf_range(-250, -90)),
+				"angle": 0.0, "spin": randf_range(-7, 7), "life": 0.85, "max": 0.85})
+
+
 func _process(delta: float) -> void:
 	if game and (game.hitstop > 0.0 or game.paused):
 		queue_redraw()
@@ -157,6 +181,11 @@ func _tick_list(list: Array[Dictionary], delta: float, move_text: bool) -> Array
 		item["life"] = rem
 		if move_text and item["k"] == "text":
 			item["p"] = Vector2(item["p"]) + Vector2(0, -40.0 * delta)
+		if item["k"] in ["blood_drop", "gib"]:
+			item["v"] = Vector2(item["v"]) + Vector2(0, 620.0 * delta)
+			item["p"] = Vector2(item["p"]) + Vector2(item["v"]) * delta
+			if item["k"] == "gib":
+				item["angle"] = float(item["angle"]) + float(item["spin"]) * delta
 		if rem > 0.0:
 			kept.append(item)
 	return kept
@@ -198,6 +227,22 @@ func _draw() -> void:
 	for item in _mix_items:
 		var t := clampf(float(item["life"]) / float(item["max"]), 0.0, 1.0)
 		match item["k"]:
+			"blood_drop":
+				var p: Vector2 = item["p"]
+				var velocity: Vector2 = item["v"]
+				var color := Color(0.62, 0.015, 0.025, minf(1.0, t * 4.0))
+				draw_line(p, p - velocity.normalized() * 7.0, color, float(item["r"]))
+				draw_circle(p, float(item["r"]) * 0.7, color)
+			"blood_splash":
+				var width := float(item["r"]) * (1.15 - 0.35 * t)
+				draw_set_transform(item["p"], -0.25, Vector2(float(item["f"]), 1))
+				draw_texture_rect(BLOOD_SPLASH, Rect2(-width * 0.5, -width * 0.4, width, width * 0.8), false, Color(0.80, 0.12, 0.12, t))
+				draw_set_transform(Vector2.ZERO)
+			"gib":
+				var region: Rect2 = item["region"]
+				draw_set_transform(item["p"], float(item["angle"]), item["sc"])
+				draw_texture_rect_region(item["tex"], Rect2(-region.size * 0.5, region.size), region, Color(0.75, 0.32, 0.32, minf(1.0, t * 4.0)))
+				draw_set_transform(Vector2.ZERO)
 			"ghost":
 				var tex: Texture2D = item["tex"]
 				var pos: Vector2 = item["p"]

@@ -12,9 +12,15 @@ config_version=5
 
 config/name="Dark Oath"
 config/description="A one-stage dark-fantasy belt-scroller. Four heroes hold the ash gate."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0, 0, 0, 1)
+
+[autoload]
+
+Session="*res://scripts/session.gd"
 
 [display]
 
@@ -30,5 +36,6 @@ theme/custom_font="res://fonts/Pretender.otf"
 
 [rendering]
 
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

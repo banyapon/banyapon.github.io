@@ -980,11 +980,29 @@ func _build_pause_menu() -> void:
 	)
 	_slider_bgm = bgm_row["slider"]
 	_lbl_bgm_val = bgm_row["val"]
+	var difficulty_row := HBoxContainer.new()
+	right_col.add_child(difficulty_row)
+	var difficulty_label := Label.new()
+	difficulty_label.text = "Difficulty"
+	difficulty_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	difficulty_row.add_child(difficulty_label)
+	var difficulty_choice := OptionButton.new()
+	for difficulty_name in ["Easy", "Normal", "Hard"]:
+		difficulty_choice.add_item(difficulty_name)
+	difficulty_choice.selected = game.difficulty
+	difficulty_choice.item_selected.connect(func(index: int):
+		game.difficulty = index
+		game.apply_and_save_settings()
+	)
+	difficulty_row.add_child(difficulty_choice)
 
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.add_theme_constant_override("separation", 12)
 	main_col.add_child(footer)
+	var title_button := _action_button("Save & Title", Color(0.16, 0.12, 0.14), Color(0.7, 0.6, 0.4))
+	title_button.pressed.connect(func(): game.return_to_title())
+	footer.add_child(title_button)
 
 	var restart_btn := _action_button("Restart Stage (R)", Color(0.20, 0.10, 0.12, 0.92), Color(0.85, 0.42, 0.36))
 	restart_btn.pressed.connect(func(): game.restart())
@@ -1141,6 +1159,9 @@ func _build_end() -> void:
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(func(): game.restart())
 	col.add_child(button)
+	var title_button := _action_button("Title Screen", Color(0.16, 0.12, 0.14), Color(0.7, 0.6, 0.4))
+	title_button.pressed.connect(func(): game.return_to_title())
+	col.add_child(title_button)
 	var note := Label.new()
 	note.text = "Attack or R also restarts"
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -85,6 +85,8 @@ var shake_scale := 1.0               # 1.0, 0.5, 0.0
 var sfx_vol := 0.80
 var bgm_vol := 0.70
 var touch_mode := "auto"             # "auto", "off", "on"
+var difficulty := 1
+var _autosave_timer := 0.0
 
 var attack_queued := false
 var special_queued := false
@@ -118,7 +120,12 @@ func _ready() -> void:
 	add_child(hud)
 	_update_bounds()
 	_build_forest()
-	_begin_intro_cutscene()
+	var checkpoint: Dictionary = Session.pending_save
+	Session.pending_save = {}
+	if checkpoint.has("actors"):
+		_restore_checkpoint(checkpoint)
+	else:
+		_begin_intro_cutscene()
 	_apply_settings()
 	print("DARK_OATH_READY")
 
@@ -131,6 +138,10 @@ func _build_portraits() -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	_update_bounds()
+	_autosave_timer += delta
+	if _autosave_timer >= 5.0:
+		_autosave_timer = 0.0
+		save_checkpoint()
 
 	if Input.is_action_just_pressed("pause") and phase == "play" and flow != "ending" and flow != "done":
 		toggle_pause()
@@ -517,6 +528,7 @@ func skip_cutscene() -> void:
 
 
 func _finish_cutscene(skipped: bool) -> void:
+	save_checkpoint.call_deferred()
 	for f in fighters:
 		if f and is_instance_valid(f):
 			f.stop_cutscene_walk(skipped)
@@ -710,6 +722,8 @@ func set_paused_state(next: bool) -> void:
 		sfx.play("ui")
 	if hud:
 		hud.set_pause_visible(paused)
+	if paused:
+		save_checkpoint()
 
 
 func apply_and_save_settings() -> void:
@@ -746,6 +760,7 @@ func _load_settings() -> void:
 	sfx_vol = float(cfg.get_value("audio", "sfx_vol", sfx_vol))
 	bgm_vol = float(cfg.get_value("audio", "bgm_vol", bgm_vol))
 	touch_mode = str(cfg.get_value("input", "touch_mode", touch_mode))
+	difficulty = clampi(int(cfg.get_value("game", "difficulty", 1)), 0, 2)
 
 
 func _save_settings() -> void:
@@ -757,6 +772,7 @@ func _save_settings() -> void:
 	cfg.set_value("audio", "sfx_vol", sfx_vol)
 	cfg.set_value("audio", "bgm_vol", bgm_vol)
 	cfg.set_value("input", "touch_mode", touch_mode)
+	cfg.set_value("game", "difficulty", difficulty)
 	cfg.save(SETTINGS_PATH)
 
 
@@ -1004,7 +1020,65 @@ func wave_text() -> String:
 func restart() -> void:
 	paused = false
 	in_cutscene = false
-	get_tree().reload_current_scene()
+	Session.start_new()
+
+
+func return_to_title() -> void:
+	save_checkpoint()
+	Session.go(Session.TITLE)
+
+
+func save_checkpoint() -> void:
+	if in_cutscene or phase != "play" or flow in ["ending", "done"] or living_heroes().is_empty():
+		return
+	var data := {"version": 1, "actors": []}
+	for key in ["flow", "wave", "pending", "spawn_timer", "clear_timer", "march_timer", "boss_started", "cam_x", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned"]:
+		data[key] = get(key)
+	for fighter in fighters:
+		if not is_instance_valid(fighter):
+			continue
+		var actor := {}
+		for key in ["char_id", "team", "is_player", "is_boss", "is_recruit", "hero_index", "pos_x", "depth", "facing", "hp", "max_hp", "dmg", "speed", "meter", "dead", "no_surrender", "gibbed"]:
+			actor[key] = fighter.get(key)
+		data["actors"].append(actor)
+	Session.write_save(data)
+
+
+func _restore_checkpoint(data: Dictionary) -> void:
+	for key in ["flow", "wave", "pending", "spawn_timer", "clear_timer", "march_timer", "boss_started", "cam_x", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned"]:
+		if data.has(key):
+			set(key, data[key])
+	in_cutscene = false
+	for actor in data["actors"]:
+		var fighter = FighterScript.new()
+		fighter.game = self
+		for key in ["char_id", "team", "is_player", "is_boss", "is_recruit", "hero_index", "pos_x", "depth", "facing", "no_surrender"]:
+			if actor.has(key):
+				fighter.set(key, actor[key])
+		world.add_child(fighter)
+		for key in ["hp", "max_hp", "dmg", "speed", "meter", "dead", "gibbed"]:
+			if actor.has(key):
+				fighter.set(key, actor[key])
+		fighters.append(fighter)
+		if fighter.hero_index >= 0:
+			heroes.append(fighter)
+		if fighter.is_player and not fighter.dead:
+			player = fighter
+		if fighter.is_boss:
+			boss = fighter
+		if fighter.dead:
+			fighter.state = FighterScript.State.DEAD
+			fighter._set_anim("death")
+			fighter._anim_t = 1.0
+			fighter._animate(0.0)
+			fighter._sync(1.0)
+	if player == null and not living_heroes().is_empty():
+		_set_player(living_heroes()[0])
+	heroes.sort_custom(func(a, b): return a.hero_index < b.hero_index)
+	hud.bind_heroes()
+	hud.apply_settings()
+	_sync_camera(Vector2.ZERO)
+	banner("CHECKPOINT RESTORED")
 
 
 func _update_bounds() -> void:
