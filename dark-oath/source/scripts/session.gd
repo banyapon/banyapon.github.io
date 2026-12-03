@@ -285,10 +285,16 @@ func read_save() -> Dictionary:
 		return {}
 	var valid_flows := [
 		"prologue_duel", "prologue_aftermath", "ambush_battle",
-		"spawning", "clearing", "marching", "boss", "boss_dragon"
+		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp"
 	]
 	if not str(data.get("flow", "")) in valid_flows:
 		return {}
+	if data.has("recruited_army"):
+		if not data["recruited_army"] is Array or data["recruited_army"].size() > 30:
+			return {}
+		for level in data["recruited_army"]:
+			if not (level is float or level is int) or float(level) != float(int(level)) or int(level) < 1 or int(level) > 3:
+				return {}
 	var valid_cids := [
 		"hero1", "hero2", "hero3", "hero4",
 		"enemy1", "enemy2", "ally1", "skel1",

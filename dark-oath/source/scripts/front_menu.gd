@@ -10,6 +10,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_config.load(SETTINGS)
 	_audio = preload("res://scripts/sfx.gd").new()
+	_audio.initial_bgm = "title"
 	add_child(_audio)
 	_apply_audio()
 	var background := ColorRect.new()

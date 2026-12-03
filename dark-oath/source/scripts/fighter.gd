@@ -28,14 +28,14 @@ const ANIMS := {
 	"enemy2": ["idle", "walk", "attack", "hurt", "death"],
 	"boss1": ["idle", "attack", "hurt", "death"],
 	"boss2": ["idle", "attack", "hurt", "death", "special"],
-	"boss5": ["idle", "attack", "hurt", "death"],
+	"boss5": ["idle", "walk", "attack", "hurt", "death"],
 }
 
 const PING_PONG_WALK := {
 	"hero1": true,
 	"hero3": true,
 	"enemy1": true,
-	"skel1": true,
+
 }
 
 const PING_PONG_SEQ := [0, 1, 2, 3, 2, 1]
@@ -160,6 +160,7 @@ var aura_color := Color(0.55, 0.82, 1.0)
 var meter := 0.0
 var dead := false
 var gibbed := false
+var oath_abandoned := false
 var _blood_pool: Sprite2D
 var portrait: Texture2D
 
@@ -521,7 +522,7 @@ func configure_blue_soldier(level: int) -> void:
 
 
 func can_revive() -> bool:
-	return dead and not gibbed and hero_index >= 0
+	return dead and not gibbed and not oath_abandoned and hero_index >= 0
 
 
 func revive(hp_ratio: float = 0.65) -> bool:
@@ -575,7 +576,7 @@ func promote_to_hero(slot_index: int, new_name: String, new_title: String) -> vo
 func die(shatter: Variant = null) -> void:
 	if dead:
 		return
-	gibbed = bool(shatter) if shatter != null else randf() < 0.30
+	gibbed = false if char_id == "hero1" else (bool(shatter) if shatter != null else randf() < 0.30)
 	if gibbed:
 		game.fx.shatter_body(_sprite.texture, position + _sprite.position, _sprite.offset, _sprite.scale)
 	game.fx.blood_hit(position + Vector2(0, -100.0 * base_scale), -facing, true)

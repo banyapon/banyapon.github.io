@@ -11,6 +11,8 @@ var dead: bool = false
 var _life_t: float = 0.0
 var _attack_cd: float = 1.6
 var _fire_puffs: Array = []
+var _fire_layer: Node2D
+var _fire_frames: Array[Texture2D] = []
 
 
 class DragonHeadProxy extends Node2D:
@@ -90,6 +92,14 @@ class DragonHeadProxy extends Node2D:
 
 func _ready() -> void:
 	z_index = 25
+	_fire_layer = Node2D.new()
+	var fire_mat := ShaderMaterial.new()
+	fire_mat.shader = preload("res://shaders/fire_mask.gdshader")
+	_fire_layer.material = fire_mat
+	_fire_layer.draw.connect(_draw_fire)
+	add_child(_fire_layer)
+	for i in range(1, 26):
+		_fire_frames.append(load("res://art/sprites/fire/fireB%04d.png" % i))
 	var names := ["Upper Skull", "Center Skull", "Lower Skull"]
 	var depths := [0.22, 0.52, 0.82]
 	var sockets := [Vector2(65, -135), Vector2(45, -15), Vector2(65, 95)]
@@ -143,6 +153,8 @@ func on_all_heads_destroyed() -> void:
 	if dead:
 		return
 	dead = true
+	_fire_puffs.clear()
+	_fire_layer.queue_redraw()
 	var center := Vector2(anchor_x, game.depth_to_y(0.52))
 	game.fx.aura_burst(center, Color(1.0, 0.36, 0.16), 280.0)
 	game.add_shake(20.0)
@@ -362,14 +374,15 @@ func _draw() -> void:
 		_draw_articulated_neck(socket, head_pos + Vector2(54.0, 8.0), h)
 		_draw_skull(head_pos, h)
 
-	# 4. Draw Fire Breath Stream Puffs
-	for p in _fire_puffs:
-		var a := 1.0 - clampf(float(p["age"]) / float(p["life"]), 0.0, 1.0)
-		var pos: Vector2 = p["pos"]
-		var r: float = p["r"]
-		draw_circle(pos, r * 1.15, Color(0.88, 0.16, 0.05, 0.24 * a))
-		draw_circle(pos, r * 0.82, Color(1.0, 0.48, 0.12, 0.58 * a))
-		draw_circle(pos, r * 0.44, Color(1.0, 0.90, 0.46, 0.78 * a))
+	_fire_layer.queue_redraw()
+
+
+func _draw_fire() -> void:
+	for puff in _fire_puffs:
+		var progress := clampf(float(puff["age"]) / float(puff["life"]), 0.0, 0.999)
+		var frame := mini(int(progress * 25.0), 24)
+		var radius: float = puff["r"] * 2.2
+		_fire_layer.draw_texture_rect(_fire_frames[frame], Rect2(Vector2(puff["pos"]) - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, Color(1, 1, 1, 1.0 - progress))
 
 
 func _draw_skeletal_torso(c: Vector2) -> void:

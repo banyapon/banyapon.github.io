@@ -8,6 +8,7 @@ var _select_streams: Array[AudioStream] = []
 var _bgm_streams := {}
 var _bgm_player: AudioStreamPlayer
 var _current_bgm := ""
+var initial_bgm := "battle1"
 var _sfx_linear := 0.85
 var _bgm_linear := 0.65
 
@@ -43,6 +44,7 @@ func _ready() -> void:
 	_streams["lose"] = _chord([196.0, 155.0, 130.0], 0.8)
 
 	# Load real looping BGM tracks from res://bgm/
+	_bgm_streams["title"] = _load_audio("res://bgm/Title.mp3", true)
 	_bgm_streams["battle1"] = _load_audio("res://bgm/BGM07battle1.wav", true)
 	_bgm_streams["battle2"] = _load_audio("res://bgm/BGM07battle2.wav", true)
 	_bgm_streams["battle3"] = _load_audio("res://bgm/BGM07battle3.wav", true)
@@ -52,13 +54,17 @@ func _ready() -> void:
 	_bgm_player.finished.connect(_on_bgm_finished)
 	add_child(_bgm_player)
 	_apply_volumes()
-	play_bgm("battle1")
+	play_bgm(initial_bgm)
 
 
 func _load_audio(path: String, want_loop := false) -> AudioStream:
 	if not ResourceLoader.exists(path):
 		return null
 	var res := load(path)
+	if res is AudioStreamMP3 and want_loop:
+		var mp3: AudioStreamMP3 = res.duplicate()
+		mp3.loop = true
+		return mp3
 	if res is AudioStreamWAV and want_loop:
 		var wav: AudioStreamWAV = res.duplicate()
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD

@@ -30,6 +30,8 @@ var _camp_gold_lbl: Label
 var _camp_army_lbl: Label
 var _camp_tier_btns: Array[Button] = []
 var _camp_counts_lbl: Label
+var _camp_upgrade_btn: Button
+var _succession_btn: Button
 
 # Main Party Row (up to 4 half-body portraits with HP & MP lined up)
 var _party_row: HBoxContainer
@@ -118,6 +120,15 @@ func _ready() -> void:
 	_build_touch()
 	_build_cutscene_ui()
 	_build_war_camp_ui()
+	_succession_btn = _action_button("CARRY ON KAEL'S WILL (GIVE UP REVIVAL)", Color(0.20, 0.06, 0.08, 0.95), Color(0.90, 0.66, 0.30))
+	_succession_btn.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_succession_btn.offset_left = -230
+	_succession_btn.offset_right = 230
+	_succession_btn.offset_top = 110
+	_succession_btn.offset_bottom = 150
+	_succession_btn.visible = false
+	_succession_btn.pressed.connect(func(): game.carry_on_without_kael())
+	add_child(_succession_btn)
 	_build_pause_menu()
 	_build_end()
 	apply_settings()
@@ -126,6 +137,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if game == null:
 		return
+	_succession_btn.visible = game.fallen_kael() != null and not game.in_cutscene and not game.paused and game.phase == "play"
 	if _portrait_mat:
 		_portrait_mat.set_shader_parameter("mode", Session.pixel_filter_mode)
 	if game.player != _last_player:
@@ -382,10 +394,10 @@ func _refresh_cards(_delta: float) -> void:
 
 		if hero.dead:
 			panel.custom_minimum_size = Vector2(174 if compact else 188, 72)
-			if hero.gibbed:
+			if hero.gibbed or hero.oath_abandoned:
 				panel.modulate = Color(0.45, 0.36, 0.38, 0.68)
 				panel.add_theme_stylebox_override("panel", _card_style(Color(0.55, 0.16, 0.18, 0.55), Color(0.05, 0.02, 0.03, 0.72), 1))
-				badge.text = "SHATTERED"
+				badge.text = "OATH REMEMBERED" if hero.oath_abandoned else "SHATTERED"
 				badge.modulate = Color(0.95, 0.36, 0.34)
 			else:
 				panel.modulate = Color(0.68, 0.64, 0.56, 0.85)
@@ -923,9 +935,17 @@ func _build_war_camp_ui() -> void:
 	dialog.set_anchors_preset(Control.PRESET_CENTER)
 	dialog.offset_left = -420
 	dialog.offset_right = 420
-	dialog.offset_top = -235
-	dialog.offset_bottom = 235
+	dialog.offset_top = -80
+	dialog.offset_bottom = 345
 	dialog.add_theme_stylebox_override("panel", _dialog_style(Color(0.36, 0.78, 1.0)))
+	var camp := TextureRect.new()
+	camp.texture = preload("res://art/sprites/camp/war_camp.png")
+	camp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	camp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	camp.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	camp.offset_bottom = 300
+	camp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_war_camp_root.add_child(camp)
 	_war_camp_root.add_child(dialog)
 
 	var col := VBoxContainer.new()
@@ -949,7 +969,7 @@ func _build_war_camp_ui() -> void:
 	hdr.add_child(_camp_gold_lbl)
 
 	var sub := Label.new()
-	sub.text = "Spend Gold to conscript Blue Vardim Soldiers by Level, Health, and Combat Skill for the Grand Battle against Warlord Malrec's Warhost!"
+	sub.text = "12 soldiers stand ready. Recruit up to 30 and upgrade their ranks before marching to war."
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_font_size_override("font_size", 14)
 	sub.add_theme_color_override("font_color", Color(0.88, 0.90, 0.94))
@@ -1014,6 +1034,12 @@ func _build_war_camp_ui() -> void:
 	_camp_army_lbl.add_theme_color_override("font_color", Color(0.95, 0.84, 0.60))
 	col.add_child(_camp_army_lbl)
 
+	_camp_upgrade_btn = _action_button("EXPAND CAMP", Color(0.08, 0.16, 0.24, 0.95), Color(0.46, 0.82, 1.0))
+	_camp_upgrade_btn.pressed.connect(func():
+		game.upgrade_army_soldier()
+		_refresh_war_camp()
+	)
+	col.add_child(_camp_upgrade_btn)
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(foot)
@@ -1043,9 +1069,15 @@ func _refresh_war_camp() -> void:
 		else:
 			c3 += 1
 	var total_blue: int = game.recruited_army.size()
-	var effective_blue := maxi(total_blue, 4)
+	var effective_blue := maxi(total_blue, 12)
 	_camp_counts_lbl.text = "Recruited Blue Army:  Lv.1 Levy x%d   ·   Lv.2 Guard x%d   ·   Lv.3 Oathguard x%d   (%d / %d)" % [c1, c2, c3, total_blue, int(game.MAX_BLUE_ARMY)]
-	_camp_army_lbl.text = "Battlefield Scale:  %d Friendly (4 Heroes + %d Blue Soldiers)  vs  14 Enemy (13 Ashblades + Warlord Malrec Boss)  =  %d Total Combatants" % [4 + effective_blue, effective_blue, 4 + effective_blue + 14]
+	var enemy_count := 16 if game.stage == 4 else 14
+	_camp_army_lbl.text = "%d heroes + %d soldiers vs %d enemies" % [game.living_heroes().size(), effective_blue, enemy_count]
+	var upgrade_index: int = game.army_upgrade_index()
+	var maximum := upgrade_index < 0
+	_camp_upgrade_btn.text = "ALL SOLDIERS ARE ELITE" if maximum else "UPGRADE ONE SOLDIER: LV.%d TO LV.%d (%dG)" % [game.recruited_army[upgrade_index], game.recruited_army[upgrade_index] + 1, game.army_upgrade_cost()]
+	_camp_upgrade_btn.disabled = maximum or g < game.army_upgrade_cost()
+
 	var costs := [35, 65, 110]
 	for i in _camp_tier_btns.size():
 		_camp_tier_btns[i].disabled = (g < costs[i]) or (total_blue >= int(game.MAX_BLUE_ARMY))
