@@ -7,7 +7,9 @@ The company is four sworn guardians of Vardim.
 - **Sera**, Ashbow. She names lies out loud. Someone she loves is still inside the red host.
 - **Doran**, Spear. He will not match blade for blade. He was on the wall, and he saw the sale.
 
-The war is blue against red. Malrec's Ashblades are the red host. The blue host is the Vardim levy the company buys with gold in the war camp: Levy, Guard, and Royal Oathguard, fighting beside the four. Blood stays on the road. Gold stays in the camp. Neither is a costume for the other.
+The war is blue against red. Malrec's Ashblades are the red host. The blue host is the Vardim levy. A muster opens with twelve soldiers already standing. Gold buys more, up to thirty, and upgrades a levy into a Silver Lancer and then a Royal Oathguard. The camp stands on the road and the company walks to its entrance. Blood stays on the road. Gold stays in the camp.
+
+If Kael falls and can still be raised, the company may carry his will and leave him unrecovered. He is not shattered. The oath continues in another hand. Veyron rides: the Crimson Visor is a mounted warlord, and the keep's victory is an unhorsing.
 
 Stages 1 through 5 are already in the game. Everything after them has to obey what those stages already said.
 
@@ -15,9 +17,9 @@ Stages 1 through 5 are already in the game. Everything after them has to obey wh
 
 1. **The Ash Road to Vardim.** Arena: the dead woods and the sold gate. Enemy: Ashblade soldiers. Boss: Warlord Malrec. The sentries say the citadel is conquered. Kael says the gates were sold while the Watch bled on the outer wall. Brynn, Sera, and Doran find him in the ambush. The third wave is the Battle of Vardim: blue levy against red ash, and Malrec at the gate.
 2. **The Drowned Cloister.** Arena: the black-green abbey, water that does not reflect the moon. Enemy: Veyra the Ashwitch, who kept the cloister and did not serve the warlord. Boss: Lord Halven, Oathbreaker. He tells Kael, "I kept the oath you abandoned." After he falls, Sera says the water is only water. They hold the gate and the abbey. They do not yet know why Veyra was down there.
-3. **The Ashen Ossuary.** Arena: the bone crypt under the city. Enemy: Bone Raiders, the undead legion. Boss: the three-headed Bone Hydra. All three skulls have to break. It is a funeral that was given jaws.
+3. **The Ashen Ossuary.** Arena: the bone crypt under the city. Enemy: Bone Raiders, the undead legion. Boss: the three-headed Bone Hydra. All three skulls have to break. It is a funeral that was given jaws. When the fire fades, the company says so before the frontline opens.
 4. **The Vardim Frontline.** Arena: the ridge and the war camp. No ordinary march: the company musters the blue host and spends the gold. Enemy: the red ash line. Bosses: Warlord Krag, Frontline Butcher, and Warlord Varn, Iron Reaver, Malrec's two commanders, fought together.
-5. **The Black Knight's Keep.** Arena: the inner ward, still drowned in the cloister's green dark. Enemy: the keep's mixed vanguard, bone and witch and ash. Boss: Lord Veyron, the Crimson Visor, cavalry. The visor falls. The keep opens. The bells of Vardim do not ring. That silence is the door to stage 6.
+5. **The Black Knight's Keep.** Arena: the inner ward, still drowned in the cloister's green dark. Enemy: the keep's mixed vanguard, bone and witch and ash. Boss: Lord Veyron, the Crimson Visor, a mounted warlord with a runeblade. He is unhorsed. The keep opens. The bells of Vardim do not ring. That silence is the door to stage 6.
 
 ## The turns
 
@@ -40,13 +42,13 @@ Stages 1 through 5 are already in the game. Everything after them has to obey wh
 
 ## Stages 6 through 30
 
-Each entry is the arena, the new enemy, the boss, and the beat. Stages 6 and 7 are the ones now on the road. The rest are the road they open.
+Each entry is the arena, the new enemy, the boss, and the beat. Stages 6 through 8 are on the road. The rest are the road they open.
 
 6. **The Bellfoundry.** Arena: the amber pits under the keep, where Vardim's bells were melted into war-horns. Enemy: Hestra, Bell-Maul, a foundry warden with a bronze bell on a chain. Boss: Ysold, Bell-Warden, a greatbow strung with bell-wire. Beat: the city's voice was poured out. Ysold stayed to ring the last bell against the red host and was bound to the fire. Brynn's hammer rings a cracked bell and the seal in it answers; the hammer was forged here as a ward. Sera knows the bowstring. It is her brother's signal cord. He is still ahead of them. The keep was a door, not an ending.
 
 7. **The Eclipse Spire.** Arena: the choir tower, a black disc over a gold moon. Enemy: Orren, Pike-Saint, ash-robed spearmen holding the stair. Boss: Solun, Choir-Mage, the last cantor, book and eclipse-staff. Beat: Solun tells them the blue army was bought with Malrec's own mint, so the levy is sworn to the coin. Kael says he will spend no more of it on blood. Doran refuses to match the staff. Sera tells Solun to say their names and be done. When he falls, the book has four blank pages, one for each of them. The spire goes dark. The oath is not finished.
 
-8. **The Mint Under the Keep.** Arena: the stamping floor, gold light on wet stone. Enemy: coin-wardens with chain-flails. Boss: Mintmaster Calde, who weighs a soul against a die. Beat: every coin the camp spent has Malrec's face on it. Calde offers a clean mint if they leave her the dies. They break the dies. The blue host does not desert; it goes quiet, waiting to see what it is sworn to now.
+8. **The Mint Under the Keep.** Arena: the stamping floor, gold light on wet stone, reached because Solun said the coins were Malrec's and the road was not finished. Enemy: Hask, Coin-Warden, masked men with chain-flails. Boss: the Mintwyrm, the Die-Beast, a four-legged molten-gold monster and not a person. Calde fed the press until the press ate her. It charges, leaps, and throws fans of coin-fire, and below half its life the leap and the coins come together. Beat: the company breaks the dies. The beast dies hungry. The blue host upstairs is still holding the gold, and Sera's brother is still in red. The oath is not finished.
 
 9. **The Red Barracks.** Arena: the signal-yard inside the conquered city. Enemy: cord-archers of the red host. Boss: Teren, Sera's brother, still in red, a signal horn at his belt. Beat: he does not die for the scene. He breaks, and he asks to be taken. He sold the watch-schedule for the night of the gate. He did not sell the gate. Sera does not forgive him. She does not leave him in the yard.
 

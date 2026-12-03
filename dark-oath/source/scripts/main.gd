@@ -37,7 +37,8 @@ const STAGE4_END := 17200.0
 const STAGE5_END := 21400.0
 const STAGE6_END := 25600.0
 const STAGE7_END := 30000.0
-const STAGE_RIGHT := STAGE7_END
+const STAGE8_END := 34400.0
+const STAGE_RIGHT := STAGE8_END
 const WAVE_TRIGGERS := [1550.0, 2550.0, 3450.0]
 const BOSS_TRIGGER_X := 4020.0
 const S2_WAVES := [8, 10, 12]
@@ -55,6 +56,9 @@ const S6_BOSS_X := 24800.0
 const S7_WAVES := [14, 16]
 const S7_TRIGGERS := [26600.0, 28200.0]
 const S7_BOSS_X := 29200.0
+const S8_WAVES := [16, 18]
+const S8_TRIGGERS := [30800.0, 32400.0]
+const S8_BOSS_X := 33600.0
 
 var fighters: Array = []
 var heroes: Array = []
@@ -117,6 +121,8 @@ var _s6_pre_boss := false
 var _s6_post_boss := false
 var _s7_pre_boss := false
 var _s7_post_boss := false
+var _s8_pre_boss := false
+var _s8_post_boss := false
 var boss_warn = null
 var _spawn_flip := false
 var _last_spawn_depth := 0.5
@@ -207,7 +213,7 @@ func _pick_random_name(cid: String) -> Dictionary:
 
 
 func _build_portraits() -> void:
-	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "ally2", "skel1", "enemy1", "boss1", "enemy2", "boss2", "boss5", "enemy3", "boss3", "enemy4", "boss4"]:
+	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "ally2", "skel1", "enemy1", "boss1", "enemy2", "boss2", "boss5", "enemy3", "boss3", "enemy4", "boss4", "enemy5", "boss6"]:
 		_portraits[cid] = FighterScript.make_half_portrait(cid)
 
 
@@ -330,7 +336,7 @@ func _process(delta: float) -> void:
 				banner("AMBUSH BROKEN  ·  ONWARD TO VARDIM")
 		"spawning":
 			var cap := 5
-			if stage == 7:
+			if stage == 8 or stage == 7:
 				cap = 8
 			elif stage == 6 or stage == 3:
 				cap = 7
@@ -356,6 +362,8 @@ func _process(delta: float) -> void:
 				var wave_count := _stage_wave_sizes().size()
 				if wave < wave_count:
 					banner("STAGE %d · ADVANCE  →" % stage)
+				elif stage == 8:
+					banner("THE DIE-BEAST WAKES  →")
 				elif stage == 7:
 					banner("THE CHOIR-MAGE WAITS  →")
 				elif stage == 6:
@@ -383,7 +391,10 @@ func _process(delta: float) -> void:
 			else:
 				var boss_x := _stage_boss_x()
 				if px >= boss_x or march_timer <= 0.0:
-					if stage == 7 and not _s7_pre_boss:
+					if stage == 8 and not _s8_pre_boss:
+						_s8_pre_boss = true
+						_begin_stage8_pre_boss()
+					elif stage == 7 and not _s7_pre_boss:
 						_s7_pre_boss = true
 						_begin_stage7_pre_boss()
 					elif stage == 6 and not _s6_pre_boss:
@@ -728,7 +739,15 @@ func _finish_cutscene(skipped: bool) -> void:
 		_begin_boss()
 	elif _cut_id == "s7_post":
 		hud.apply_settings()
-		banner("THE CHOIR GOES DARK — THE OATH IS NOT FINISHED")
+		_enter_stage8()
+	elif _cut_id == "s8_pre":
+		flow = "marching"
+		march_timer = 0.4
+		hud.apply_settings()
+		_begin_boss()
+	elif _cut_id == "s8_post":
+		hud.apply_settings()
+		banner("THE PRESS IS BROKEN — THE OATH IS NOT FINISHED")
 		_start_ending("win")
 	elif _cut_id == "dragon_victory":
 		_enter_stage4()
@@ -891,7 +910,9 @@ func _spawn_tree(parent: Node, def: Dictionary, pos: Vector2, sc: float, flip: f
 	spr.texture = def["tex"]
 	spr.offset = def["off"]
 	spr.scale = Vector2(flip * sc, sc)
-	if pos.x > STAGE6_END:
+	if pos.x > STAGE7_END:
+		tint = Color(tint.r * 1.12, tint.g * 0.9, tint.b * 0.42, tint.a)
+	elif pos.x > STAGE6_END:
 		tint = Color(tint.r * 1.05, tint.g * 0.82, tint.b * 0.42, tint.a)
 	elif pos.x > STAGE5_END:
 		tint = Color(tint.r * 1.08, tint.g * 0.62, tint.b * 0.32, tint.a)
@@ -995,6 +1016,8 @@ func _save_settings() -> void:
 
 
 func _stage_wave_sizes() -> Array:
+	if stage == 8:
+		return S8_WAVES
 	if stage == 7:
 		return S7_WAVES
 	if stage == 6:
@@ -1009,6 +1032,8 @@ func _stage_wave_sizes() -> Array:
 
 
 func _stage_wave_triggers() -> Array:
+	if stage == 8:
+		return S8_TRIGGERS
 	if stage == 7:
 		return S7_TRIGGERS
 	if stage == 6:
@@ -1023,6 +1048,8 @@ func _stage_wave_triggers() -> Array:
 
 
 func _stage_boss_x() -> float:
+	if stage == 8:
+		return S8_BOSS_X
 	if stage == 7:
 		return S7_BOSS_X
 	if stage == 6:
@@ -1045,7 +1072,9 @@ func _begin_wave(from_camp := false) -> void:
 	pending = int(sizes[wave - 1])
 	flow = "spawning"
 	spawn_timer = 0.30
-	if stage == 7:
+	if stage == 8:
+		banner("STAGE 8  ·  MINT WARDENS %d" % wave)
+	elif stage == 7:
 		banner("STAGE 7  ·  SPIRE CHOIR %d" % wave)
 	elif stage == 6:
 		banner("STAGE 6  ·  FOUNDRY WATCH %d" % wave)
@@ -1300,7 +1329,9 @@ func _begin_boss() -> void:
 	flow = "boss"
 	boss_started = true
 	sfx.play_boss_bgm()
-	if stage == 7:
+	if stage == 8:
+		banner("THE MINTWYRM  ·  DIE-BEAST OF THE PRESS")
+	elif stage == 7:
 		banner("SOLUN  ·  CHOIR-MAGE OF THE SPIRE")
 	elif stage == 6:
 		banner("YSOLD  ·  BELL-WARDEN OF THE FOUNDRY")
@@ -1318,7 +1349,7 @@ func _begin_boss() -> void:
 		spawn_x = clampf(float(player.pos_x) + 360.0, STAGE_LEFT + 320.0, stage_limit - 60.0)
 	var fighter = FighterScript.new()
 	fighter.game = self
-	fighter.char_id = "boss4" if stage == 7 else ("boss3" if stage == 6 else ("boss5" if stage == 5 else ("boss2" if stage == 2 else "boss1")))
+	fighter.char_id = "boss6" if stage == 8 else ("boss4" if stage == 7 else ("boss3" if stage == 6 else ("boss5" if stage == 5 else ("boss2" if stage == 2 else "boss1"))))
 	fighter.team = 1
 	fighter.is_boss = true
 	fighter.pos_x = spawn_x
@@ -1374,6 +1405,8 @@ func _spawn_soldier() -> void:
 	var cid := "enemy1"
 	if stage == 6:
 		cid = "enemy3"
+	elif stage == 8:
+		cid = "enemy5"
 	elif stage == 7:
 		cid = "enemy4"
 	elif stage == 3 or (stage == 5 and randf() < 0.45):
@@ -1795,6 +1828,7 @@ func _set_arena_look() -> void:
 		return
 	bg_mat.set_shader_parameter("foundry", 1.0 if stage == 6 else 0.0)
 	bg_mat.set_shader_parameter("spire", 1.0 if stage == 7 else 0.0)
+	bg_mat.set_shader_parameter("mint", 1.0 if stage == 8 else 0.0)
 
 
 func _enter_stage6() -> void:
@@ -1862,6 +1896,55 @@ func _enter_stage7() -> void:
 	banner("STAGE 7  ·  THE ECLIPSE SPIRE")
 	save_checkpoint()
 	print("STAGE7_READY")
+
+
+func _enter_stage8() -> void:
+	stage = 8
+	stage_limit = STAGE8_END
+	boss_started = false
+	boss = null
+	bone_dragon = null
+	wave = 0
+	flow = "marching"
+	march_timer = 3.2
+	if bg_mat:
+		bg_mat.set_shader_parameter("cloister", 0.0)
+	_set_arena_look()
+	sfx.play_stage_bgm(8)
+	banner("STAGE 8  ·  THE MINT UNDER THE KEEP")
+	save_checkpoint()
+	print("STAGE8_READY")
+
+
+func _begin_stage8_pre_boss() -> void:
+	flow = "s8_pre_boss"
+	_cut_id = "s8_pre"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 8  ·  THE MINT UNDER THE KEEP", "speaker": "KAEL  ·  Oathblade", "text": "The road goes under the keep. Solun named the mint, and the dies are still striking.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 8  ·  THE MINT UNDER THE KEEP", "speaker": "SERA  ·  Ashbow", "text": "Four blank pages, and a purse that still pays the blue host. I will not let that coin stay unnamed.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 8  ·  THE MINT UNDER THE KEEP", "speaker": "BRYNN  ·  Warhammer", "text": "Then we break the press. Not the soldiers who took the pay.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 8  ·  THE MINT UNDER THE KEEP", "speaker": "HASK  ·  Coin-Warden", "text": "Calde is gone. She fed the press until the press ate her and kept her hunger.", "cid": "enemy5", "color": Color(0.95, 0.72, 0.28), "flip": true},
+		{"chapter": "STAGE 8  ·  THE MINT UNDER THE KEEP", "speaker": "DORAN  ·  Spear", "text": "It is not a man. Do not meet it with a matched blade.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _begin_stage8_post_boss() -> void:
+	flow = "s8_post_boss"
+	_cut_id = "s8_post"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "BRYNN  ·  Warhammer", "text": "The dies are cracked. It died still hungry.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "SERA  ·  Ashbow", "text": "The pages are still blank. The army upstairs is still holding Malrec's gold.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "KAEL  ·  Oathblade", "text": "We do not pay them again. If I cannot rise, you carry the oath.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "DORAN  ·  Spear", "text": "The barracks are next. Sera, your brother is still wearing red.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
 
 
 func _begin_stage7_pre_boss() -> void:
@@ -1956,17 +2039,27 @@ func _maybe_jump_stage2() -> void:
 	if OS.has_feature("web"):
 		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
 		which = str(hashed)
-	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7"]:
+	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8"]:
 		var ev := OS.get_environment("FK_STAGE")
 		which = "#" + ev if ev.begins_with("boss") else ("#stage" + ev)
-	if not which in ["#stage2", "#boss2", "#stage3", "#boss3", "#stage4", "#boss4", "#stage5", "#boss5", "#stage6", "#boss6", "#stage7", "#boss7"]:
+	if not which in ["#stage2", "#boss2", "#stage3", "#boss3", "#stage4", "#boss4", "#stage5", "#boss5", "#stage6", "#boss6", "#stage7", "#boss7", "#stage8", "#boss8"]:
 		return
 	in_cutscene = false
 	if hud:
 		hud.show_cutscene_line("", "", "", null, Color.WHITE)
 	_spawn_reinforcement_heroes(true)
 	skill_mode_unlocked = true
-	if which == "#stage7" or which == "#boss7":
+	if which == "#stage8" or which == "#boss8":
+		if player:
+			player.pos_x = 30200.0 if which == "#stage8" else 33200.0
+			cam_x = float(player.pos_x) + 100.0
+		_enter_stage8()
+		if which == "#boss8":
+			_s8_pre_boss = true
+			_begin_boss()
+		else:
+			_begin_wave()
+	elif which == "#stage7" or which == "#boss7":
 		if player:
 			player.pos_x = 25850.0 if which == "#stage7" else 28800.0
 			cam_x = float(player.pos_x) + 100.0
@@ -2078,7 +2171,14 @@ func on_boss_dead() -> void:
 			_s7_post_boss = true
 			_begin_stage7_post_boss()
 			return
-		banner("THE CHOIR GOES DARK — THE OATH IS NOT FINISHED")
+		_enter_stage8()
+		return
+	if stage == 8:
+		if not _s8_post_boss:
+			_s8_post_boss = true
+			_begin_stage8_post_boss()
+			return
+		banner("THE PRESS IS BROKEN — THE OATH IS NOT FINISHED")
 		_start_ending("win")
 		return
 	banner("THE CRIMSON VISOR FALLS — VARDIM IS FREE!")
@@ -2130,6 +2230,8 @@ func flash(color: Color) -> void:
 func wave_text() -> String:
 	if flow == "approach_camp":
 		return "WAR CAMP - WALK TO THE ENTRANCE"
+	if boss_started and stage == 8:
+		return "MINT · MINTWYRM"
 	if boss_started and stage == 7:
 		return "SPIRE · SOLUN"
 	if boss_started and stage == 6:
@@ -2145,6 +2247,10 @@ func wave_text() -> String:
 		return "CLOISTER · HALVEN"
 	if boss_started:
 		return "VARDIM GATE · BOSS"
+	if stage == 8:
+		if wave <= 0:
+			return "STAGE 8 · THE MINT"
+		return "Stage 8 · Wave %d/%d" % [wave, S8_WAVES.size()]
 	if stage == 7:
 		if wave <= 0:
 			return "STAGE 7 · ECLIPSE SPIRE"
@@ -2195,7 +2301,8 @@ func save_checkpoint() -> void:
 		"stage", "stage_limit", "flow", "wave", "pending", "spawn_timer",
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
-		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss"
+		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
+		"_s8_pre_boss", "_s8_post_boss"
 	]:
 		data[key] = get(key)
 	for fighter in fighters:
@@ -2218,7 +2325,8 @@ func _restore_checkpoint(data: Dictionary) -> void:
 		"stage", "stage_limit", "flow", "wave", "pending", "spawn_timer",
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
-		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss"
+		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
+		"_s8_pre_boss", "_s8_post_boss"
 	]:
 		if data.has(key):
 			set(key, data[key])
@@ -2227,7 +2335,7 @@ func _restore_checkpoint(data: Dictionary) -> void:
 	if data.has("ally_reserve_pool") and data["ally_reserve_pool"] is Array:
 		ally_reserve_pool = data["ally_reserve_pool"].duplicate()
 	if bg_mat:
-		if stage == 6 or stage == 7:
+		if stage == 6 or stage == 7 or stage == 8:
 			bg_mat.set_shader_parameter("cloister", 0.0)
 		elif stage >= 2:
 			bg_mat.set_shader_parameter("cloister", 1.0)

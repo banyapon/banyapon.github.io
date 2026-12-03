@@ -283,7 +283,10 @@ func show_end(won: bool) -> void:
 	_pause_root.visible = false
 	_cut_root.visible = false
 	_end_root.visible = true
-	if won and game and int(game.stage) >= 7:
+	if won and game and int(game.stage) >= 8:
+		_end_title.text = "THE PRESS IS BROKEN"
+		_end_body.text = "The Mintwyrm is dead. The coins still exist. The oath is not finished."
+	elif won and game and int(game.stage) >= 7:
 		_end_title.text = "THE CHOIR GOES DARK"
 		_end_body.text = "Solun's book is shut. The spire is still. The oath is not finished."
 	elif won and game and int(game.stage) >= 5:
@@ -1054,6 +1057,14 @@ func _build_war_camp_ui() -> void:
 			game.launch_wave3_war()
 	)
 	foot.add_child(launch)
+	var grade := ColorRect.new()
+	grade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grade.color = Color(1, 1, 1, 1)
+	var grade_mat := ShaderMaterial.new()
+	grade_mat.shader = preload("res://shaders/camp_grade.gdshader")
+	grade.material = grade_mat
+	_war_camp_root.add_child(grade)
 
 
 func _refresh_war_camp() -> void:

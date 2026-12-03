@@ -20,6 +20,8 @@ const CORPSE_BODY_LENGTHS := {
 	"boss3": Vector2(304, 180),
 	"enemy4": Vector2(287, 287),
 	"boss4": Vector2(304, 176),
+	"enemy5": Vector2(300, 180),
+	"boss6": Vector2(280, 200),
 }
 
 const ANIMS := {
@@ -39,6 +41,8 @@ const ANIMS := {
 	"boss3": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"enemy4": ["idle", "walk", "attack", "hurt", "death"],
 	"boss4": ["idle", "walk", "attack", "hurt", "death", "special"],
+	"enemy5": ["idle", "walk", "attack", "hurt", "death"],
+	"boss6": ["idle", "walk", "attack", "hurt", "death", "special"],
 }
 
 const PING_PONG_WALK := {
@@ -66,6 +70,8 @@ const HALF_BODY_RECTS := {
 	"boss3": Rect2(78, 22, 124, 150),
 	"enemy4": Rect2(120, 20, 130, 155),
 	"boss4": Rect2(72, 12, 136, 156),
+	"enemy5": Rect2(90, 16, 110, 150),
+	"boss6": Rect2(70, 40, 160, 120),
 }
 
 const STATS := {
@@ -165,6 +171,18 @@ const STATS := {
 		"reach": 280.0, "engage_min": 140.0, "engage_max": 240.0, "depth_slop": 0.22,
 		"scale": 0.74, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.78, 0.34),
 	},
+	"enemy5": {
+		"name": "Hask", "title": "Coin-Warden", "range_tag": "Flail · 150",
+		"hp": 190.0, "dmg": 22.0, "speed": 150.0,
+		"reach": 150.0, "engage_min": 80.0, "engage_max": 128.0, "depth_slop": 0.18,
+		"scale": 0.50, "kind": "axe", "combo": 1, "aura": Color(0.95, 0.72, 0.28),
+	},
+	"boss6": {
+		"name": "Mintwyrm", "title": "Die-Beast", "range_tag": "Beast · 280",
+		"hp": 3100.0, "dmg": 52.0, "speed": 280.0,
+		"reach": 280.0, "engage_min": 80.0, "engage_max": 220.0, "depth_slop": 0.28,
+		"scale": 0.78, "kind": "boss", "combo": 1, "aura": Color(1.0, 0.72, 0.18),
+	},
 }
 
 enum State { IDLE, WALK, ATTACK, SPECIAL, HURT, DEAD }
@@ -251,6 +269,7 @@ var _boss_phase := "approach"
 var _boss_t := 0.0
 var _boss_dur := 0.8
 var _boss_kind := "slam"
+var _leap_y := 0.0
 var _boss_pattern := 0
 var _target: Node = null
 var _think := 0.0
@@ -295,7 +314,7 @@ func _ready() -> void:
 	_flank_pref = -1.0 if (slot_idx % 2 == 0) else 1.0
 	_walk_cycle_t = randf() * 2.0
 
-	if char_id == "enemy1" or char_id == "enemy2" or char_id == "enemy3" or char_id == "enemy4" or char_id == "skel1":
+	if char_id == "enemy1" or char_id == "enemy2" or char_id == "enemy3" or char_id == "enemy4" or char_id == "enemy5" or char_id == "skel1":
 		max_hp *= randf_range(0.9, 1.15)
 		hp = max_hp
 		speed *= randf_range(0.92, 1.08)
@@ -897,6 +916,10 @@ func _boss(delta: float) -> void:
 					_boss_t = 0.50 if _boss_kind == "charge" else (0.84 if _boss_kind == "rhythm" else 0.46)
 				elif char_id == "boss3" or char_id == "boss4":
 					_boss_t = 0.46 if _boss_kind == "charge" else 0.64
+				elif char_id == "boss6":
+					_boss_t = 0.40 if _boss_kind == "charge" else (0.70 if _boss_kind == "leap" else 0.88)
+					_attack_dur = _boss_t
+					_leap_y = 0.0
 				else:
 					_boss_t = 0.48 if _boss_kind == "charge" else 0.62
 				_hit_done = false
@@ -904,7 +927,7 @@ func _boss(delta: float) -> void:
 				state = State.ATTACK
 				if char_id == "boss3" or char_id == "boss4":
 					_attack_dur = _boss_t
-				var use_special := (char_id == "boss2" or char_id == "boss3" or char_id == "boss4") and _boss_kind == "sweep"
+				var use_special := ((char_id == "boss2" or char_id == "boss3" or char_id == "boss4") and _boss_kind == "sweep") or (char_id == "boss6" and _boss_kind != "charge")
 				_set_anim("special" if use_special else "attack")
 				_attack_t = 0.0
 				game.sfx.play("swing")
@@ -918,6 +941,9 @@ func _boss(delta: float) -> void:
 					_boss_t = randf_range(0.36, 0.62)
 				elif char_id == "boss3" or char_id == "boss4":
 					_boss_t = randf_range(0.62, 1.05)
+				elif char_id == "boss6":
+					_boss_t = randf_range(0.18, 0.32) if hp < max_hp * 0.5 else randf_range(0.34, 0.55)
+					_leap_y = 0.0
 				else:
 					_boss_t = randf_range(0.85, 1.45)
 
@@ -942,6 +968,21 @@ func _begin_telegraph(hero: Node) -> void:
 			_boss_kind = "sweep"
 		_boss_phase = "telegraph"
 		_boss_dur = 0.50 if _boss_kind == "charge" else 0.62
+	elif char_id == "boss6":
+		var enraged := hp < max_hp * 0.5
+		var cycle := _boss_pattern % 4
+		if enraged and cycle == 3:
+			_boss_kind = "storm"
+		elif cycle == 0:
+			_boss_kind = "charge"
+		elif cycle == 1:
+			_boss_kind = "leap"
+		elif cycle == 2:
+			_boss_kind = "volley"
+		else:
+			_boss_kind = "charge"
+		_boss_phase = "telegraph"
+		_boss_dur = 0.26 if enraged else 0.40
 	else:
 		if _boss_pattern % 3 == 0:
 			_boss_kind = "charge"
@@ -1094,7 +1135,68 @@ func _tick_attack(delta: float) -> void:
 			state = State.IDLE
 
 
+func _mint_coins(spreads: Array) -> void:
+	for spread in spreads:
+		game.spawn_arrow(self, dmg * 0.42, float(spread), 0.92, 0, true)
+	game.fx.bow_release(position, facing, aura_color)
+
+
+func _tick_mintwyrm(delta: float) -> void:
+	_attack_t += delta
+	_boss_t -= delta
+	game.boss_warn = null
+	var enraged := hp < max_hp * 0.5
+	var dur := 0.40 if _boss_kind == "charge" else (0.70 if _boss_kind == "leap" else 0.88)
+	var prog := clampf(_attack_t / dur, 0.0, 1.0)
+	if _boss_kind == "charge":
+		if _attack_t <= delta + 0.001:
+			_hit_this = []
+		var charge_spd := 1040.0 if enraged else 860.0
+		pos_x += facing * charge_spd * delta
+		_leap_y = 0.0
+		if _ghost_cd <= 0.0:
+			_ghost_cd = 0.04
+			_emit_afterimage(0.48, 0.2)
+		_deal(130.0, dmg, 0.26, "around")
+		game.add_shake(4.2)
+	elif _boss_kind == "leap" or _boss_kind == "storm":
+		pos_x += facing * (640.0 if enraged else 480.0) * delta
+		_leap_y = -sin(prog * PI) * (180.0 if _boss_kind == "storm" else 130.0)
+		_set_anim("special")
+		if _boss_kind == "storm" and _special_hits == 0 and prog > 0.34:
+			_special_hits = 1
+			_mint_coins([-0.34, -0.2, -0.08, 0.08, 0.2, 0.34])
+		if prog > 0.82 and not _hit_done:
+			_hit_done = true
+			_hit_this = []
+			_deal(170.0, dmg * 1.35, 0.34, "around")
+			game.fx.ring(position, aura_color, 210.0, 0.42)
+			game.add_shake(14.0)
+			game.sfx.play("boom")
+			if enraged:
+				_mint_coins([-0.24, -0.08, 0.08, 0.24])
+	else:
+		_leap_y = 0.0
+		_set_anim("special")
+		if _special_hits == 0 and prog > 0.2:
+			_special_hits = 1
+			_mint_coins([-0.32, -0.18, -0.06, 0.06, 0.18, 0.32])
+		if _special_hits == 1 and prog > 0.55:
+			_special_hits = 2
+			_mint_coins([-0.26, -0.1, 0.1, 0.26] if not enraged else [-0.36, -0.22, -0.1, 0.0, 0.1, 0.22, 0.36])
+	if _boss_t <= 0.0:
+		_leap_y = 0.0
+		state = State.IDLE
+		_set_anim("idle")
+		_boss_phase = "recover"
+		_boss_t = 0.22 if enraged else 0.4
+		_sprite.modulate = Color.WHITE
+
+
 func _tick_boss_strike(delta: float) -> void:
+	if char_id == "boss6":
+		_tick_mintwyrm(delta)
+		return
 	_attack_t += delta
 	_boss_t -= delta
 	game.boss_warn = null
@@ -1459,7 +1561,7 @@ func _sync(delta: float) -> void:
 	var pool_width: float = CORPSE_BODY_LENGTHS[char_id].x * base_scale * depth_scale * 1.12
 	_blood_pool.scale = Vector2(pool_width, pool_width * 0.40) / BLOOD_POOL.get_size()
 	_sprite.scale = Vector2(facing * sc, sc)
-	_sprite.position = Vector2(0.0, _vis_bob)
+	_sprite.position = Vector2(0.0, _vis_bob + _leap_y)
 
 	if flash > 0.0:
 		_sprite.modulate = Color(1.55, 1.38, 1.38, 1.0)
