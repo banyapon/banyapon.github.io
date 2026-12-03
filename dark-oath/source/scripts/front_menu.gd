@@ -54,12 +54,11 @@ func _button(text: String, action: Callable) -> Button:
 	button.custom_minimum_size.y = 50
 	button.add_theme_font_size_override("font_size", 28)
 	button.add_theme_color_override("font_color", Color("dfd0ab"))
-	for state in ["normal", "hover", "pressed", "focus"]:
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("171419") if state == "normal" else Color("312026")
-		style.border_color = Color("695239") if state == "normal" else Color("c49b5a")
-		style.set_border_width_all(1)
-		style.set_corner_radius_all(4)
+		style.draw_center = false
+		style.border_color = Color("c62828")
+		style.set_border_width_all(2 if state in ["hover", "hover_pressed"] else 0)
 		button.add_theme_stylebox_override(state, style)
 	button.pressed.connect(func():
 		_audio.play("ui")

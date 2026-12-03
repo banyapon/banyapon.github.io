@@ -4,6 +4,15 @@ extends Node2D
 ## anti-clustering tactical positioning, and translucent Alpha combat effects.
 
 const Anchors = preload("res://scripts/anchors.gd")
+const BLOOD_POOL = preload("res://art/sprites/blood/blood.png")
+# Head-to-heel lengths in source pixels: standing / lying, excluding weapons.
+# Malrec remains curled up, so preserve his deliberately shortened pose.
+const CORPSE_BODY_LENGTHS := {
+	"hero1": Vector2(300, 168), "hero2": Vector2(304, 166),
+	"hero3": Vector2(313, 172), "hero4": Vector2(284, 165),
+	"enemy1": Vector2(277, 155), "enemy2": Vector2(328, 240),
+	"boss1": Vector2(204, 170), "boss2": Vector2(328, 240),
+}
 
 const ANIMS := {
 	"hero1": ["idle", "walk", "attack", "hurt", "death", "special"],
@@ -116,6 +125,8 @@ var combo_max := 1
 var aura_color := Color(0.55, 0.82, 1.0)
 var meter := 0.0
 var dead := false
+var gibbed := false
+var _blood_pool: Sprite2D
 var portrait: Texture2D
 
 var state: int = State.IDLE
@@ -212,6 +223,11 @@ func _ready() -> void:
 
 	_ensure_library()
 	_frames = _library[char_id]
+	_blood_pool = Sprite2D.new()
+	_blood_pool.texture = BLOOD_POOL
+	_blood_pool.visible = false
+	_blood_pool.position = Vector2(0, 4)
+	add_child(_blood_pool)
 	_sprite = Sprite2D.new()
 	_sprite.centered = true
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -359,6 +375,12 @@ func take_damage(amount: float, from: Node) -> void:
 	if dead or iframe > 0.0 or not _ready_done:
 		return
 	var armored := is_boss and (_boss_phase == "telegraph" or _boss_phase == "strike")
+	var hit_direction := -facing
+	if is_instance_valid(from):
+		hit_direction = signf(pos_x - float(from.pos_x))
+		if hit_direction == 0.0:
+			hit_direction = -facing
+	game.fx.blood_hit(position + Vector2(0, -100.0 * base_scale), hit_direction, amount >= hp)
 	hp -= amount
 	flash = 0.11
 	game.fx.text(position, str(int(round(amount))), Color(1.0, 0.88, 0.56) if team == 1 else Color(1.0, 0.45, 0.4))
@@ -411,9 +433,15 @@ func become_recruit() -> void:
 	game.mark_recruit()
 
 
-func die() -> void:
+func die(shatter: Variant = null) -> void:
 	if dead:
 		return
+	gibbed = bool(shatter) if shatter != null else randf() < 0.30
+	if gibbed:
+		game.fx.shatter_body(_sprite.texture, position + _sprite.position, _sprite.offset, _sprite.scale)
+	game.fx.blood_hit(position + Vector2(0, -100.0 * base_scale), -facing, true)
+	_blood_pool.visible = true
+	_sprite.visible = not gibbed
 	dead = true
 	hp = 0.0
 	state = State.DEAD
@@ -1080,6 +1108,10 @@ func _animate(delta: float) -> void:
 	var frame: Dictionary = frames[index]
 	_sprite.texture = frame["tex"]
 	_sprite.offset = frame["off"]
+	if dead:
+		# Place the visible body on the ground, independent of transparent padding.
+		var bounds: Rect2i = frame["bounds"]
+		_sprite.offset = _sprite.texture.get_size() * 0.5 - Vector2(bounds.position) - Vector2(bounds.size.x * 0.5, bounds.size.y)
 
 
 func _sync(delta: float) -> void:
@@ -1087,6 +1119,9 @@ func _sync(delta: float) -> void:
 	var depth_scale := lerpf(0.90, 1.08, depth)
 	var char_scales: Dictionary = Anchors.ANIM_SCALE.get(char_id, {})
 	var target_anim_sc := float(char_scales.get(_anim, 1.0))
+	if dead:
+		var lengths: Vector2 = CORPSE_BODY_LENGTHS[char_id]
+		target_anim_sc = lengths.x / lengths.y
 	var sc_blend := 1.0 if delta >= 0.5 else (1.0 - exp(-maxf(delta, 0.008) * 16.0))
 	_cur_anim_scale = lerpf(_cur_anim_scale, target_anim_sc, sc_blend)
 	var sc := base_scale * depth_scale * _cur_anim_scale
@@ -1098,6 +1133,8 @@ func _sync(delta: float) -> void:
 		target_bob = sin(life_t * 2.2) * -0.7
 	_vis_bob = lerpf(_vis_bob, target_bob, 1.0 - exp(-maxf(delta, 0.008) * 14.0))
 
+	var pool_width: float = CORPSE_BODY_LENGTHS[char_id].x * base_scale * depth_scale * 1.12
+	_blood_pool.scale = Vector2(pool_width, pool_width * 0.40) / BLOOD_POOL.get_size()
 	_sprite.scale = Vector2(facing * sc, sc)
 	_sprite.position = Vector2(0.0, _vis_bob)
 
@@ -1113,7 +1150,8 @@ func _sync(delta: float) -> void:
 func _draw() -> void:
 	var shadow := Color(0.05, 0.0, 0.0, 0.44) if team == 1 else Color(0, 0, 0, 0.40)
 	var rx := 46.0 * (1.35 if is_boss else 1.0)
-	_fill_ellipse(Vector2(0, 4), rx, 13.0, shadow)
+	if not dead:
+		_fill_ellipse(Vector2(0, 4), rx, 13.0, shadow)
 
 	# Subtle Alpha Aura when Special meter is ready
 	if team == 0 and not dead and not is_recruit and meter >= 100.0:
@@ -1236,5 +1274,5 @@ func _ensure_library() -> void:
 				var tex: Texture2D = load(path)
 				var key := "%s/%s_%s_%d.png" % [id, id, anim, n]
 				var off: Vector2 = Anchors.DATA.get(key, Vector2.ZERO)
-				frames.append({"tex": tex, "off": off})
+				frames.append({"tex": tex, "off": off, "bounds": tex.get_image().get_used_rect()})
 			_library[id][anim] = frames
