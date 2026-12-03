@@ -11,8 +11,9 @@ const CORPSE_BODY_LENGTHS := {
 	"hero1": Vector2(300, 168), "hero2": Vector2(304, 166),
 	"hero3": Vector2(313, 172), "hero4": Vector2(284, 165),
 	"ally1": Vector2(288, 164),
+	"skel1": Vector2(268, 220),
 	"enemy1": Vector2(277, 155), "enemy2": Vector2(328, 240),
-	"boss1": Vector2(204, 170), "boss2": Vector2(328, 240),
+	"boss1": Vector2(204, 170), "boss2": Vector2(320, 320),
 }
 
 const ANIMS := {
@@ -21,6 +22,7 @@ const ANIMS := {
 	"hero3": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"hero4": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"ally1": ["idle", "walk", "attack", "hurt", "death"],
+	"skel1": ["idle", "walk", "attack", "hurt", "death"],
 	"enemy1": ["idle", "walk", "attack", "hurt", "death"],
 	"enemy2": ["idle", "walk", "attack", "hurt", "death"],
 	"boss1": ["idle", "attack", "hurt", "death"],
@@ -31,6 +33,7 @@ const PING_PONG_WALK := {
 	"hero1": true,
 	"hero3": true,
 	"enemy1": true,
+	"skel1": true,
 }
 
 const PING_PONG_SEQ := [0, 1, 2, 3, 2, 1]
@@ -41,6 +44,7 @@ const HALF_BODY_RECTS := {
 	"hero3": Rect2(92, 14, 114, 128),
 	"hero4": Rect2(84, 28, 108, 122),
 	"ally1": Rect2(80, 22, 120, 136),
+	"skel1": Rect2(78, 28, 124, 136),
 	"enemy1": Rect2(82, 40, 113, 128),
 	"enemy2": Rect2(78, 16, 124, 150),
 	"boss1": Rect2(87, 28, 124, 141),
@@ -78,6 +82,12 @@ const STATS := {
 		"reach": 134.0, "engage_min": 78.0, "engage_max": 116.0, "depth_slop": 0.16,
 		"scale": 0.47, "kind": "sword", "combo": 1, "aura": Color(0.36, 0.78, 1.0),
 	},
+	"skel1": {
+		"name": "Bone Raider", "title": "Undead", "range_tag": "Melee · 130",
+		"hp": 92.0, "dmg": 14.5, "speed": 168.0,
+		"reach": 130.0, "engage_min": 78.0, "engage_max": 112.0, "depth_slop": 0.15,
+		"scale": 0.48, "kind": "axe", "combo": 1, "aura": Color(0.84, 0.78, 0.62),
+	},
 	"enemy1": {
 		"name": "Ashblade", "title": "Soldier", "range_tag": "Melee · 124",
 		"hp": 58.0, "dmg": 9.0, "speed": 156.0,
@@ -113,8 +123,12 @@ var is_player := false
 var is_boss := false
 var is_recruit := false
 var is_conscript := false
+var is_promoted := false
+var is_undead := false
 var unit_level := 0
 var hero_index := -1
+var custom_name := ""
+var custom_title := ""
 var pos_x := 400.0
 var depth := 0.5
 var facing := 1.0
@@ -201,8 +215,8 @@ static var _spawn_serial := 0
 
 func _ready() -> void:
 	var stats: Dictionary = STATS[char_id]
-	display_name = stats["name"]
-	title = stats["title"]
+	display_name = custom_name if not custom_name.is_empty() else stats["name"]
+	title = custom_title if not custom_title.is_empty() else stats["title"]
 	range_tag = stats["range_tag"]
 	max_hp = float(stats["hp"])
 	hp = max_hp
@@ -216,6 +230,9 @@ func _ready() -> void:
 	kind = stats["kind"]
 	combo_max = int(stats["combo"])
 	aura_color = stats["aura"]
+	if char_id == "skel1":
+		is_undead = true
+		no_surrender = true
 
 	_spawn_serial += 1
 	var slot_idx := hero_index if hero_index >= 0 else (_spawn_serial % 7)
@@ -224,7 +241,7 @@ func _ready() -> void:
 	_flank_pref = -1.0 if (slot_idx % 2 == 0) else 1.0
 	_walk_cycle_t = randf() * 2.0
 
-	if char_id == "enemy1" or char_id == "enemy2":
+	if char_id == "enemy1" or char_id == "enemy2" or char_id == "skel1":
 		max_hp *= randf_range(0.9, 1.15)
 		hp = max_hp
 		speed *= randf_range(0.92, 1.08)
@@ -409,7 +426,7 @@ func take_damage(amount: float, from: Node) -> void:
 		meter = minf(meter + 7.0, 100.0)
 	if hp <= 0.0:
 		hp = 0.0
-		if not no_surrender and team == 1 and not is_boss and not is_recruit and game.can_recruit() and randf() < 0.40:
+		if not no_surrender and not is_undead and team == 1 and not is_boss and not is_recruit and game.can_recruit() and randf() < 0.40:
 			become_recruit()
 			return
 		die()
@@ -492,6 +509,58 @@ func configure_blue_soldier(level: int) -> void:
 			base_scale = 0.51
 			modulate = Color(1.02, 1.08, 1.18)
 	hp = max_hp
+
+
+func can_revive() -> bool:
+	return dead and not gibbed and hero_index >= 0
+
+
+func revive(hp_ratio: float = 0.65) -> bool:
+	if not can_revive():
+		return false
+	dead = false
+	hp = maxf(25.0, max_hp * hp_ratio)
+	meter = maxf(meter, 25.0)
+	state = State.IDLE
+	iframe = 1.6
+	_blood_pool.visible = false
+	_sprite.visible = true
+	_set_anim("idle")
+	game.fx.aura_burst(position, Color(1.0, 0.90, 0.48), 145.0)
+	game.fx.ring(position, Color(1.0, 0.92, 0.56), 115.0, 0.45)
+	game.fx.text(position + Vector2(-30, -34), "REVIVED!", Color(1.0, 0.92, 0.54))
+	game.sfx.play("special")
+	return true
+
+
+func promote_to_hero(slot_index: int, new_name: String, new_title: String) -> void:
+	team = 0
+	hero_index = slot_index
+	is_promoted = true
+	is_recruit = false
+	is_conscript = false
+	no_surrender = true
+	dead = false
+	gibbed = false
+	custom_name = new_name
+	custom_title = new_title
+	display_name = new_name
+	title = new_title
+	max_hp = maxf(max_hp * 1.45, 155.0)
+	hp = max_hp
+	dmg = maxf(dmg * 1.35, 16.5)
+	speed = maxf(speed * 1.18, 224.0)
+	combo_max = 3 if kind != "bow" and kind != "magic" else 1
+	meter = 65.0
+	base_scale = maxf(base_scale, 0.50)
+	aura_color = Color(0.46, 0.86, 1.0) if char_id == "ally1" else (Color(0.76, 0.52, 1.0) if char_id == "enemy2" else Color(1.0, 0.72, 0.36))
+	modulate = Color.WHITE
+	state = State.IDLE
+	iframe = 1.4
+	_set_anim("idle")
+	game.fx.aura_burst(position, aura_color, 165.0)
+	game.fx.text(position + Vector2(-46, -34), "PROMOTED TO HERO!", Color(1.0, 0.90, 0.48))
+	game.sfx.play("recruit")
 
 
 func die(shatter: Variant = null) -> void:
@@ -826,10 +895,11 @@ func start_special() -> void:
 	meter = 0.0
 	state = State.SPECIAL
 	_special_t = 0.0
+	_special_dur = 0.92 if is_promoted else 0.72
 	_special_hits = 0
 	_hit_done = false
 	_hit_this = []
-	_set_anim("special")
+	_set_anim("attack" if is_promoted else "special")
 	game.sfx.play("special")
 	_face_nearest()
 	game.fx.aura_burst(position, aura_color, 135.0)
@@ -961,9 +1031,33 @@ func _tick_boss_strike(delta: float) -> void:
 func _tick_special(delta: float) -> void:
 	_special_t += delta
 	var progress := _special_t / _special_dur
-	if _ghost_cd <= 0.0 and progress < 0.78:
-		_ghost_cd = 0.09
-		_emit_afterimage(0.32, 0.22)
+	if _ghost_cd <= 0.0 and progress < 0.85:
+		_ghost_cd = 0.065 if is_promoted else 0.09
+		_emit_afterimage(0.36 if is_promoted else 0.32, 0.22)
+	if is_promoted:
+		# Promoted Hero Oath Skill: Hyper-speed rapid-slash / rapid-fire flurry!
+		var total_hits := 6
+		var need := mini(int(progress * float(total_hits)) + (1 if progress > 0.04 else 0), total_hits)
+		while _special_hits < need:
+			_hit_this = []
+			if kind == "magic" or kind == "bow":
+				var spread := randf_range(-0.10, 0.10)
+				game.fx.bow_release(position, facing, aura_color)
+				game.spawn_arrow(self, dmg * 0.95, spread, 1.05 + float(_special_hits) * 0.05, 1, kind == "magic")
+			else:
+				pos_x += facing * 14.0
+				var reach_now := reach * 1.24
+				_deal(reach_now, dmg * 0.82, depth_slop + 0.06, "front")
+				var tilt := -0.26 if (_special_hits % 2 == 0) else 0.24
+				game.fx.slash(position, facing, aura_color.lightened(0.18), reach_now * 0.98, 0.22, tilt, 1.18)
+				if _special_hits == total_hits - 1:
+					game.fx.ring(position + Vector2(facing * 52.0, 0), aura_color, 130.0, 0.34)
+					game.add_shake(5.5)
+			game.sfx.play("swing")
+			_special_hits += 1
+		if progress >= 1.0:
+			state = State.IDLE
+		return
 	match kind:
 		"sword":
 			if _special_hits == 0 and progress > 0.26:
@@ -1179,7 +1273,10 @@ func _animate(delta: float) -> void:
 	if state == State.ATTACK:
 		index = clampi(int(clampf(_attack_t / maxf(_attack_dur, 0.01), 0.0, 0.999) * float(frames.size())), 0, frames.size() - 1)
 	elif state == State.SPECIAL:
-		index = clampi(int(clampf(_special_t / _special_dur, 0.0, 0.999) * float(frames.size())), 0, frames.size() - 1)
+		if is_promoted:
+			index = int(_special_t * 22.0) % frames.size()
+		else:
+			index = clampi(int(clampf(_special_t / _special_dur, 0.0, 0.999) * float(frames.size())), 0, frames.size() - 1)
 	elif state == State.DEAD:
 		index = clampi(int(_anim_t * 6.0), 0, frames.size() - 1)
 	elif state == State.HURT:
@@ -1298,6 +1395,12 @@ func _draw() -> void:
 			draw_string(font, Vector2(-14, bar_y - 3), "Lv.%d" % unit_level, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.70, 0.92, 1.0, 0.92))
 	elif is_recruit and not dead:
 		_stroke_ellipse(Vector2(0, 4), rx + 4.0, 14.5, Color(0.45, 0.78, 1.0, 0.72), 1.8)
+	elif can_revive():
+		var pulse := 0.5 + 0.5 * sin(life_t * 5.0)
+		_stroke_ellipse(Vector2(0, 4), rx + 10.0, 18.0, Color(1.0, 0.88, 0.42, 0.45 + 0.40 * pulse), 2.2)
+		var font := ThemeDB.fallback_font
+		if font:
+			draw_string(font, Vector2(-46, -42.0 - pulse * 4.0), "[E] REVIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.92, 0.52, 0.96))
 
 	# Active Relic Skill Visuals: Alpha Circle Shield & Ranged Slash Aura
 	if shield_t > 0.0 and not dead:

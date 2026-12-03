@@ -7,6 +7,7 @@ const FighterScript = preload("res://scripts/fighter.gd")
 const ArrowScript = preload("res://scripts/arrow.gd")
 const GoldDropScript = preload("res://scripts/gold_drop.gd")
 const SlashWaveScript = preload("res://scripts/slash_wave.gd")
+const BoneDragonScript = preload("res://scripts/bone_dragon.gd")
 const FxScript = preload("res://scripts/fx.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
@@ -31,17 +32,26 @@ const BLUE_SOLDIER_TIERS := [
 const STAGE_LEFT := 90.0
 const STAGE1_END := 4600.0
 const STAGE2_END := 8800.0
-const STAGE_RIGHT := STAGE2_END
+const STAGE3_END := 13000.0
+const STAGE_RIGHT := STAGE3_END
 const WAVE_TRIGGERS := [1550.0, 2550.0, 3450.0]
 const BOSS_TRIGGER_X := 4020.0
 const S2_WAVES := [8, 10, 12]
 const S2_TRIGGERS := [5400.0, 6500.0, 7600.0]
 const S2_BOSS_X := 8200.0
+const S3_WAVES := [9, 11, 13]
+const S3_TRIGGERS := [9500.0, 10600.0, 11700.0]
+const S3_BOSS_X := 12350.0
 
 var fighters: Array = []
 var heroes: Array = []
 var player: Node
 var boss: Node
+var bone_dragon: Node = null
+var main_hero_index := 0
+var _cut_return_flow := ""
+var _names_db: Dictionary = {}
+var ally_reserve_pool: Array = []
 var fx: Node2D
 var hud: Node
 var sfx: Node
@@ -125,6 +135,7 @@ func _ready() -> void:
 	add_to_group("game")
 	_register_inputs()
 	_load_settings()
+	_load_names_db()
 	_build_portraits()
 	_build_background()
 	world = Node2D.new()
@@ -155,8 +166,26 @@ func _ready() -> void:
 	call_deferred("_maybe_jump_stage2")
 
 
+func _load_names_db() -> void:
+	var f := FileAccess.open("res://data/names.json", FileAccess.READ)
+	if f:
+		var parsed = JSON.parse_string(f.get_as_text())
+		f.close()
+		if parsed is Dictionary:
+			_names_db = parsed
+
+
+func _pick_random_name(cid: String) -> Dictionary:
+	var names: Array = _names_db.get("names", ["Aldric", "Corvus", "Ronan", "Soren", "Vaelen", "Garrick"])
+	var titles_map: Dictionary = _names_db.get("titles", {})
+	var titles: Array = titles_map.get(cid, ["Oathkeeper", "Sworn Vanguard", "Iron Sentinel"])
+	var chosen_name := str(names[randi() % names.size()]) if not names.is_empty() else "Vanguard"
+	var chosen_title := str(titles[randi() % titles.size()]) if not titles.is_empty() else "Oathkeeper"
+	return {"name": chosen_name, "title": chosen_title}
+
+
 func _build_portraits() -> void:
-	for cid in ["hero1", "hero2", "hero3", "hero4", "enemy1", "boss1", "enemy2", "boss2"]:
+	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "skel1", "enemy1", "boss1", "enemy2", "boss2"]:
 		_portraits[cid] = FighterScript.make_half_portrait(cid)
 
 
@@ -206,6 +235,8 @@ func _process(delta: float) -> void:
 			trigger_shield_skill()
 		if Input.is_action_just_pressed("relic_slash"):
 			trigger_ranged_slash_skill()
+		if Input.is_action_just_pressed("revive"):
+			try_revive_nearest()
 
 	if player and is_instance_valid(player) and not player.dead:
 		var target_cx := clampf(float(player.pos_x) + float(player.facing) * 64.0, _cam_min_x(), _cam_max_x())
@@ -240,7 +271,7 @@ func _process(delta: float) -> void:
 				clear_timer = 1.0
 				banner("AMBUSH BROKEN  ·  ONWARD TO VARDIM")
 		"spawning":
-			var cap := 6 if stage == 2 else 5
+			var cap := 7 if stage == 3 else (6 if stage == 2 else 5)
 			if pending > 0 and enemy_count() < cap:
 				spawn_timer -= delta
 				if spawn_timer <= 0.0:
@@ -255,9 +286,11 @@ func _process(delta: float) -> void:
 			if clear_timer <= 0.0:
 				flow = "marching"
 				march_timer = 6.5
-				var wave_count := S2_WAVES.size() if stage == 2 else WAVE_SIZES.size()
+				var wave_count := S3_WAVES.size() if stage == 3 else (S2_WAVES.size() if stage == 2 else WAVE_SIZES.size())
 				if wave < wave_count:
 					banner("STAGE %d · ADVANCE  →" % stage)
+				elif stage == 3:
+					banner("THE BONE HYDRA AWAKENS  →")
 				elif stage == 2:
 					banner("THE OATHBREAKER WAITS  →")
 				else:
@@ -265,21 +298,23 @@ func _process(delta: float) -> void:
 		"marching":
 			march_timer -= delta
 			var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
-			var triggers: Array = S2_TRIGGERS if stage == 2 else WAVE_TRIGGERS
-			var wave_count := S2_WAVES.size() if stage == 2 else WAVE_SIZES.size()
+			var triggers: Array = S3_TRIGGERS if stage == 3 else (S2_TRIGGERS if stage == 2 else WAVE_TRIGGERS)
+			var wave_count := S3_WAVES.size() if stage == 3 else (S2_WAVES.size() if stage == 2 else WAVE_SIZES.size())
 			if wave < wave_count:
 				var trigger_x: float = triggers[wave]
 				if px >= trigger_x or march_timer <= 0.0:
 					_begin_wave()
 			else:
-				var boss_x := S2_BOSS_X if stage == 2 else BOSS_TRIGGER_X
+				var boss_x := S3_BOSS_X if stage == 3 else (S2_BOSS_X if stage == 2 else BOSS_TRIGGER_X)
 				if px >= boss_x or march_timer <= 0.0:
-					if stage == 2 and not _s2_pre_boss:
+					if stage == 3:
+						_begin_stage3_dragon_boss()
+					elif stage == 2 and not _s2_pre_boss:
 						_s2_pre_boss = true
 						_begin_stage2_pre_boss()
 					elif stage == 1:
 						_begin_boss()
-		"boss", "ending":
+		"boss", "boss_dragon", "ending":
 			if flow == "ending":
 				end_timer -= delta
 				if end_timer <= 0.0:
@@ -590,8 +625,13 @@ func _finish_cutscene(skipped: bool) -> void:
 		_begin_boss()
 	elif _cut_id == "s2_post":
 		hud.apply_settings()
-		banner("THE CLOISTER IS STILL")
-		_start_ending("win")
+		_enter_stage3()
+	elif _cut_id == "succession":
+		flow = _cut_return_flow if not _cut_return_flow.is_empty() else "marching"
+		hud.bind_heroes()
+		hud.apply_settings()
+		if player and is_instance_valid(player):
+			banner("%s CARRIES THE OATH!" % str(player.display_name).to_upper())
 	elif _cut_id == "ambush":
 		_spawn_reinforcement_heroes(true)
 		for f in fighters:
@@ -836,11 +876,13 @@ func _begin_wave() -> void:
 	if stage == 1 and wave == 3:
 		_open_wave3_war_camp()
 		return
-	var sizes: Array = S2_WAVES if stage == 2 else WAVE_SIZES
+	var sizes: Array = S3_WAVES if stage == 3 else (S2_WAVES if stage == 2 else WAVE_SIZES)
 	pending = int(sizes[wave - 1])
 	flow = "spawning"
 	spawn_timer = 0.30
-	if stage == 2:
+	if stage == 3:
+		banner("STAGE 3  ·  OSSUARY LEGION WAVE %d" % wave)
+	elif stage == 2:
 		banner("STAGE 2  ·  CLOISTER WAVE %d" % wave)
 	else:
 		banner("STAGE 1  ·  GARRISON WAVE %d" % wave)
@@ -1042,7 +1084,8 @@ func _spawn_soldier() -> void:
 	if absf(d - _last_spawn_depth) < 0.22:
 		d = fposmod(d + 0.38, 0.74) + 0.14
 	_last_spawn_depth = d
-	_make_enemy(sx, d, 1.0 if from_left else -1.0, false, "enemy2" if stage == 2 else "enemy1")
+	var cid := "skel1" if stage == 3 else ("enemy2" if stage == 2 else "enemy1")
+	_make_enemy(sx, d, 1.0 if from_left else -1.0, stage == 3, cid)
 
 
 func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0, spell := false) -> void:
@@ -1169,17 +1212,182 @@ func can_recruit() -> bool:
 
 
 func mark_recruit() -> void:
-	pass
+	# Record surrendered living enemies in reserve pool for future hero promotions
+	for f in fighters:
+		if is_instance_valid(f) and f.is_recruit and not f.dead and not f.is_undead:
+			if ally_reserve_pool.size() < 12:
+				ally_reserve_pool.append(str(f.char_id))
+				break
+
+
+func try_revive_nearest() -> bool:
+	if player == null or not is_instance_valid(player) or player.dead:
+		return false
+	var best: Node = null
+	var best_d := 190.0
+	for h in heroes:
+		if not is_instance_valid(h) or not h.can_revive():
+			continue
+		var dist := absf(float(h.pos_x) - float(player.pos_x)) + absf(float(h.depth) - float(player.depth)) * 220.0
+		if dist < best_d:
+			best_d = dist
+			best = h
+	if best:
+		return revive_hero(best)
+	# Also inform player if standing next to a shattered hero
+	for h in heroes:
+		if is_instance_valid(h) and h.dead and h.gibbed:
+			var dist := absf(float(h.pos_x) - float(player.pos_x)) + absf(float(h.depth) - float(player.depth)) * 220.0
+			if dist < 190.0:
+				banner("%s WAS SHATTERED — CANNOT BE REVIVED" % str(h.display_name).to_upper())
+				return false
+	return false
+
+
+func revive_hero(hero: Node) -> bool:
+	if hero == null or not is_instance_valid(hero):
+		return false
+	if hero.gibbed:
+		banner("%s WAS SHATTERED — CANNOT BE REVIVED" % str(hero.display_name).to_upper())
+		return false
+	if not hero.revive(0.65):
+		return false
+	banner("%s RETURNS TO THE FIGHT!" % str(hero.display_name).to_upper())
+	save_checkpoint()
+	return true
+
+
+func _promote_ally_into_slot(slot_idx: int) -> Node:
+	if slot_idx < 0:
+		return null
+	# Prefer a living Blue Vardim Soldier or Captured Enemy Ally currently on the field
+	var candidate: Node = null
+	for f in fighters:
+		if is_instance_valid(f) and not f.dead and f.team == 0 and (f.is_conscript or f.is_recruit) and not f.is_undead:
+			candidate = f
+			break
+	if candidate == null and not ally_reserve_pool.is_empty():
+		var cid := str(ally_reserve_pool.pop_back())
+		var sx := float(player.pos_x) - 110.0 if (player and is_instance_valid(player)) else cam_x - 100.0
+		candidate = _make_enemy(clampf(sx, STAGE_LEFT + 30.0, stage_limit - 30.0), 0.54, 1.0, true, cid)
+		candidate.team = 0
+	if candidate == null and not recruited_army.is_empty():
+		var lv: int = int(recruited_army.pop_back())
+		var sx := float(player.pos_x) - 110.0 if (player and is_instance_valid(player)) else cam_x - 100.0
+		candidate = _make_enemy(clampf(sx, STAGE_LEFT + 30.0, stage_limit - 30.0), 0.54, 1.0, true, "ally1")
+		candidate.configure_blue_soldier(lv)
+	if candidate == null:
+		return null
+
+	var picked := _pick_random_name(str(candidate.char_id))
+	candidate.promote_to_hero(slot_idx, str(picked["name"]), str(picked["title"]))
+	if slot_idx < heroes.size():
+		heroes[slot_idx] = candidate
+	else:
+		heroes.append(candidate)
+	heroes.sort_custom(func(a, b): return a.hero_index < b.hero_index)
+	if hud:
+		hud.bind_heroes()
+	banner("%s (%s) JOINS THE MAIN PARTY!" % [str(candidate.display_name).to_upper(), str(candidate.title).to_upper()])
+	return candidate
+
+
+func _begin_succession_cutscene(fallen_name: String, new_leader: Node) -> void:
+	_cut_return_flow = flow
+	flow = "succession_cutscene"
+	_cut_id = "succession"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	var lname := str(new_leader.display_name).to_upper()
+	var ltitle := str(new_leader.title)
+	var lcid := str(new_leader.char_id)
+	var lcol: Color = new_leader.aura_color
+	_cut_steps = [
+		{
+			"chapter": "THE OATH ENDURES  ·  A NEW LEADER RISES",
+			"speaker": "%s  ·  %s" % [lname, ltitle],
+			"text": "%s's body was shattered on the ash... there is nothing left to raise. Even so, the oath of Vardim does not die with one blade." % fallen_name,
+			"cid": lcid,
+			"color": lcol,
+		},
+		{
+			"chapter": "THE OATH ENDURES  ·  A NEW LEADER RISES",
+			"speaker": "%s  ·  %s" % [lname, ltitle],
+			"text": "I will carry %s's will from here! Rally to me, brothers and sisters — we finish this march for Vardim!" % fallen_name,
+			"cid": lcid,
+			"color": lcol,
+		},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
 
 
 func on_hero_dead(hero: Node) -> void:
-	banner(hero.display_name + " has fallen")
+	var was_protagonist: bool = (hero.char_id == "hero1" or hero.hero_index == main_hero_index)
+	var fallen_name := str(hero.display_name)
+	var slot_idx: int = int(hero.hero_index)
+
+	if hero.gibbed:
+		banner("%s SHATTERED — PERMANENT LOSS" % fallen_name.to_upper())
+		# Try promoting a recruited Blue Soldier or captured Ally into this party slot!
+		var promoted := _promote_ally_into_slot(slot_idx)
+		var living := living_heroes()
+		if living.is_empty():
+			_start_ending("lose")
+			return
+		if hero == player or was_protagonist:
+			var next_lead: Node = living[0]
+			main_hero_index = int(next_lead.hero_index)
+			_set_player(next_lead)
+			if was_protagonist:
+				_begin_succession_cutscene(fallen_name, next_lead)
+				return
+			banner(player.display_name + " takes the lead")
+		if promoted:
+			save_checkpoint()
+		return
+
+	# Non-shattered corpse: can be revived!
+	banner("%s HAS FALLEN — PRESS [E] NEAR CORPSE TO REVIVE" % fallen_name.to_upper())
 	if living_heroes().is_empty():
 		_start_ending("lose")
 		return
 	if hero == player:
 		_set_player(living_heroes()[0])
 		banner(player.display_name + " takes the lead")
+
+
+func _enter_stage3() -> void:
+	stage = 3
+	stage_limit = STAGE3_END
+	boss_started = false
+	boss = null
+	bone_dragon = null
+	wave = 0
+	flow = "marching"
+	march_timer = 3.2
+	if bg_mat:
+		bg_mat.set_shader_parameter("cloister", 1.0)
+	banner("STAGE 3  ·  THE ASHEN OSSUARY (UNDEAD LEGION)")
+	save_checkpoint()
+	print("STAGE3_READY")
+
+
+func _begin_stage3_dragon_boss() -> void:
+	if bone_dragon != null and is_instance_valid(bone_dragon):
+		return
+	flow = "boss_dragon"
+	boss_started = true
+	boss = null
+	banner("THREE-HEADED BONE HYDRA  ·  SHATTER ALL 3 SKULLS!")
+	sfx.play("boom")
+	add_shake(12.0)
+	var view_w := get_viewport().get_visible_rect().size.x
+	bone_dragon = BoneDragonScript.new()
+	bone_dragon.game = self
+	bone_dragon.anchor_x = cam_x + view_w * 0.5 - 32.0
+	world.add_child(bone_dragon)
+	save_checkpoint()
 
 
 func _enter_stage2() -> void:
@@ -1233,23 +1441,33 @@ func _maybe_jump_stage2() -> void:
 	if OS.has_feature("web"):
 		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
 		which = str(hashed)
-	elif OS.get_environment("FK_STAGE") == "2":
-		which = "#stage2"
-	if which != "#stage2" and which != "#boss2":
+	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3"]:
+		which = "#stage" + OS.get_environment("FK_STAGE") if OS.get_environment("FK_STAGE") != "boss3" else "#boss3"
+	if not which in ["#stage2", "#boss2", "#stage3", "#boss3"]:
 		return
 	in_cutscene = false
 	if hud:
 		hud.show_cutscene_line("", "", "", null, Color.WHITE)
 	_spawn_reinforcement_heroes(true)
 	skill_mode_unlocked = true
-	if player:
-		player.pos_x = 5000.0
-		cam_x = 5100.0
-	_enter_stage2()
-	_begin_wave()
-	if which == "#boss2":
-		_s2_pre_boss = true
-		_begin_boss()
+	if which == "#stage3" or which == "#boss3":
+		if player:
+			player.pos_x = 9200.0 if which == "#stage3" else 12100.0
+			cam_x = float(player.pos_x) + 100.0
+		_enter_stage3()
+		if which == "#boss3":
+			_begin_stage3_dragon_boss()
+		else:
+			_begin_wave()
+	else:
+		if player:
+			player.pos_x = 5000.0
+			cam_x = 5100.0
+		_enter_stage2()
+		_begin_wave()
+		if which == "#boss2":
+			_s2_pre_boss = true
+			_begin_boss()
 	if hud:
 		hud.apply_settings()
 
@@ -1259,11 +1477,14 @@ func on_boss_dead() -> void:
 	if stage == 1:
 		_enter_stage2()
 		return
-	if not _s2_post_boss:
-		_s2_post_boss = true
-		_begin_stage2_post_boss()
+	if stage == 2:
+		if not _s2_post_boss:
+			_s2_post_boss = true
+			_begin_stage2_post_boss()
+			return
+		_enter_stage3()
 		return
-	banner("THE CLOISTER IS STILL")
+	banner("THE OSSUARY FALLS — VARDIM IS FREE!")
 	_start_ending("win")
 
 
@@ -1306,10 +1527,17 @@ func flash(color: Color) -> void:
 
 
 func wave_text() -> String:
+	if boss_started and stage == 3:
+		var rem: int = bone_dragon.living_head_count() if (bone_dragon and is_instance_valid(bone_dragon)) else 0
+		return "OSSUARY · BONE HYDRA (%d/3)" % rem
 	if boss_started and stage == 2:
 		return "CLOISTER · HALVEN"
 	if boss_started:
 		return "VARDIM GATE · BOSS"
+	if stage == 3:
+		if wave <= 0:
+			return "STAGE 3 · ASHEN OSSUARY"
+		return "Stage 3 · Wave %d/%d" % [wave, S3_WAVES.size()]
 	if stage == 2:
 		if wave <= 0:
 			return "STAGE 2 · DROWNED CLOISTER"
@@ -1337,34 +1565,58 @@ func return_to_title() -> void:
 func save_checkpoint() -> void:
 	if in_cutscene or phase != "play" or flow in ["ending", "done"] or living_heroes().is_empty():
 		return
-	var data := {"version": 1, "actors": []}
-	for key in ["flow", "wave", "pending", "spawn_timer", "clear_timer", "march_timer", "boss_started", "cam_x", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned"]:
+	var data := {"version": 2, "actors": [], "ally_reserve_pool": ally_reserve_pool.duplicate()}
+	for key in [
+		"stage", "stage_limit", "flow", "wave", "pending", "spawn_timer",
+		"clear_timer", "march_timer", "boss_started", "cam_x", "gold",
+		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned"
+	]:
 		data[key] = get(key)
 	for fighter in fighters:
-		if not is_instance_valid(fighter):
+		if not is_instance_valid(fighter) or str(fighter.char_id) == "dragon_head":
 			continue
 		var actor := {}
-		for key in ["char_id", "team", "is_player", "is_boss", "is_recruit", "hero_index", "pos_x", "depth", "facing", "hp", "max_hp", "dmg", "speed", "meter", "dead", "no_surrender", "gibbed"]:
+		for key in [
+			"char_id", "team", "is_player", "is_boss", "is_recruit", "is_conscript",
+			"is_promoted", "hero_index", "custom_name", "custom_title", "unit_level",
+			"pos_x", "depth", "facing", "hp", "max_hp", "dmg", "speed", "meter",
+			"dead", "no_surrender", "gibbed"
+		]:
 			actor[key] = fighter.get(key)
 		data["actors"].append(actor)
 	Session.write_save(data)
 
 
 func _restore_checkpoint(data: Dictionary) -> void:
-	for key in ["flow", "wave", "pending", "spawn_timer", "clear_timer", "march_timer", "boss_started", "cam_x", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned"]:
+	for key in [
+		"stage", "stage_limit", "flow", "wave", "pending", "spawn_timer",
+		"clear_timer", "march_timer", "boss_started", "cam_x", "gold",
+		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned"
+	]:
 		if data.has(key):
 			set(key, data[key])
+	if data.has("ally_reserve_pool") and data["ally_reserve_pool"] is Array:
+		ally_reserve_pool = data["ally_reserve_pool"].duplicate()
+	if stage >= 2 and bg_mat:
+		bg_mat.set_shader_parameter("cloister", 1.0)
 	in_cutscene = false
 	for actor in data["actors"]:
 		var fighter = FighterScript.new()
 		fighter.game = self
-		for key in ["char_id", "team", "is_player", "is_boss", "is_recruit", "hero_index", "pos_x", "depth", "facing", "no_surrender"]:
+		for key in [
+			"char_id", "team", "is_player", "is_boss", "is_recruit", "is_conscript",
+			"is_promoted", "hero_index", "custom_name", "custom_title", "unit_level",
+			"pos_x", "depth", "facing", "no_surrender"
+		]:
 			if actor.has(key):
 				fighter.set(key, actor[key])
 		world.add_child(fighter)
 		for key in ["hp", "max_hp", "dmg", "speed", "meter", "dead", "gibbed"]:
 			if actor.has(key):
 				fighter.set(key, actor[key])
+		if fighter.is_promoted:
+			fighter.combo_max = 3 if fighter.kind != "bow" and fighter.kind != "magic" else 1
+			fighter.base_scale = maxf(fighter.base_scale, 0.50)
 		fighters.append(fighter)
 		if fighter.hero_index >= 0:
 			heroes.append(fighter)
@@ -1374,10 +1626,14 @@ func _restore_checkpoint(data: Dictionary) -> void:
 			boss = fighter
 		if fighter.dead:
 			fighter.state = FighterScript.State.DEAD
+			fighter._sprite.visible = not fighter.gibbed
+			fighter._blood_pool.visible = true
 			fighter._set_anim("death")
 			fighter._anim_t = 1.0
 			fighter._animate(0.0)
 			fighter._sync(1.0)
+	if flow == "boss_dragon" and stage == 3:
+		_begin_stage3_dragon_boss()
 	if player == null and not living_heroes().is_empty():
 		_set_player(living_heroes()[0])
 	heroes.sort_custom(func(a, b): return a.hero_index < b.hero_index)
@@ -1443,6 +1699,9 @@ func _register_inputs() -> void:
 			_add_action("relic_slash")
 			_add_key("relic_shield", KEY_Z)
 			_add_key("relic_slash", KEY_X)
+		if not InputMap.has_action("revive"):
+			_add_action("revive")
+			_add_key("revive", KEY_E)
 		_inputs_ready = true
 		return
 	_add_action("move_left")
@@ -1457,6 +1716,7 @@ func _register_inputs() -> void:
 	_add_action("cut_next")
 	_add_action("relic_shield")
 	_add_action("relic_slash")
+	_add_action("revive")
 	_add_action("hero_1")
 	_add_action("hero_2")
 	_add_action("hero_3")
@@ -1481,6 +1741,7 @@ func _register_inputs() -> void:
 	_add_key("cut_next", KEY_KP_ENTER)
 	_add_key("relic_shield", KEY_Z)
 	_add_key("relic_slash", KEY_X)
+	_add_key("revive", KEY_E)
 	_add_key("hero_1", KEY_1)
 	_add_key("hero_2", KEY_2)
 	_add_key("hero_3", KEY_3)

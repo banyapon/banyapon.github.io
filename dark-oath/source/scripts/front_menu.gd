@@ -94,6 +94,16 @@ func _build_options() -> void:
 		_audio.play("ui")
 	)
 	row.add_child(choice)
+	var reset_status := Label.new()
+	reset_status.text = ""
+	reset_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reset_status.add_theme_font_size_override("font_size", 16)
+	reset_status.modulate = Color(0.95, 0.56, 0.44)
+	_button("RESET SAVE DATA", func():
+		Session.reset_save()
+		reset_status.text = "SAVE DATA CLEARED — READY FOR A NEW OATH"
+	)
+	_panel.add_child(reset_status)
 	_button("BACK", func(): Session.go(Session.TITLE))
 	choice.grab_focus()
 

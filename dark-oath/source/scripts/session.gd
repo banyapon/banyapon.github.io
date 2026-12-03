@@ -1,6 +1,8 @@
 extends Node
-## Persistent navigation and checkpoint storage. Loading stays above every scene.
-const SAVE_PATH := "user://dark_oath_checkpoint.dat"
+## Persistent navigation and JSON checkpoint storage (localStorage on Web + user:// JSON fallback).
+const SAVE_PATH := "user://dark_oath_save.json"
+const LEGACY_SAVE_PATH := "user://dark_oath_checkpoint.dat"
+const LOCALSTORAGE_KEY := "dark_oath_save_v2"
 const TITLE := "res://scenes/title.tscn"
 const GAME := "res://scenes/main.tscn"
 const OPTIONS := "res://scenes/options.tscn"
@@ -12,6 +14,7 @@ var _screen: ColorRect
 var _bar: ProgressBar
 var _caption: Label
 var _image: TextureRect
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -40,11 +43,13 @@ func _ready() -> void:
 	_layout()
 	_screen.hide()
 
+
 func _style(color: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
 	style.set_corner_radius_all(3)
 	return style
+
 
 func _layout() -> void:
 	var size := get_viewport().get_visible_rect().size
@@ -56,60 +61,110 @@ func _layout() -> void:
 	_caption.position = _bar.position + Vector2(0, 18)
 	_caption.size = Vector2(_bar.size.x, 32)
 
+
+func _read_raw_json() -> String:
+	if OS.has_feature("web"):
+		var raw = JavaScriptBridge.eval("(function(){try{return window.localStorage.getItem('%s')||'';}catch(e){return '';}})()" % LOCALSTORAGE_KEY, true)
+		var s := str(raw)
+		if not s.is_empty():
+			return s
+	if FileAccess.file_exists(SAVE_PATH):
+		var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+		if file:
+			var txt := file.get_as_text()
+			file.close()
+			return txt
+	return ""
+
+
+func _write_raw_json(text: String) -> void:
+	if OS.has_feature("web"):
+		var escaped := text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "")
+		JavaScriptBridge.eval("(function(){try{window.localStorage.setItem('%s','%s');}catch(e){}})()" % [LOCALSTORAGE_KEY, escaped], true)
+	var file := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
+	if file != null:
+		file.store_string(text)
+		file.close()
+		DirAccess.rename_absolute(SAVE_PATH + ".tmp", SAVE_PATH)
+
+
 func read_save() -> Dictionary:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var raw := _read_raw_json()
+	if raw.is_empty():
 		return {}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if file == null:
+	var parsed = JSON.parse_string(raw)
+	if not parsed is Dictionary:
 		return {}
-	var data = file.get_var(false)
-	if not data is Dictionary or data.get("version", 0) != 1:
+	var data: Dictionary = parsed
+	if int(data.get("version", 0)) < 2:
 		return {}
-	if data.get("fresh", false):
+	if bool(data.get("fresh", false)):
 		return data
 	if not data.get("actors") is Array or data["actors"].is_empty():
 		return {}
-	if not data.get("flow", "") in ["prologue_duel", "prologue_aftermath", "ambush_battle", "spawning", "clearing", "marching", "boss"]:
+	var valid_flows := [
+		"prologue_duel", "prologue_aftermath", "ambush_battle",
+		"spawning", "clearing", "marching", "boss", "boss_dragon"
+	]
+	if not str(data.get("flow", "")) in valid_flows:
 		return {}
+	var valid_cids := [
+		"hero1", "hero2", "hero3", "hero4",
+		"enemy1", "enemy2", "ally1", "skel1",
+		"boss1", "boss2"
+	]
 	var living_hero := false
 	for actor in data["actors"]:
-		if not actor is Dictionary or not actor.get("char_id", "") in ["hero1", "hero2", "hero3", "hero4", "enemy1", "boss1"]:
+		if not actor is Dictionary or not str(actor.get("char_id", "")) in valid_cids:
 			return {}
 		for key in ["team", "hero_index", "pos_x", "depth", "facing", "hp", "max_hp", "dmg", "speed", "meter"]:
-			if not actor.get(key) is float and not actor.get(key) is int:
+			if not (actor.get(key) is float or actor.get(key) is int):
 				return {}
-		if actor["hero_index"] >= 0 and actor["hp"] > 0 and not actor.get("dead", false):
+		if int(actor["hero_index"]) >= 0 and float(actor["hp"]) > 0.0 and not bool(actor.get("dead", false)):
 			living_hero = true
 	if not living_hero:
 		return {}
 	return data
 
+
 func has_save() -> bool:
-	return not read_save().is_empty()
+	var data := read_save()
+	return not data.is_empty() and not bool(data.get("fresh", false))
+
 
 func write_save(data: Dictionary) -> void:
-	# Replace only after a complete write so interrupted writes retain the checkpoint.
-	var file := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
-	if file == null:
-		push_warning("Checkpoint could not be saved.")
-		return
-	file.store_var(data)
-	file.close()
-	DirAccess.rename_absolute(SAVE_PATH + ".tmp", SAVE_PATH)
+	data["version"] = 2
+	var json_str := JSON.stringify(data)
+	_write_raw_json(json_str)
+
+
+func reset_save() -> void:
+	pending_save = {}
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("(function(){try{window.localStorage.removeItem('%s');}catch(e){}})()" % LOCALSTORAGE_KEY, true)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(SAVE_PATH)
+	if FileAccess.file_exists(SAVE_PATH + ".tmp"):
+		DirAccess.remove_absolute(SAVE_PATH + ".tmp")
+	if FileAccess.file_exists(LEGACY_SAVE_PATH):
+		DirAccess.remove_absolute(LEGACY_SAVE_PATH)
+
 
 func start_new() -> void:
 	if busy:
 		return
 	pending_save = {}
-	write_save({"version": 1, "fresh": true})
+	write_save({"version": 2, "fresh": true})
 	go(GAME)
+
 
 func continue_game() -> void:
 	if busy:
 		return
 	pending_save = read_save()
-	if not pending_save.is_empty():
+	if not pending_save.is_empty() and not bool(pending_save.get("fresh", false)):
 		go(GAME)
+
 
 func go(path: String) -> void:
 	if busy:
@@ -155,6 +210,7 @@ func go(path: String) -> void:
 	await get_tree().create_timer(0.16).timeout
 	_screen.hide()
 	busy = false
+
 
 func _load_failed(old: Node) -> void:
 	if is_instance_valid(old):

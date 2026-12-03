@@ -1,0 +1,64 @@
+{
+  "names": [
+    "Aldric",
+    "Bramwell",
+    "Corvus",
+    "Dain",
+    "Edric",
+    "Fenris",
+    "Garrick",
+    "Haldor",
+    "Ivar",
+    "Jorik",
+    "Kestrel",
+    "Leoric",
+    "Maren",
+    "Nolan",
+    "Orin",
+    "Perrin",
+    "Quillan",
+    "Ronan",
+    "Soren",
+    "Talia",
+    "Ulric",
+    "Vaelen",
+    "Wulfric",
+    "Yorick",
+    "Zane",
+    "Caelum",
+    "Draven",
+    "Elowen",
+    "Gideon",
+    "Harlan",
+    "Isolde",
+    "Lucian",
+    "Rowan",
+    "Theron",
+    "Vesper",
+    "Warden"
+  ],
+  "titles": {
+    "ally1": [
+      "Vardim Oathkeeper",
+      "Iron Sentinel",
+      "Blue Banner Knight",
+      "Shield of Vardim",
+      "Watch Captain",
+      "Sworn Vanguard"
+    ],
+    "enemy1": [
+      "Turncoat Blade",
+      "Ashen Penitent",
+      "Redeeming Steel",
+      "Oathbound Turnblade",
+      "Sworn Sellsword"
+    ],
+    "enemy2": [
+      "Cloister Apostate",
+      "Drowned Acolyte",
+      "Covenant Hexblade",
+      "Hollow Seer",
+      "Twilight Caster"
+    ]
+  }
+}

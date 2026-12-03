@@ -260,7 +260,10 @@ func show_end(won: bool) -> void:
 	_pause_root.visible = false
 	_cut_root.visible = false
 	_end_root.visible = true
-	if won and game and int(game.stage) >= 2:
+	if won and game and int(game.stage) >= 3:
+		_end_title.text = "THE OSSUARY FALLS"
+		_end_body.text = "All three skulls of the Bone Hydra are shattered. Vardim's oath is fulfilled."
+	elif won and game and int(game.stage) >= 2:
 		_end_title.text = "THE CLOISTER IS STILL"
 		_end_body.text = "Halven is fallen. Vardim's gate and the drowned abbey are held."
 	elif won:
@@ -365,12 +368,18 @@ func _refresh_cards(_delta: float) -> void:
 
 		if hero.dead:
 			panel.custom_minimum_size = Vector2(174 if compact else 188, 72)
-			panel.modulate = Color(0.45, 0.44, 0.48, 0.72)
-			panel.add_theme_stylebox_override("panel", _card_style(Color(0.35, 0.25, 0.28, 0.4), Color(0.03, 0.03, 0.04, 0.68), 1))
+			if hero.gibbed:
+				panel.modulate = Color(0.45, 0.36, 0.38, 0.68)
+				panel.add_theme_stylebox_override("panel", _card_style(Color(0.55, 0.16, 0.18, 0.55), Color(0.05, 0.02, 0.03, 0.72), 1))
+				badge.text = "SHATTERED"
+				badge.modulate = Color(0.95, 0.36, 0.34)
+			else:
+				panel.modulate = Color(0.68, 0.64, 0.56, 0.85)
+				panel.add_theme_stylebox_override("panel", _card_style(Color(0.95, 0.82, 0.42, 0.55 + 0.35 * pulse), Color(0.05, 0.04, 0.06, 0.76), 1))
+				badge.text = "[E] REVIVE"
+				badge.modulate = Color(1.0, 0.90, 0.48)
 			port_bg.color = Color(0.06, 0.05, 0.07, 0.6)
 			accent.visible = false
-			badge.text = "FALLEN"
-			badge.modulate = Color(0.7, 0.4, 0.4)
 			card["portrait"].modulate = Color(0.35, 0.35, 0.4)
 		elif active:
 			var boost := _select_pulse * 0.25
@@ -400,8 +409,15 @@ func _refresh_cards(_delta: float) -> void:
 
 
 func _refresh_boss() -> void:
-	var boss = game.boss
 	var in_cut: bool = bool(game.in_cutscene) if ("in_cutscene" in game) else false
+	var dragon = game.bone_dragon if ("bone_dragon" in game) else null
+	if dragon != null and is_instance_valid(dragon) and game.boss_started and not _pause_root.visible and not in_cut and game.hud_mode != "hidden":
+		_boss_root.visible = true
+		var ratio := clampf(float(dragon.total_hp()) / float(dragon.total_max_hp()), 0.0, 1.0)
+		_boss_fill.anchor_right = ratio
+		_boss_label.text = "THREE-HEADED BONE HYDRA  ·  %d/3 SKULLS REMAINING" % int(dragon.living_head_count())
+		return
+	var boss = game.boss
 	var show: bool = boss != null and game.boss_started and not _pause_root.visible and not in_cut and game.hud_mode != "hidden"
 	_boss_root.visible = show
 	if not show:
@@ -1414,6 +1430,14 @@ func _build_pause_menu() -> void:
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.add_theme_constant_override("separation", 12)
 	main_col.add_child(footer)
+	var reset_save_btn := _action_button("Reset Save Data", Color(0.22, 0.08, 0.09, 0.92), Color(0.92, 0.34, 0.30))
+	reset_save_btn.pressed.connect(func():
+		Session.reset_save()
+		game.sfx.play("ui")
+		game.banner("SAVE DATA CLEARED")
+	)
+	footer.add_child(reset_save_btn)
+
 	var title_button := _action_button("Save & Title", Color(0.16, 0.12, 0.14), Color(0.7, 0.6, 0.4))
 	title_button.pressed.connect(func(): game.return_to_title())
 	footer.add_child(title_button)
