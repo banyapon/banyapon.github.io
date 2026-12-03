@@ -15,6 +15,10 @@ const CORPSE_BODY_LENGTHS := {
 	"enemy1": Vector2(252, 151), "enemy2": Vector2(298, 236),
 	"boss1": Vector2(229, 165), "boss2": Vector2(306, 311),
 	"boss5": Vector2(259, 249),
+	"enemy3": Vector2(304, 178),
+	"boss3": Vector2(304, 180),
+	"enemy4": Vector2(287, 168),
+	"boss4": Vector2(304, 176),
 }
 
 const ANIMS := {
@@ -29,6 +33,10 @@ const ANIMS := {
 	"boss1": ["idle", "attack", "hurt", "death"],
 	"boss2": ["idle", "attack", "hurt", "death", "special"],
 	"boss5": ["idle", "attack", "hurt", "death"],
+	"enemy3": ["idle", "walk", "attack", "hurt", "death"],
+	"boss3": ["idle", "walk", "attack", "hurt", "death", "special"],
+	"enemy4": ["idle", "walk", "attack", "hurt", "death"],
+	"boss4": ["idle", "walk", "attack", "hurt", "death", "special"],
 }
 
 const PING_PONG_WALK := {
@@ -52,6 +60,10 @@ const HALF_BODY_RECTS := {
 	"boss1": Rect2(87, 28, 124, 141),
 	"boss2": Rect2(78, 18, 130, 150),
 	"boss5": Rect2(130, 56, 150, 150),
+	"enemy3": Rect2(78, 28, 124, 148),
+	"boss3": Rect2(78, 22, 124, 150),
+	"enemy4": Rect2(74, 16, 132, 150),
+	"boss4": Rect2(72, 12, 136, 156),
 }
 
 const STATS := {
@@ -120,6 +132,30 @@ const STATS := {
 		"hp": 1620.0, "dmg": 36.0, "speed": 225.0,
 		"reach": 275.0, "engage_min": 130.0, "engage_max": 235.0, "depth_slop": 0.22,
 		"scale": 0.74, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.22, 0.24),
+	},
+	"enemy3": {
+		"name": "Hestra", "title": "Bell-Maul", "range_tag": "Close AoE · 128",
+		"hp": 140.0, "dmg": 18.0, "speed": 146.0,
+		"reach": 128.0, "engage_min": 70.0, "engage_max": 108.0, "depth_slop": 0.20,
+		"scale": 0.52, "kind": "hammer", "combo": 1, "aura": Color(0.92, 0.42, 0.22),
+	},
+	"boss3": {
+		"name": "Ysold", "title": "Bell-Warden", "range_tag": "Bellbow · 320",
+		"hp": 1980.0, "dmg": 40.0, "speed": 148.0,
+		"reach": 320.0, "engage_min": 160.0, "engage_max": 280.0, "depth_slop": 0.20,
+		"scale": 0.72, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.55, 0.22),
+	},
+	"enemy4": {
+		"name": "Orren", "title": "Pike-Saint", "range_tag": "Long · 248",
+		"hp": 168.0, "dmg": 20.0, "speed": 158.0,
+		"reach": 248.0, "engage_min": 160.0, "engage_max": 220.0, "depth_slop": 0.14,
+		"scale": 0.50, "kind": "spear", "combo": 1, "aura": Color(0.86, 0.82, 0.62),
+	},
+	"boss4": {
+		"name": "Solun", "title": "Choir-Mage", "range_tag": "Canticle · 280",
+		"hp": 2400.0, "dmg": 46.0, "speed": 126.0,
+		"reach": 280.0, "engage_min": 140.0, "engage_max": 240.0, "depth_slop": 0.22,
+		"scale": 0.74, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.78, 0.34),
 	},
 }
 
@@ -250,7 +286,7 @@ func _ready() -> void:
 	_flank_pref = -1.0 if (slot_idx % 2 == 0) else 1.0
 	_walk_cycle_t = randf() * 2.0
 
-	if char_id == "enemy1" or char_id == "enemy2" or char_id == "skel1":
+	if char_id == "enemy1" or char_id == "enemy2" or char_id == "enemy3" or char_id == "enemy4" or char_id == "skel1":
 		max_hp *= randf_range(0.9, 1.15)
 		hp = max_hp
 		speed *= randf_range(0.92, 1.08)
@@ -839,12 +875,17 @@ func _boss(delta: float) -> void:
 				_boss_phase = "strike"
 				if char_id == "boss5":
 					_boss_t = 0.50 if _boss_kind == "charge" else (0.84 if _boss_kind == "rhythm" else 0.46)
+				elif char_id == "boss3" or char_id == "boss4":
+					_boss_t = 0.46 if _boss_kind == "charge" else 0.64
 				else:
 					_boss_t = 0.48 if _boss_kind == "charge" else 0.62
 				_hit_done = false
 				_special_hits = 0
 				state = State.ATTACK
-				_set_anim("special" if (char_id == "boss2" and _boss_kind == "sweep") else "attack")
+				if char_id == "boss3" or char_id == "boss4":
+					_attack_dur = _boss_t
+				var use_special := (char_id == "boss2" or char_id == "boss3" or char_id == "boss4") and _boss_kind == "sweep"
+				_set_anim("special" if use_special else "attack")
 				_attack_t = 0.0
 				game.sfx.play("swing")
 		"strike":
@@ -853,7 +894,12 @@ func _boss(delta: float) -> void:
 			_move_smooth(0.0, 0.0, delta, 1.0)
 			if _boss_t <= 0.0:
 				_boss_phase = "approach"
-				_boss_t = randf_range(0.36, 0.62) if char_id == "boss5" else randf_range(0.85, 1.45)
+				if char_id == "boss5":
+					_boss_t = randf_range(0.36, 0.62)
+				elif char_id == "boss3" or char_id == "boss4":
+					_boss_t = randf_range(0.62, 1.05)
+				else:
+					_boss_t = randf_range(0.85, 1.45)
 
 
 func _begin_telegraph(hero: Node) -> void:
@@ -867,6 +913,15 @@ func _begin_telegraph(hero: Node) -> void:
 			_boss_kind = "sweep"
 		_boss_phase = "telegraph"
 		_boss_dur = 0.42 if _boss_kind == "charge" else 0.48
+	elif char_id == "boss3" or char_id == "boss4":
+		if _boss_pattern % 3 == 0:
+			_boss_kind = "charge"
+		elif _boss_pattern % 3 == 1:
+			_boss_kind = "slam"
+		else:
+			_boss_kind = "sweep"
+		_boss_phase = "telegraph"
+		_boss_dur = 0.50 if _boss_kind == "charge" else 0.62
 	else:
 		if _boss_pattern % 3 == 0:
 			_boss_kind = "charge"
@@ -1026,7 +1081,7 @@ func _tick_boss_strike(delta: float) -> void:
 	if _boss_kind == "charge":
 		if _attack_t <= delta + 0.001:
 			_hit_this = []
-		var charge_spd := 760.0 if char_id == "boss5" else 560.0
+		var charge_spd := 760.0 if char_id == "boss5" else (640.0 if char_id == "boss3" else 560.0)
 		pos_x += facing * charge_spd * delta
 		if _ghost_cd <= 0.0:
 			_ghost_cd = 0.05 if char_id == "boss5" else 0.065
@@ -1063,6 +1118,12 @@ func _tick_boss_strike(delta: float) -> void:
 		if char_id == "boss2" and _boss_kind == "sweep":
 			for spread in [-0.12, 0.0, 0.12]:
 				game.spawn_arrow(self, dmg * 0.72, spread, 0.64, 0, true)
+		elif char_id == "boss3" and _boss_kind == "sweep":
+			for spread in [-0.18, -0.06, 0.06, 0.18]:
+				game.spawn_arrow(self, dmg * 0.62, spread, 1.05, 0, false)
+		elif char_id == "boss4" and _boss_kind == "sweep":
+			for spread in [-0.16, -0.05, 0.05, 0.16]:
+				game.spawn_arrow(self, dmg * 0.58, spread, 0.72, 0, true)
 		game.fx.slash(position, facing, aura_color, reach_now, 0.36, 0.0, 1.32)
 		game.fx.ring(position + Vector2(facing * 64.0, 0), aura_color, 175.0, 0.44)
 		_emit_afterimage(0.42, 0.28)

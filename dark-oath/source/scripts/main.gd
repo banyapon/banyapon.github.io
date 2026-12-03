@@ -35,7 +35,9 @@ const STAGE2_END := 8800.0
 const STAGE3_END := 13000.0
 const STAGE4_END := 17200.0
 const STAGE5_END := 21400.0
-const STAGE_RIGHT := STAGE5_END
+const STAGE6_END := 25600.0
+const STAGE7_END := 30000.0
+const STAGE_RIGHT := STAGE7_END
 const WAVE_TRIGGERS := [1550.0, 2550.0, 3450.0]
 const BOSS_TRIGGER_X := 4020.0
 const S2_WAVES := [8, 10, 12]
@@ -47,6 +49,12 @@ const S3_BOSS_X := 12350.0
 const S5_WAVES := [10, 12]
 const S5_TRIGGERS := [18200.0, 19600.0]
 const S5_BOSS_X := 20600.0
+const S6_WAVES := [12, 14]
+const S6_TRIGGERS := [22200.0, 23600.0]
+const S6_BOSS_X := 24800.0
+const S7_WAVES := [14, 16]
+const S7_TRIGGERS := [26600.0, 28200.0]
+const S7_BOSS_X := 29200.0
 
 var fighters: Array = []
 var heroes: Array = []
@@ -102,6 +110,10 @@ var restart_lock := 0.0
 var boss_started := false
 var _s2_pre_boss := false
 var _s2_post_boss := false
+var _s6_pre_boss := false
+var _s6_post_boss := false
+var _s7_pre_boss := false
+var _s7_post_boss := false
 var boss_warn = null
 var _spawn_flip := false
 var _last_spawn_depth := 0.5
@@ -192,7 +204,7 @@ func _pick_random_name(cid: String) -> Dictionary:
 
 
 func _build_portraits() -> void:
-	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "skel1", "enemy1", "boss1", "enemy2", "boss2", "boss5"]:
+	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "skel1", "enemy1", "boss1", "enemy2", "boss2", "boss5", "enemy3", "boss3", "enemy4", "boss4"]:
 		_portraits[cid] = FighterScript.make_half_portrait(cid)
 
 
@@ -312,7 +324,13 @@ func _process(delta: float) -> void:
 				clear_timer = 1.0
 				banner("AMBUSH BROKEN  ·  ONWARD TO VARDIM")
 		"spawning":
-			var cap := 7 if stage == 3 else (6 if stage == 2 else 5)
+			var cap := 5
+			if stage == 7:
+				cap = 8
+			elif stage == 6 or stage == 3:
+				cap = 7
+			elif stage == 2:
+				cap = 6
 			if pending > 0 and enemy_count() < cap:
 				spawn_timer -= delta
 				if spawn_timer <= 0.0:
@@ -327,9 +345,13 @@ func _process(delta: float) -> void:
 			if clear_timer <= 0.0:
 				flow = "marching"
 				march_timer = 6.5
-				var wave_count := S5_WAVES.size() if stage == 5 else (S3_WAVES.size() if stage == 3 else (S2_WAVES.size() if stage == 2 else WAVE_SIZES.size()))
+				var wave_count := _stage_wave_sizes().size()
 				if wave < wave_count:
 					banner("STAGE %d · ADVANCE  →" % stage)
+				elif stage == 7:
+					banner("THE CHOIR-MAGE WAITS  →")
+				elif stage == 6:
+					banner("THE BELL-WARDEN WAITS  →")
 				elif stage == 5:
 					banner("THE CRIMSON VISOR APPROACHES  →")
 				elif stage == 3:
@@ -341,8 +363,8 @@ func _process(delta: float) -> void:
 		"marching":
 			march_timer -= delta
 			var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
-			var triggers: Array = S5_TRIGGERS if stage == 5 else (S3_TRIGGERS if stage == 3 else (S2_TRIGGERS if stage == 2 else WAVE_TRIGGERS))
-			var wave_count := S5_WAVES.size() if stage == 5 else (S3_WAVES.size() if stage == 3 else (S2_WAVES.size() if stage == 2 else WAVE_SIZES.size()))
+			var triggers: Array = _stage_wave_triggers()
+			var wave_count := _stage_wave_sizes().size()
 			if stage == 4:
 				if march_timer <= 0.0:
 					_open_wave3_war_camp()
@@ -351,9 +373,15 @@ func _process(delta: float) -> void:
 				if px >= trigger_x or march_timer <= 0.0:
 					_begin_wave()
 			else:
-				var boss_x := S5_BOSS_X if stage == 5 else (S3_BOSS_X if stage == 3 else (S2_BOSS_X if stage == 2 else BOSS_TRIGGER_X))
+				var boss_x := _stage_boss_x()
 				if px >= boss_x or march_timer <= 0.0:
-					if stage == 5:
+					if stage == 7 and not _s7_pre_boss:
+						_s7_pre_boss = true
+						_begin_stage7_pre_boss()
+					elif stage == 6 and not _s6_pre_boss:
+						_s6_pre_boss = true
+						_begin_stage6_pre_boss()
+					elif stage == 5:
 						_begin_boss()
 					elif stage == 3:
 						_begin_stage3_dragon_boss()
@@ -677,6 +705,23 @@ func _finish_cutscene(skipped: bool) -> void:
 	elif _cut_id == "s2_post":
 		hud.apply_settings()
 		_enter_stage3()
+	elif _cut_id == "s6_pre":
+		flow = "marching"
+		march_timer = 0.4
+		hud.apply_settings()
+		_begin_boss()
+	elif _cut_id == "s6_post":
+		hud.apply_settings()
+		_enter_stage7()
+	elif _cut_id == "s7_pre":
+		flow = "marching"
+		march_timer = 0.4
+		hud.apply_settings()
+		_begin_boss()
+	elif _cut_id == "s7_post":
+		hud.apply_settings()
+		banner("THE CHOIR GOES DARK — THE OATH IS NOT FINISHED")
+		_start_ending("win")
 	elif _cut_id == "s4_intro":
 		hud.apply_settings()
 		_open_wave3_war_camp()
@@ -836,7 +881,11 @@ func _spawn_tree(parent: Node, def: Dictionary, pos: Vector2, sc: float, flip: f
 	spr.texture = def["tex"]
 	spr.offset = def["off"]
 	spr.scale = Vector2(flip * sc, sc)
-	if pos.x > STAGE1_END:
+	if pos.x > STAGE6_END:
+		tint = Color(tint.r * 1.05, tint.g * 0.82, tint.b * 0.42, tint.a)
+	elif pos.x > STAGE5_END:
+		tint = Color(tint.r * 1.08, tint.g * 0.62, tint.b * 0.32, tint.a)
+	elif pos.x > STAGE1_END:
 		tint = Color(tint.r * 0.42, tint.g * 0.78, tint.b * 0.55, tint.a)
 	spr.modulate = tint
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -935,16 +984,62 @@ func _save_settings() -> void:
 	cfg.save(SETTINGS_PATH)
 
 
+func _stage_wave_sizes() -> Array:
+	if stage == 7:
+		return S7_WAVES
+	if stage == 6:
+		return S6_WAVES
+	if stage == 5:
+		return S5_WAVES
+	if stage == 3:
+		return S3_WAVES
+	if stage == 2:
+		return S2_WAVES
+	return WAVE_SIZES
+
+
+func _stage_wave_triggers() -> Array:
+	if stage == 7:
+		return S7_TRIGGERS
+	if stage == 6:
+		return S6_TRIGGERS
+	if stage == 5:
+		return S5_TRIGGERS
+	if stage == 3:
+		return S3_TRIGGERS
+	if stage == 2:
+		return S2_TRIGGERS
+	return WAVE_TRIGGERS
+
+
+func _stage_boss_x() -> float:
+	if stage == 7:
+		return S7_BOSS_X
+	if stage == 6:
+		return S6_BOSS_X
+	if stage == 5:
+		return S5_BOSS_X
+	if stage == 3:
+		return S3_BOSS_X
+	if stage == 2:
+		return S2_BOSS_X
+	return BOSS_TRIGGER_X
+
+
 func _begin_wave() -> void:
 	wave += 1
 	if stage == 1 and wave == 3:
 		_open_wave3_war_camp()
 		return
-	var sizes: Array = S5_WAVES if stage == 5 else (S3_WAVES if stage == 3 else (S2_WAVES if stage == 2 else WAVE_SIZES))
+	var sizes: Array = _stage_wave_sizes()
 	pending = int(sizes[wave - 1])
 	flow = "spawning"
 	spawn_timer = 0.30
-	if stage == 5:
+	if stage == 7:
+		banner("STAGE 7  ·  SPIRE CHOIR %d" % wave)
+	elif stage == 6:
+		banner("STAGE 6  ·  FOUNDRY WATCH %d" % wave)
+	elif stage == 5:
 		banner("STAGE 5  ·  BLACK KEEP VANGUARD %d" % wave)
 	elif stage == 3:
 		banner("STAGE 3  ·  OSSUARY LEGION WAVE %d" % wave)
@@ -1117,7 +1212,11 @@ func _begin_boss() -> void:
 	flow = "boss"
 	boss_started = true
 	sfx.play_boss_bgm()
-	if stage == 5:
+	if stage == 7:
+		banner("SOLUN  ·  CHOIR-MAGE OF THE SPIRE")
+	elif stage == 6:
+		banner("YSOLD  ·  BELL-WARDEN OF THE FOUNDRY")
+	elif stage == 5:
 		banner("LORD VEYRON  ·  THE CRIMSON VISOR")
 	elif stage == 2:
 		banner("LORD HALVEN  ·  OATHBREAKER OF THE CLOISTER")
@@ -1131,7 +1230,7 @@ func _begin_boss() -> void:
 		spawn_x = clampf(float(player.pos_x) + 360.0, STAGE_LEFT + 320.0, stage_limit - 60.0)
 	var fighter = FighterScript.new()
 	fighter.game = self
-	fighter.char_id = "boss5" if stage == 5 else ("boss2" if stage == 2 else "boss1")
+	fighter.char_id = "boss4" if stage == 7 else ("boss3" if stage == 6 else ("boss5" if stage == 5 else ("boss2" if stage == 2 else "boss1")))
 	fighter.team = 1
 	fighter.is_boss = true
 	fighter.pos_x = spawn_x
@@ -1184,7 +1283,15 @@ func _spawn_soldier() -> void:
 	if absf(d - _last_spawn_depth) < 0.22:
 		d = fposmod(d + 0.38, 0.74) + 0.14
 	_last_spawn_depth = d
-	var cid := "skel1" if (stage == 3 or (stage == 5 and randf() < 0.45)) else ("enemy2" if (stage == 2 or (stage == 5 and randf() < 0.5)) else "enemy1")
+	var cid := "enemy1"
+	if stage == 6:
+		cid = "enemy3"
+	elif stage == 7:
+		cid = "enemy4"
+	elif stage == 3 or (stage == 5 and randf() < 0.45):
+		cid = "skel1"
+	elif stage == 2 or (stage == 5 and randf() < 0.5):
+		cid = "enemy2"
 	_make_enemy(sx, d, 1.0 if from_left else -1.0, cid == "skel1", cid)
 
 
@@ -1577,6 +1684,112 @@ func _enter_stage5() -> void:
 	print("STAGE5_READY")
 
 
+func _set_arena_look() -> void:
+	if bg_mat == null:
+		return
+	bg_mat.set_shader_parameter("foundry", 1.0 if stage == 6 else 0.0)
+	bg_mat.set_shader_parameter("spire", 1.0 if stage == 7 else 0.0)
+
+
+func _enter_stage6() -> void:
+	stage = 6
+	stage_limit = STAGE6_END
+	boss_started = false
+	boss = null
+	bone_dragon = null
+	wave = 0
+	flow = "marching"
+	march_timer = 3.2
+	if bg_mat:
+		bg_mat.set_shader_parameter("cloister", 0.0)
+	_set_arena_look()
+	sfx.play_stage_bgm(6)
+	banner("STAGE 6  ·  THE BELLFOUNDRY")
+	save_checkpoint()
+	print("STAGE6_READY")
+
+
+func _begin_stage6_pre_boss() -> void:
+	flow = "s6_pre_boss"
+	_cut_id = "s6_pre"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 6  ·  THE BELLFOUNDRY", "speaker": "SERA  ·  Ashbow", "text": "The foundry is still hot. These were Vardim's bells. Someone poured the city's voice into weapons.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 6  ·  THE BELLFOUNDRY", "speaker": "BRYNN  ·  Warhammer", "text": "My hammer knows this floor. It was struck here to seal a gate, not to count corpses.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 6  ·  THE BELLFOUNDRY", "speaker": "KAEL  ·  Oathblade", "text": "Then we are late to every promise we made on the road.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 6  ·  THE BELLFOUNDRY", "speaker": "YSOLD  ·  Bell-Warden", "text": "The last bell is mine. You will not have the city's voice. I rang it against the red host until the fire took the rope.", "cid": "boss3", "color": Color(0.95, 0.55, 0.22), "flip": true},
+		{"chapter": "STAGE 6  ·  THE BELLFOUNDRY", "speaker": "DORAN  ·  Spear", "text": "She is not Malrec's. Do not cut her as if she were.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _begin_stage6_post_boss() -> void:
+	flow = "s6_post_boss"
+	_cut_id = "s6_post"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 6  ·  AFTER THE FOUNDRY", "speaker": "BRYNN  ·  Warhammer", "text": "The bell cracked when I set the seal down. It answered. The hammer remembers what it was for.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 6  ·  AFTER THE FOUNDRY", "speaker": "SERA  ·  Ashbow", "text": "The wire on her bow is a signal cord. My brother wore one in the red host. He is still ahead of us.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 6  ·  AFTER THE FOUNDRY", "speaker": "KAEL  ·  Oathblade", "text": "Then the keep was not the end. Veyron was a door.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 6  ·  AFTER THE FOUNDRY", "speaker": "DORAN  ·  Spear", "text": "Up the spire. The light there is wrong, and someone is still keeping a book.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _enter_stage7() -> void:
+	stage = 7
+	stage_limit = STAGE7_END
+	boss_started = false
+	boss = null
+	bone_dragon = null
+	wave = 0
+	flow = "marching"
+	march_timer = 3.2
+	if bg_mat:
+		bg_mat.set_shader_parameter("cloister", 0.0)
+	_set_arena_look()
+	sfx.play_stage_bgm(7)
+	banner("STAGE 7  ·  THE ECLIPSE SPIRE")
+	save_checkpoint()
+	print("STAGE7_READY")
+
+
+func _begin_stage7_pre_boss() -> void:
+	flow = "s7_pre_boss"
+	_cut_id = "s7_pre"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 7  ·  THE ECLIPSE SPIRE", "speaker": "SOLUN  ·  Choir-Mage", "text": "You spent Malrec's gold to buy a blue army. Every coin was struck with his face. They are sworn to the mint, not to you.", "cid": "boss4", "color": Color(0.95, 0.78, 0.34), "flip": true},
+		{"chapter": "STAGE 7  ·  THE ECLIPSE SPIRE", "speaker": "KAEL  ·  Oathblade", "text": "Then I will spend no more of it on blood.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 7  ·  THE ECLIPSE SPIRE", "speaker": "DORAN  ·  Spear", "text": "I will not match your staff. A spear that answers every blade becomes the blade.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 7  ·  THE ECLIPSE SPIRE", "speaker": "SERA  ·  Ashbow", "text": "Your book already has our names. Say them, and be done.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 7  ·  THE ECLIPSE SPIRE", "speaker": "BRYNN  ·  Warhammer", "text": "Say them. Then we close the book.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _begin_stage7_post_boss() -> void:
+	flow = "s7_post_boss"
+	_cut_id = "s7_post"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 7  ·  AFTER THE SPIRE", "speaker": "SERA  ·  Ashbow", "text": "Four blank pages. One for each of us. He crossed the city out and left us the space.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 7  ·  AFTER THE SPIRE", "speaker": "KAEL  ·  Oathblade", "text": "Halven said I abandoned the oath. He was not entirely wrong. I left the wall.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 7  ·  AFTER THE SPIRE", "speaker": "DORAN  ·  Spear", "text": "I saw the gate sold. I held the wall because I was told to hold the wall.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 7  ·  AFTER THE SPIRE", "speaker": "BRYNN  ·  Warhammer", "text": "Then the oath is not a city. It is the four of us refusing to repeat that night.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 7  ·  AFTER THE SPIRE", "speaker": "KAEL  ·  Oathblade", "text": "The road goes on. The oath is not finished.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
 func living_boss_count() -> int:
 	var c := 0
 	for f in fighters:
@@ -1637,17 +1850,37 @@ func _maybe_jump_stage2() -> void:
 	if OS.has_feature("web"):
 		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
 		which = str(hashed)
-	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5"]:
+	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7"]:
 		var ev := OS.get_environment("FK_STAGE")
 		which = "#" + ev if ev.begins_with("boss") else ("#stage" + ev)
-	if not which in ["#stage2", "#boss2", "#stage3", "#boss3", "#stage4", "#boss4", "#stage5", "#boss5"]:
+	if not which in ["#stage2", "#boss2", "#stage3", "#boss3", "#stage4", "#boss4", "#stage5", "#boss5", "#stage6", "#boss6", "#stage7", "#boss7"]:
 		return
 	in_cutscene = false
 	if hud:
 		hud.show_cutscene_line("", "", "", null, Color.WHITE)
 	_spawn_reinforcement_heroes(true)
 	skill_mode_unlocked = true
-	if which == "#stage5" or which == "#boss5":
+	if which == "#stage7" or which == "#boss7":
+		if player:
+			player.pos_x = 25850.0 if which == "#stage7" else 28800.0
+			cam_x = float(player.pos_x) + 100.0
+		_enter_stage7()
+		if which == "#boss7":
+			_s7_pre_boss = true
+			_begin_boss()
+		else:
+			_begin_wave()
+	elif which == "#stage6" or which == "#boss6":
+		if player:
+			player.pos_x = 21650.0 if which == "#stage6" else 24400.0
+			cam_x = float(player.pos_x) + 100.0
+		_enter_stage6()
+		if which == "#boss6":
+			_s6_pre_boss = true
+			_begin_boss()
+		else:
+			_begin_wave()
+	elif which == "#stage5" or which == "#boss5":
 		if player:
 			player.pos_x = 17800.0 if which == "#stage5" else 20200.0
 			cam_x = float(player.pos_x) + 100.0
@@ -1709,6 +1942,24 @@ func on_boss_dead() -> void:
 	if stage == 4:
 		_enter_stage5()
 		return
+	if stage == 5:
+		_enter_stage6()
+		return
+	if stage == 6:
+		if not _s6_post_boss:
+			_s6_post_boss = true
+			_begin_stage6_post_boss()
+			return
+		_enter_stage7()
+		return
+	if stage == 7:
+		if not _s7_post_boss:
+			_s7_post_boss = true
+			_begin_stage7_post_boss()
+			return
+		banner("THE CHOIR GOES DARK — THE OATH IS NOT FINISHED")
+		_start_ending("win")
+		return
 	banner("THE CRIMSON VISOR FALLS — VARDIM IS FREE!")
 	_start_ending("win")
 
@@ -1756,6 +2007,10 @@ func flash(color: Color) -> void:
 
 
 func wave_text() -> String:
+	if boss_started and stage == 7:
+		return "SPIRE · SOLUN"
+	if boss_started and stage == 6:
+		return "FOUNDRY · YSOLD"
 	if boss_started and stage == 5:
 		return "KEEP · CRIMSON VISOR"
 	if boss_started and stage == 4:
@@ -1767,6 +2022,14 @@ func wave_text() -> String:
 		return "CLOISTER · HALVEN"
 	if boss_started:
 		return "VARDIM GATE · BOSS"
+	if stage == 7:
+		if wave <= 0:
+			return "STAGE 7 · ECLIPSE SPIRE"
+		return "Stage 7 · Wave %d/%d" % [wave, S7_WAVES.size()]
+	if stage == 6:
+		if wave <= 0:
+			return "STAGE 6 · BELLFOUNDRY"
+		return "Stage 6 · Wave %d/%d" % [wave, S6_WAVES.size()]
 	if stage == 5:
 		if wave <= 0:
 			return "STAGE 5 · BLACK KEEP"
@@ -1808,7 +2071,8 @@ func save_checkpoint() -> void:
 	for key in [
 		"stage", "stage_limit", "flow", "wave", "pending", "spawn_timer",
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold",
-		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned"
+		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
+		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss"
 	]:
 		data[key] = get(key)
 	for fighter in fighters:
@@ -1830,14 +2094,19 @@ func _restore_checkpoint(data: Dictionary) -> void:
 	for key in [
 		"stage", "stage_limit", "flow", "wave", "pending", "spawn_timer",
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold",
-		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned"
+		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
+		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss"
 	]:
 		if data.has(key):
 			set(key, data[key])
 	if data.has("ally_reserve_pool") and data["ally_reserve_pool"] is Array:
 		ally_reserve_pool = data["ally_reserve_pool"].duplicate()
-	if stage >= 2 and bg_mat:
-		bg_mat.set_shader_parameter("cloister", 1.0)
+	if bg_mat:
+		if stage == 6 or stage == 7:
+			bg_mat.set_shader_parameter("cloister", 0.0)
+		elif stage >= 2:
+			bg_mat.set_shader_parameter("cloister", 1.0)
+		_set_arena_look()
 	in_cutscene = false
 	for actor in data["actors"]:
 		var fighter = FighterScript.new()
