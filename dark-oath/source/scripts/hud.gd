@@ -283,7 +283,10 @@ func show_end(won: bool) -> void:
 	_pause_root.visible = false
 	_cut_root.visible = false
 	_end_root.visible = true
-	if won and game and int(game.stage) >= 5:
+	if won and game and int(game.stage) >= 7:
+		_end_title.text = "THE CHOIR GOES DARK"
+		_end_body.text = "Solun's book is shut. The spire is still. The oath is not finished."
+	elif won and game and int(game.stage) >= 5:
 		_end_title.text = "THE CRIMSON VISOR FALLS"
 		_end_body.text = "Lord Veyron is unhorsed and vanquished. Vardim stands eternal."
 	elif won and game and int(game.stage) >= 3:

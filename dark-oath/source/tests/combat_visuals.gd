@@ -44,5 +44,5 @@ func run() -> void:
 			assert(is_zero_approx(bottom), id + " grounded corpse")
 			fighter.queue_free()
 	assert(game.fx._mix_items.any(func(item): return item["k"] == "gib"))
-	print("COMBAT_VISUALS: PASS (8 characters, both death variants, hit blood, title styles)")
+	print("COMBAT_VISUALS: PASS (%d characters, both death variants, hit blood, title styles)" % script.ANIMS.size())
 	quit()

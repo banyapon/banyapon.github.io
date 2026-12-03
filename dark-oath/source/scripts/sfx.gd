@@ -100,9 +100,9 @@ func play_bgm(track: String) -> void:
 
 func play_stage_bgm(stage_num: int) -> void:
 	match stage_num:
-		2:
+		2, 6:
 			play_bgm("battle2")
-		3, 5:
+		3, 5, 7:
 			play_bgm("battle3")
 		_:
 			play_bgm("battle1")

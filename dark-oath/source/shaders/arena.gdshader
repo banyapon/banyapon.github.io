@@ -8,6 +8,8 @@ uniform float cam_x = 640.0;
 uniform vec2 view_size = vec2(1280.0, 720.0);
 uniform float stage_len = 4600.0;
 uniform float cloister = 0.0;
+uniform float foundry = 0.0;
+uniform float spire = 0.0;
 uniform float pixel_snap = 0.0;
 
 void fragment() {
@@ -82,6 +84,31 @@ void fragment() {
 			col += vec3(0.04, 0.10, 0.09) * ripple * cloister * 0.16;
 		} else {
 			col += vec3(0.05, 0.02, 0.08) * cloister * 0.25;
+		}
+	}
+
+	// Stage 6: bellfoundry — amber fire under a soot sky.
+	if (foundry > 0.01) {
+		vec3 hot = col * vec3(1.18, 0.70, 0.36) + vec3(0.055, 0.018, 0.0);
+		col = mix(col, hot, foundry * 0.74);
+		if (uv.y > horizon) {
+			float ember = sin((uv.x * view_size.x + cam_x) * 0.02 + TIME * 2.4) * 0.5 + 0.5;
+			col += vec3(0.14, 0.045, 0.0) * ember * foundry * 0.20;
+		} else {
+			col += vec3(0.11, 0.035, 0.0) * foundry * 0.24;
+		}
+	}
+
+	// Stage 7: eclipse spire — gold air and a dark disc over the moon.
+	if (spire > 0.01) {
+		vec3 eclipse = col * vec3(1.08, 0.86, 0.40) + vec3(0.03, 0.02, 0.0);
+		col = mix(col, eclipse, spire * 0.72);
+		if (uv.y < horizon) {
+			float disc = smoothstep(0.09, 0.025, length(uv - vec2(0.62, 0.16)));
+			col = mix(col, col * vec3(0.12, 0.09, 0.05), disc * spire);
+			col += vec3(0.12, 0.08, 0.02) * spire * 0.16;
+		} else {
+			col += vec3(0.06, 0.04, 0.0) * spire * 0.12;
 		}
 	}
 
