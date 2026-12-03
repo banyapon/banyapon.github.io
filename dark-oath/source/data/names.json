@@ -59,6 +59,20 @@
       "Covenant Hexblade",
       "Hollow Seer",
       "Twilight Caster"
+    ],
+    "enemy3": [
+      "Foundry Penitent",
+      "Bell-Sworn",
+      "Unpoured Voice",
+      "Soot Vanguard",
+      "Sealwright's Debt"
+    ],
+    "enemy4": [
+      "Unmatched Pike",
+      "Choir Exile",
+      "Stair Witness",
+      "Ash Cantor",
+      "Planted Spear"
     ]
   }
 }
