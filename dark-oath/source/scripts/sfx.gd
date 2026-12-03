@@ -1,35 +1,109 @@
 extends Node
-## Procedural sound effects & ambient drone with live volume settings.
+## Real WAV SFX (randomized sword swings, boosted SFX) + looping BGM capped at 65% max so SFX always cuts through.
 
 var _players: Array[AudioStreamPlayer] = []
 var _streams := {}
-var _drone: AudioStreamPlayer
-var _sfx_linear := 0.80
-var _bgm_linear := 0.70
+var _sword_streams: Array[AudioStream] = []
+var _select_streams: Array[AudioStream] = []
+var _bgm_streams := {}
+var _bgm_player: AudioStreamPlayer
+var _current_bgm := ""
+var _sfx_linear := 0.85
+var _bgm_linear := 0.65
 
 
 func _ready() -> void:
-	for _i in 8:
+	for _i in 12:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_players.append(player)
-	_streams["swing"] = _noise(0.09, 0.35, 1400.0)
-	_streams["hit"] = _hit()
-	_streams["hurt"] = _tone(96.0, 0.16, 0.45, 10.0, true)
-	_streams["special"] = _sweep(220.0, 880.0, 0.38, 0.4)
-	_streams["boom"] = _tone(52.0, 0.42, 0.7, 4.5, true)
-	_streams["recruit"] = _arpeggio()
-	_streams["coin"] = _chord([988.0, 1318.0], 0.14)
-	_streams["potion"] = _sweep(340.0, 760.0, 0.24, 0.34)
+
+	# Load real WAV SFX from res://sfx/
+	for i in range(1, 5):
+		var sw := _load_audio("res://sfx/sword%d.wav" % i)
+		if sw:
+			_sword_streams.append(sw)
+		var sel := _load_audio("res://sfx/select_%d.wav" % i)
+		if sel:
+			_select_streams.append(sel)
+
+	_streams["swing"] = _sword_streams[0] if not _sword_streams.is_empty() else _noise(0.09, 0.55, 1400.0)
+	_streams["hit"] = _load_audio("res://sfx/hurt.wav") if ResourceLoader.exists("res://sfx/hurt.wav") else _hit()
+	_streams["hurt"] = _load_audio("res://sfx/hurt.wav") if ResourceLoader.exists("res://sfx/hurt.wav") else _tone(96.0, 0.16, 0.55, 10.0, true)
+	_streams["coin"] = _load_audio("res://sfx/coin.wav") if ResourceLoader.exists("res://sfx/coin.wav") else _chord([988.0, 1318.0], 0.14)
+	_streams["confirm"] = _load_audio("res://sfx/confirm.wav") if ResourceLoader.exists("res://sfx/confirm.wav") else _arpeggio()
+	_streams["recruit"] = _load_audio("res://sfx/confirm.wav") if ResourceLoader.exists("res://sfx/confirm.wav") else _arpeggio()
+	_streams["footstep"] = _load_audio("res://sfx/footstep.wav") if ResourceLoader.exists("res://sfx/footstep.wav") else _noise(0.05, 0.25, 1800.0)
+	_streams["ui"] = _select_streams[0] if not _select_streams.is_empty() else _tone(520.0, 0.055, 0.30, 28.0, false)
+	_streams["special"] = _sweep(220.0, 880.0, 0.38, 0.65)
+	_streams["boom"] = _tone(52.0, 0.42, 0.85, 4.5, true)
+	_streams["potion"] = _sweep(340.0, 760.0, 0.24, 0.50)
 	_streams["shield"] = _chord([330.0, 494.0, 659.0], 0.34)
-	_streams["ui"] = _tone(520.0, 0.055, 0.24, 28.0, false)
 	_streams["win"] = _chord([262.0, 330.0, 392.0, 523.0], 0.7)
 	_streams["lose"] = _chord([196.0, 155.0, 130.0], 0.8)
-	_drone = AudioStreamPlayer.new()
-	_drone.stream = _drone_loop()
-	add_child(_drone)
+
+	# Load real looping BGM tracks from res://bgm/
+	_bgm_streams["battle1"] = _load_audio("res://bgm/BGM07battle1.wav", true)
+	_bgm_streams["battle2"] = _load_audio("res://bgm/BGM07battle2.wav", true)
+	_bgm_streams["battle3"] = _load_audio("res://bgm/BGM07battle3.wav", true)
+	_bgm_streams["boss"] = _load_audio("res://bgm/BGM08boss1.wav", true)
+
+	_bgm_player = AudioStreamPlayer.new()
+	_bgm_player.finished.connect(_on_bgm_finished)
+	add_child(_bgm_player)
 	_apply_volumes()
-	_drone.play()
+	play_bgm("battle1")
+
+
+func _load_audio(path: String, want_loop := false) -> AudioStream:
+	if not ResourceLoader.exists(path):
+		return null
+	var res := load(path)
+	if res is AudioStreamWAV and want_loop:
+		var wav: AudioStreamWAV = res.duplicate()
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		var bytes_per_sample := 2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1
+		var channels := 2 if wav.stereo else 1
+		if bytes_per_sample * channels > 0 and wav.data.size() > 0:
+			wav.loop_end = wav.data.size() / (bytes_per_sample * channels)
+		return wav
+	return res as AudioStream
+
+
+func _on_bgm_finished() -> void:
+	if _bgm_player and _bgm_player.stream and _bgm_linear > 0.001:
+		_bgm_player.play()
+
+
+func play_bgm(track: String) -> void:
+	if _bgm_player == null:
+		return
+	if _current_bgm == track and _bgm_player.playing:
+		return
+	var st: AudioStream = _bgm_streams.get(track)
+	if st == null:
+		st = _bgm_streams.get("battle1")
+	if st == null:
+		return
+	_current_bgm = track
+	_bgm_player.stream = st
+	_apply_volumes()
+	_bgm_player.play()
+
+
+func play_stage_bgm(stage_num: int) -> void:
+	match stage_num:
+		2:
+			play_bgm("battle2")
+		3, 5:
+			play_bgm("battle3")
+		_:
+			play_bgm("battle1")
+
+
+func play_boss_bgm() -> void:
+	play_bgm("boss")
 
 
 func set_sfx_volume(linear: float) -> void:
@@ -43,25 +117,54 @@ func set_bgm_volume(linear: float) -> void:
 
 
 func _apply_volumes() -> void:
-	var sfx_db := -80.0 if _sfx_linear <= 0.001 else linear_to_db(_sfx_linear * 0.65)
+	# Boost SFX so slashes and impacts feel punchy (+2.5 dB headroom)
+	var sfx_db := -80.0 if _sfx_linear <= 0.001 else linear_to_db(_sfx_linear * 1.30)
 	for player in _players:
 		player.volume_db = sfx_db
-	if _drone:
-		_drone.volume_db = -80.0 if _bgm_linear <= 0.001 else linear_to_db(_bgm_linear * 0.14)
+	if _bgm_player:
+		# Cap BGM strictly at 65% max relative volume so it never overpowers SFX
+		_bgm_player.volume_db = -80.0 if _bgm_linear <= 0.001 else linear_to_db(_bgm_linear * 0.42)
 
 
 func play(sfx_name: String) -> void:
 	if _sfx_linear <= 0.001:
 		return
-	var stream: AudioStream = _streams.get(sfx_name)
+	var stream: AudioStream = null
+	var pitch := 1.0
+	var boost_db := 0.0
+
+	if sfx_name == "swing" and not _sword_streams.is_empty():
+		stream = _sword_streams[randi() % _sword_streams.size()]
+		pitch = randf_range(0.93, 1.09)
+		boost_db = 2.0
+	elif sfx_name == "hit":
+		if not _sword_streams.is_empty() and randf() < 0.45:
+			stream = _sword_streams[randi() % _sword_streams.size()]
+			pitch = randf_range(0.82, 0.96)
+			boost_db = 2.5
+		else:
+			stream = _streams.get("hit")
+			pitch = randf_range(0.92, 1.08)
+			boost_db = 1.5
+	elif sfx_name == "ui" and not _select_streams.is_empty():
+		stream = _select_streams[randi() % _select_streams.size()]
+		pitch = randf_range(0.96, 1.04)
+	else:
+		stream = _streams.get(sfx_name)
+
 	if stream == null:
 		return
+	var base_db := linear_to_db(_sfx_linear * 1.30) + boost_db
 	for player in _players:
 		if not player.playing:
 			player.stream = stream
+			player.pitch_scale = pitch
+			player.volume_db = base_db
 			player.play()
 			return
 	_players[0].stream = stream
+	_players[0].pitch_scale = pitch
+	_players[0].volume_db = base_db
 	_players[0].play()
 
 
@@ -178,19 +281,3 @@ func _chord(freqs: Array, dur: float) -> AudioStreamWAV:
 			sample += sin(TAU * float(freq) * t)
 		samples[i] = sample / float(freqs.size()) * env * 0.45
 	return _pack(samples)
-
-
-func _drone_loop() -> AudioStreamWAV:
-	var rate := 22050
-	var dur := 4.0
-	var count := int(rate * dur)
-	var samples := PackedFloat32Array()
-	samples.resize(count)
-	for i in count:
-		var t := float(i) / rate
-		var sample := sin(TAU * 55.0 * t) * 0.5
-		sample += sin(TAU * 82.5 * t) * 0.28
-		sample += sin(TAU * 110.0 * t) * 0.12
-		var wobble := 0.85 + 0.15 * sin(TAU * 0.25 * t)
-		samples[i] = sample * wobble * 0.5
-	return _pack(samples, true)

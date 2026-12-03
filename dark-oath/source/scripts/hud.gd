@@ -82,6 +82,7 @@ var _btn_hud_mode: Button
 var _btn_fx_alpha: Button
 var _btn_range_mode: Button
 var _btn_pixel_filter: Button
+var _pause_resume_btn: Button
 var _btn_shake: Button
 var _btn_touch: Button
 var _slider_sfx: HSlider
@@ -222,6 +223,8 @@ func set_pause_visible(show: bool) -> void:
 		_joy_vec = Vector2.ZERO
 		_refresh_pause_party()
 		_refresh_settings_labels()
+		if _pause_resume_btn and not Input.get_connected_joypads().is_empty():
+			_pause_resume_btn.grab_focus()
 	apply_settings()
 
 
@@ -268,7 +271,10 @@ func show_end(won: bool) -> void:
 	_pause_root.visible = false
 	_cut_root.visible = false
 	_end_root.visible = true
-	if won and game and int(game.stage) >= 3:
+	if won and game and int(game.stage) >= 5:
+		_end_title.text = "THE CRIMSON VISOR FALLS"
+		_end_body.text = "Lord Veyron is unhorsed and vanquished. Vardim stands eternal."
+	elif won and game and int(game.stage) >= 3:
 		_end_title.text = "THE OSSUARY FALLS"
 		_end_body.text = "All three skulls of the Bone Hydra are shattered. Vardim's oath is fulfilled."
 	elif won and game and int(game.stage) >= 2:
@@ -410,7 +416,7 @@ func _refresh_cards(_delta: float) -> void:
 			panel.add_theme_stylebox_override("panel", _card_style(Color(1.0, 1.0, 1.0, 0.14), Color(0.035, 0.032, 0.052, 0.72), 1))
 			port_bg.color = Color(0.07, 0.065, 0.10, 0.55)
 			accent.visible = false
-			badge.text = "[%d]" % (int(card["index"]) + 1)
+			badge.text = "[F%d]" % (int(card["index"]) + 1)
 			badge.modulate = Color(0.68, 0.70, 0.76, 0.75)
 			card["name"].modulate = Color(0.88, 0.87, 0.84)
 			card["portrait"].modulate = Color(0.9, 0.9, 0.94)
@@ -425,6 +431,21 @@ func _refresh_boss() -> void:
 		_boss_fill.anchor_right = ratio
 		_boss_label.text = "THREE-HEADED BONE HYDRA  ·  %d/3 SKULLS REMAINING" % int(dragon.living_head_count())
 		return
+	if int(game.stage) == 4 and game.boss_started and not _pause_root.visible and not in_cut and game.hud_mode != "hidden":
+		var cur_hp := 0.0
+		var max_h := 0.0
+		var alive_b := 0
+		for f in game.fighters:
+			if is_instance_valid(f) and f.is_boss:
+				max_h += float(f.max_hp)
+				if not f.dead:
+					cur_hp += float(f.hp)
+					alive_b += 1
+		if max_h > 0.0:
+			_boss_root.visible = true
+			_boss_fill.anchor_right = clampf(cur_hp / max_h, 0.0, 1.0)
+			_boss_label.text = "TWIN WARLORDS  ·  %d/2 COMMANDERS REMAINING" % alive_b
+			return
 	var boss = game.boss
 	var show: bool = boss != null and game.boss_started and not _pause_root.visible and not in_cut and game.hud_mode != "hidden"
 	_boss_root.visible = show
@@ -470,7 +491,7 @@ func _refresh_settings_labels() -> void:
 
 	if _btn_pixel_filter:
 		if Session.pixel_filter_mode == 0:
-			_btn_pixel_filter.text = "Hi-Res (Cheat)"
+			_btn_pixel_filter.text = "Hi-Res (No Filter)"
 		elif Session.pixel_filter_mode == 2:
 			_btn_pixel_filter.text = "Retro Pixels"
 		else:
@@ -687,13 +708,13 @@ func _build_action_dock() -> void:
 	spacer2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_action_dock.add_child(spacer2)
 
-	_shield_slot = _make_relic_slot(IconShield, "Z", "SHIELD", Color(0.42, 0.88, 1.0), func():
+	_shield_slot = _make_relic_slot(IconShield, "7/Z", "SHIELD", Color(0.42, 0.88, 1.0), func():
 		if game:
 			game.trigger_shield_skill()
 	)
 	_action_dock.add_child(_shield_slot["panel"])
 
-	_slash_slot = _make_relic_slot(IconSlash, "X", "WAVE", Color(0.98, 0.44, 0.58), func():
+	_slash_slot = _make_relic_slot(IconSlash, "8/X", "WAVE", Color(0.98, 0.44, 0.58), func():
 		if game:
 			game.trigger_ranged_slash_skill()
 	)
@@ -724,8 +745,9 @@ func _make_potion_slot(spec: Dictionary) -> PanelContainer:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap.add_child(icon)
 
+	var key_idx := _potion_slots.size() + 1
 	var tag_lbl := Label.new()
-	tag_lbl.text = str(spec["tag"])
+	tag_lbl.text = "[%d] %s" % [key_idx, str(spec["tag"])]
 	tag_lbl.offset_left = 1
 	tag_lbl.offset_top = -2
 	tag_lbl.add_theme_font_size_override("font_size", 9)
@@ -1393,7 +1415,11 @@ func _build_pause_menu() -> void:
 	)
 
 	_btn_pixel_filter = _add_setting_toggle(right_col, "Pixel Art Filter", func():
-		var next_mode := 2 if Session.pixel_filter_mode == 1 else 1
+		var next_mode := 1
+		if Session.hires_unlocked:
+			next_mode = 2 if Session.pixel_filter_mode == 1 else (0 if Session.pixel_filter_mode == 2 else 1)
+		else:
+			next_mode = 2 if Session.pixel_filter_mode == 1 else 1
 		Session.set_pixel_filter(next_mode, true)
 		_refresh_settings_labels()
 		game.sfx.play("ui")
@@ -1471,9 +1497,9 @@ func _build_pause_menu() -> void:
 	restart_btn.pressed.connect(func(): game.restart())
 	footer.add_child(restart_btn)
 
-	var resume_btn := _action_button("Resume Game (ESC)", Color(0.16, 0.14, 0.08, 0.95), Color(0.95, 0.80, 0.42))
-	resume_btn.pressed.connect(func(): game.set_paused_state(false))
-	footer.add_child(resume_btn)
+	_pause_resume_btn = _action_button("Resume Game (ESC)", Color(0.16, 0.14, 0.08, 0.95), Color(0.95, 0.80, 0.42))
+	_pause_resume_btn.pressed.connect(func(): game.set_paused_state(false))
+	footer.add_child(_pause_resume_btn)
 
 
 func _make_pause_hero_card(index: int) -> PanelContainer:

@@ -11,6 +11,7 @@ const GAME := "res://scenes/main.tscn"
 const OPTIONS := "res://scenes/options.tscn"
 const LOADING = preload("res://art/logo/loading.png")
 const PIXEL_SHADER = preload("res://shaders/pixel_art.gdshader")
+signal hires_unlocked_signal
 var pending_save: Dictionary = {}
 var busy := false
 var pixel_filter_mode := 1 # Default: 1 = Fine Pixels, 2 = Retro Pixels, 0 = Hi-Res (Cheat 10011983)
@@ -148,6 +149,7 @@ func _on_cheat_submitted(txt: String) -> void:
 func _unlock_hires_cheat() -> void:
 	hires_unlocked = true
 	set_pixel_filter(0, true)
+	hires_unlocked_signal.emit()
 	_cheat_status.text = "HI-RESOLUTION UNLOCKED!"
 	_cheat_status.add_theme_color_override("font_color", Color(0.52, 0.96, 0.72))
 	var cur := get_tree().current_scene
@@ -290,7 +292,7 @@ func read_save() -> Dictionary:
 	var valid_cids := [
 		"hero1", "hero2", "hero3", "hero4",
 		"enemy1", "enemy2", "ally1", "skel1",
-		"boss1", "boss2"
+		"boss1", "boss2", "boss5"
 	]
 	var living_hero := false
 	for actor in data["actors"]:

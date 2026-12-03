@@ -59,6 +59,12 @@ class DragonHeadProxy extends Node2D:
 	func get_target() -> Node:
 		return null
 
+	func stop_cutscene_walk(_snap := false) -> void:
+		pass
+
+	func can_revive() -> bool:
+		return false
+
 	func take_damage(amount: float, from: Node) -> void:
 		if dead or iframe > 0.0:
 			return

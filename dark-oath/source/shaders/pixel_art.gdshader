@@ -28,15 +28,17 @@ void fragment() {
 
 		vec3 col = texture(screen_tex, snapped_uv).rgb;
 
-		// Subtle crispness boost on dark-inked edges so fine pixel art stays razor sharp
+		// Edge-gated crispness: sharpens dark-ink silhouettes without causing ground texture shimmer
 		vec2 px = 1.0 / grid;
 		vec3 c_l = texture(screen_tex, snapped_uv - vec2(px.x, 0.0)).rgb;
 		vec3 c_r = texture(screen_tex, snapped_uv + vec2(px.x, 0.0)).rgb;
 		vec3 c_u = texture(screen_tex, snapped_uv - vec2(0.0, px.y)).rgb;
 		vec3 c_d = texture(screen_tex, snapped_uv + vec2(0.0, px.y)).rgb;
 		vec3 avg = (c_l + c_r + c_u + c_d) * 0.25;
-		float sharpen = (mode == 1) ? 0.22 : 0.16;
-		col = clamp(col + (col - avg) * sharpen, 0.0, 1.0);
+		vec3 diff = col - avg;
+		float edge_strength = smoothstep(0.08, 0.22, length(diff));
+		float sharpen = ((mode == 1) ? 0.22 : 0.16) * edge_strength;
+		col = clamp(col + diff * sharpen, 0.0, 1.0);
 
 		// Ordered Bayer 4x4 dithering + Gothic color quantization
 		float levels = (mode == 1) ? 32.0 : 20.0;

@@ -8,6 +8,7 @@ uniform float cam_x = 640.0;
 uniform vec2 view_size = vec2(1280.0, 720.0);
 uniform float stage_len = 4600.0;
 uniform float cloister = 0.0;
+uniform float pixel_snap = 0.0;
 
 void fragment() {
 	vec2 uv = UV;
@@ -47,6 +48,11 @@ void fragment() {
 		float fz = clamp((uv.y - horizon) / (1.0 - horizon), 0.0, 1.0);
 		float world_x = cam_x - view_size.x * 0.5 + uv.x * view_size.x;
 		float ground_y = (uv.y - horizon) * view_size.y;
+		// World-space pixel-grid lock eliminates sub-pixel blur/sharp shimmering under Pixel Art filter
+		if (pixel_snap > 0.01) {
+			world_x = (floor(world_x / pixel_snap) + 0.5) * pixel_snap;
+			ground_y = (floor(ground_y / pixel_snap) + 0.5) * pixel_snap;
+		}
 
 		// World-locked 2D seamless dirt road texture (zero sliding under feet!)
 		vec2 tile_uv = vec2(world_x / 360.0, ground_y / 290.0);

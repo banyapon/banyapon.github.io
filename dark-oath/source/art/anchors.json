@@ -640,20 +640,20 @@
     -132.0
   ],
   "skel1/skel1_death_1.png": [
-    3.0,
-    -138.0
+    -11.0,
+    -129.0
   ],
   "skel1/skel1_death_2.png": [
-    11.0,
-    -144.0
+    -6.0,
+    -129.0
   ],
   "skel1/skel1_death_3.png": [
-    19.0,
-    -141.0
+    3.0,
+    -129.0
   ],
   "skel1/skel1_death_4.png": [
-    16.0,
-    -140.0
+    -0.5,
+    -129.0
   ],
   "skel1/skel1_hurt_1.png": [
     4.0,
@@ -702,5 +702,69 @@
   "skel1/skel1_walk_4.png": [
     -4.0,
     -129.0
+  ],
+  "boss5/boss5_idle_1.png": [
+    23.0,
+    -129.0
+  ],
+  "boss5/boss5_idle_2.png": [
+    19.0,
+    -134.0
+  ],
+  "boss5/boss5_idle_3.png": [
+    23.0,
+    -130.0
+  ],
+  "boss5/boss5_idle_4.png": [
+    26.0,
+    -128.0
+  ],
+  "boss5/boss5_attack_1.png": [
+    23.0,
+    -122.0
+  ],
+  "boss5/boss5_attack_2.png": [
+    3.0,
+    -134.0
+  ],
+  "boss5/boss5_attack_3.png": [
+    13.0,
+    -131.0
+  ],
+  "boss5/boss5_attack_4.png": [
+    23.0,
+    -134.0
+  ],
+  "boss5/boss5_hurt_1.png": [
+    31.0,
+    -135.0
+  ],
+  "boss5/boss5_hurt_2.png": [
+    26.0,
+    -134.0
+  ],
+  "boss5/boss5_hurt_3.png": [
+    26.0,
+    -134.0
+  ],
+  "boss5/boss5_hurt_4.png": [
+    25.0,
+    -134.0
+  ],
+  "boss5/boss5_death_1.png": [
+    14.0,
+    -135.0
+  ],
+  "boss5/boss5_death_2.png": [
+    16.0,
+    -132.0
+  ],
+  "boss5/boss5_death_3.png": [
+    23.0,
+    -159.0
+  ],
+  "boss5/boss5_death_4.png": [
+    25.0,
+    -173.0
   ]
 }

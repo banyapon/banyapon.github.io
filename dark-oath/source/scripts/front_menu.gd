@@ -106,13 +106,26 @@ func _build_options() -> void:
 	var pf_choice := OptionButton.new()
 	pf_choice.custom_minimum_size = Vector2(210, 44)
 	pf_choice.add_theme_font_size_override("font_size", 22)
-	for pf_name in ["FINE PIXELS", "RETRO PIXELS"]:
-		pf_choice.add_item(pf_name)
-	pf_choice.selected = 1 if Session.pixel_filter_mode == 2 else 0
+	var rebuild_pf := func():
+		pf_choice.clear()
+		pf_choice.add_item("FINE PIXELS")
+		pf_choice.add_item("RETRO PIXELS")
+		if Session.hires_unlocked:
+			pf_choice.add_item("HI-RES (NO FILTER)")
+		if Session.pixel_filter_mode == 0 and Session.hires_unlocked:
+			pf_choice.selected = 2
+		elif Session.pixel_filter_mode == 2:
+			pf_choice.selected = 1
+		else:
+			pf_choice.selected = 0
+	rebuild_pf.call()
 	pf_choice.item_selected.connect(func(index: int):
-		Session.set_pixel_filter(1 if index == 0 else 2, true)
+		var mode := 0 if index == 2 else (2 if index == 1 else 1)
+		Session.set_pixel_filter(mode, true)
 		_audio.play("ui")
 	)
+	if not Session.hires_unlocked_signal.is_connected(rebuild_pf):
+		Session.hires_unlocked_signal.connect(rebuild_pf)
 	pf_row.add_child(pf_choice)
 
 	var pad_hint := Label.new()

@@ -8,12 +8,13 @@ const BLOOD_POOL = preload("res://art/sprites/blood/blood.png")
 # Head-to-heel lengths in source pixels: standing / lying, excluding weapons.
 # Malrec remains curled up, so preserve his deliberately shortened pose.
 const CORPSE_BODY_LENGTHS := {
-	"hero1": Vector2(300, 168), "hero2": Vector2(304, 166),
-	"hero3": Vector2(313, 172), "hero4": Vector2(284, 165),
-	"ally1": Vector2(288, 164),
-	"skel1": Vector2(268, 220),
-	"enemy1": Vector2(277, 155), "enemy2": Vector2(328, 240),
-	"boss1": Vector2(204, 170), "boss2": Vector2(320, 320),
+	"hero1": Vector2(288, 163), "hero2": Vector2(284, 167),
+	"hero3": Vector2(292, 171), "hero4": Vector2(270, 165),
+	"ally1": Vector2(274, 122),
+	"skel1": Vector2(227, 157),
+	"enemy1": Vector2(252, 151), "enemy2": Vector2(298, 236),
+	"boss1": Vector2(229, 165), "boss2": Vector2(306, 311),
+	"boss5": Vector2(259, 249),
 }
 
 const ANIMS := {
@@ -27,6 +28,7 @@ const ANIMS := {
 	"enemy2": ["idle", "walk", "attack", "hurt", "death"],
 	"boss1": ["idle", "attack", "hurt", "death"],
 	"boss2": ["idle", "attack", "hurt", "death", "special"],
+	"boss5": ["idle", "attack", "hurt", "death"],
 }
 
 const PING_PONG_WALK := {
@@ -49,6 +51,7 @@ const HALF_BODY_RECTS := {
 	"enemy2": Rect2(78, 16, 124, 150),
 	"boss1": Rect2(87, 28, 124, 141),
 	"boss2": Rect2(78, 18, 130, 150),
+	"boss5": Rect2(130, 56, 150, 150),
 }
 
 const STATS := {
@@ -111,6 +114,12 @@ const STATS := {
 		"hp": 1260.0, "dmg": 34.0, "speed": 138.0,
 		"reach": 250.0, "engage_min": 120.0, "engage_max": 210.0, "depth_slop": 0.22,
 		"scale": 0.70, "kind": "boss", "combo": 1, "aura": Color(0.72, 0.45, 1.0),
+	},
+	"boss5": {
+		"name": "Veyron", "title": "Crimson Visor", "range_tag": "Cavalry · 275",
+		"hp": 1620.0, "dmg": 36.0, "speed": 225.0,
+		"reach": 275.0, "engage_min": 130.0, "engage_max": 235.0, "depth_slop": 0.22,
+		"scale": 0.74, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.22, 0.24),
 	},
 }
 
@@ -668,17 +677,20 @@ func _ai(delta: float) -> void:
 				attack_cd = randf_range(0.52, 0.78)
 		return
 
-	# Melee / Polearm tactical flank & distinct standoff range (strict max 4-vs-1 perimeter rule)
+	# Melee / Polearm tactical flank & distinct standoff range
+	# Allied soldiers vs Boss: max 2-3 engage at once; others hold outer perimeter watching!
 	var active_peers := 0
 	for ally in game.fighters:
 		if ally == self or ally.dead or ally.team != team:
 			continue
 		if ally.has_method("get_target") and ally.get_target() == foe and ally.get_instance_id() < get_instance_id():
 			active_peers += 1
-	var over_cap := active_peers >= 4
+	var max_peers := 3 if (foe.is_boss and (is_conscript or is_recruit)) else 4
+	var over_cap := active_peers >= max_peers
 
 	var side := _desired_side(foe)
-	var desired_dist := (engage_min + engage_max) * (1.55 if over_cap else 0.5)
+	var ring_mul := 1.95 if (foe.is_boss and over_cap) else (1.55 if over_cap else 0.5)
+	var desired_dist := (engage_min + engage_max) * ring_mul
 	var goal_x := clampf(foe_x + side * desired_dist, game.play_left + 28.0, game.play_right - 28.0)
 	var to_goal_x := goal_x - pos_x
 
@@ -825,8 +837,12 @@ func _boss(delta: float) -> void:
 			}
 			if _boss_t <= 0.0:
 				_boss_phase = "strike"
-				_boss_t = 0.48 if _boss_kind == "charge" else 0.62
+				if char_id == "boss5":
+					_boss_t = 0.50 if _boss_kind == "charge" else (0.84 if _boss_kind == "rhythm" else 0.46)
+				else:
+					_boss_t = 0.48 if _boss_kind == "charge" else 0.62
 				_hit_done = false
+				_special_hits = 0
 				state = State.ATTACK
 				_set_anim("special" if (char_id == "boss2" and _boss_kind == "sweep") else "attack")
 				_attack_t = 0.0
@@ -837,19 +853,29 @@ func _boss(delta: float) -> void:
 			_move_smooth(0.0, 0.0, delta, 1.0)
 			if _boss_t <= 0.0:
 				_boss_phase = "approach"
-				_boss_t = randf_range(0.85, 1.45)
+				_boss_t = randf_range(0.36, 0.62) if char_id == "boss5" else randf_range(0.85, 1.45)
 
 
 func _begin_telegraph(hero: Node) -> void:
 	_boss_pattern += 1
-	if _boss_pattern % 3 == 0:
-		_boss_kind = "charge"
-	elif _boss_pattern % 3 == 1:
-		_boss_kind = "slam"
+	if char_id == "boss5":
+		if _boss_pattern % 3 == 0:
+			_boss_kind = "charge"
+		elif _boss_pattern % 3 == 1:
+			_boss_kind = "rhythm"
+		else:
+			_boss_kind = "sweep"
+		_boss_phase = "telegraph"
+		_boss_dur = 0.42 if _boss_kind == "charge" else 0.48
 	else:
-		_boss_kind = "sweep"
-	_boss_phase = "telegraph"
-	_boss_dur = 0.58 if _boss_kind == "charge" else 0.82
+		if _boss_pattern % 3 == 0:
+			_boss_kind = "charge"
+		elif _boss_pattern % 3 == 1:
+			_boss_kind = "slam"
+		else:
+			_boss_kind = "sweep"
+		_boss_phase = "telegraph"
+		_boss_dur = 0.58 if _boss_kind == "charge" else 0.82
 	_boss_t = _boss_dur
 	if hero:
 		facing = signf(float(hero.pos_x) - pos_x) if absf(float(hero.pos_x) - pos_x) > 4.0 else facing
@@ -1000,13 +1026,35 @@ func _tick_boss_strike(delta: float) -> void:
 	if _boss_kind == "charge":
 		if _attack_t <= delta + 0.001:
 			_hit_this = []
-		pos_x += facing * 560.0 * delta
+		var charge_spd := 760.0 if char_id == "boss5" else 560.0
+		pos_x += facing * charge_spd * delta
 		if _ghost_cd <= 0.0:
-			_ghost_cd = 0.065
-			_emit_afterimage(0.36, 0.22)
-		_deal(102.0, dmg, 0.19, "around")
-		game.add_shake(3.0)
-	elif not _hit_done and _attack_t > 0.28:
+			_ghost_cd = 0.05 if char_id == "boss5" else 0.065
+			_emit_afterimage(0.42 if char_id == "boss5" else 0.36, 0.22)
+		_deal(114.0 if char_id == "boss5" else 102.0, dmg, 0.19, "around")
+		game.add_shake(3.5)
+	elif _boss_kind == "rhythm":
+		# Boss 5: Fast 3-beat rhythmic greatsword flurry!
+		var beats := [0.16, 0.42, 0.68]
+		if _special_hits < beats.size() and _attack_t >= float(beats[_special_hits]):
+			_hit_this = []
+			pos_x += facing * 42.0
+			var is_last := _special_hits == 2
+			var reach_now := 275.0 if is_last else 235.0
+			_deal(reach_now, dmg * (1.25 if is_last else 0.82), 0.24, "front")
+			var tilt := -0.22 if _special_hits == 0 else (0.24 if _special_hits == 1 else 0.0)
+			game.fx.slash(position, facing, Color(1.0, 0.25, 0.24) if not is_last else Color(1.0, 0.82, 0.36), reach_now, 0.28, tilt, 1.38)
+			if is_last and game.has_method("spawn_slash_wave"):
+				game.spawn_slash_wave(self, dmg * 0.95, Color(0.98, 0.22, 0.24))
+				game.fx.ring(position + Vector2(facing * 60.0, 0), aura_color, 175.0, 0.40)
+				game.sfx.play("boom")
+				game.add_shake(11.0)
+			else:
+				game.sfx.play("swing")
+				game.add_shake(4.5)
+			_emit_afterimage(0.44, 0.24)
+			_special_hits += 1
+	elif not _hit_done and _attack_t > (0.20 if char_id == "boss5" else 0.28):
 		_hit_done = true
 		_hit_this = []
 		var reach_now := 262.0 if _boss_kind == "sweep" else 224.0
@@ -1311,8 +1359,11 @@ func _sync(delta: float) -> void:
 	var char_scales: Dictionary = Anchors.ANIM_SCALE.get(char_id, {})
 	var target_anim_sc := float(char_scales.get(_anim, 1.0))
 	if dead:
-		var lengths: Vector2 = CORPSE_BODY_LENGTHS[char_id]
-		target_anim_sc = lengths.x / lengths.y
+		var lengths: Vector2 = CORPSE_BODY_LENGTHS.get(char_id, Vector2(250.0, 200.0))
+		var final_death_sc := clampf(lengths.x / maxf(lengths.y, 1.0), 0.85, 1.90)
+		# Smoothly blend from standing 1.0x into exact lying corpse length across frames 1..4
+		var death_prog := clampf(_anim_t * 2.0, 0.0, 1.0)
+		target_anim_sc = lerpf(1.0, final_death_sc, death_prog)
 	var sc_blend := 1.0 if delta >= 0.5 else (1.0 - exp(-maxf(delta, 0.008) * 16.0))
 	_cur_anim_scale = lerpf(_cur_anim_scale, target_anim_sc, sc_blend)
 	var sc := base_scale * depth_scale * _cur_anim_scale

@@ -33,7 +33,9 @@ const STAGE_LEFT := 90.0
 const STAGE1_END := 4600.0
 const STAGE2_END := 8800.0
 const STAGE3_END := 13000.0
-const STAGE_RIGHT := STAGE3_END
+const STAGE4_END := 17200.0
+const STAGE5_END := 21400.0
+const STAGE_RIGHT := STAGE5_END
 const WAVE_TRIGGERS := [1550.0, 2550.0, 3450.0]
 const BOSS_TRIGGER_X := 4020.0
 const S2_WAVES := [8, 10, 12]
@@ -42,6 +44,9 @@ const S2_BOSS_X := 8200.0
 const S3_WAVES := [9, 11, 13]
 const S3_TRIGGERS := [9500.0, 10600.0, 11700.0]
 const S3_BOSS_X := 12350.0
+const S5_WAVES := [10, 12]
+const S5_TRIGGERS := [18200.0, 19600.0]
+const S5_BOSS_X := 20600.0
 
 var fighters: Array = []
 var heroes: Array = []
@@ -187,7 +192,7 @@ func _pick_random_name(cid: String) -> Dictionary:
 
 
 func _build_portraits() -> void:
-	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "skel1", "enemy1", "boss1", "enemy2", "boss2"]:
+	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "skel1", "enemy1", "boss1", "enemy2", "boss2", "boss5"]:
 		_portraits[cid] = FighterScript.make_half_portrait(cid)
 
 
@@ -254,6 +259,25 @@ func _process(delta: float) -> void:
 			use_potion("hp", 0.25, 25)
 		if Input.is_action_just_pressed("quick_mp"):
 			use_potion("mp", 0.25, 25)
+		# Number keys 1-9 mapped directly to items & skills
+		if Input.is_action_just_pressed("item_1"):
+			use_potion("hp", 0.25, 25)
+		elif Input.is_action_just_pressed("item_2"):
+			use_potion("hp", 0.50, 50)
+		elif Input.is_action_just_pressed("item_3"):
+			use_potion("hp", 0.75, 75)
+		elif Input.is_action_just_pressed("item_4"):
+			use_potion("mp", 0.25, 25)
+		elif Input.is_action_just_pressed("item_5"):
+			use_potion("mp", 0.50, 50)
+		elif Input.is_action_just_pressed("item_6"):
+			use_potion("mp", 0.75, 75)
+		elif Input.is_action_just_pressed("item_7"):
+			trigger_shield_skill()
+		elif Input.is_action_just_pressed("item_8"):
+			trigger_ranged_slash_skill()
+		elif Input.is_action_just_pressed("item_9"):
+			try_revive_nearest()
 
 	if player and is_instance_valid(player) and not player.dead:
 		var target_cx := clampf(float(player.pos_x) + float(player.facing) * 64.0, _cam_min_x(), _cam_max_x())
@@ -303,9 +327,11 @@ func _process(delta: float) -> void:
 			if clear_timer <= 0.0:
 				flow = "marching"
 				march_timer = 6.5
-				var wave_count := S3_WAVES.size() if stage == 3 else (S2_WAVES.size() if stage == 2 else WAVE_SIZES.size())
+				var wave_count := S5_WAVES.size() if stage == 5 else (S3_WAVES.size() if stage == 3 else (S2_WAVES.size() if stage == 2 else WAVE_SIZES.size()))
 				if wave < wave_count:
 					banner("STAGE %d · ADVANCE  →" % stage)
+				elif stage == 5:
+					banner("THE CRIMSON VISOR APPROACHES  →")
 				elif stage == 3:
 					banner("THE BONE HYDRA AWAKENS  →")
 				elif stage == 2:
@@ -315,16 +341,21 @@ func _process(delta: float) -> void:
 		"marching":
 			march_timer -= delta
 			var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
-			var triggers: Array = S3_TRIGGERS if stage == 3 else (S2_TRIGGERS if stage == 2 else WAVE_TRIGGERS)
-			var wave_count := S3_WAVES.size() if stage == 3 else (S2_WAVES.size() if stage == 2 else WAVE_SIZES.size())
-			if wave < wave_count:
+			var triggers: Array = S5_TRIGGERS if stage == 5 else (S3_TRIGGERS if stage == 3 else (S2_TRIGGERS if stage == 2 else WAVE_TRIGGERS))
+			var wave_count := S5_WAVES.size() if stage == 5 else (S3_WAVES.size() if stage == 3 else (S2_WAVES.size() if stage == 2 else WAVE_SIZES.size()))
+			if stage == 4:
+				if march_timer <= 0.0:
+					_open_wave3_war_camp()
+			elif wave < wave_count:
 				var trigger_x: float = triggers[wave]
 				if px >= trigger_x or march_timer <= 0.0:
 					_begin_wave()
 			else:
-				var boss_x := S3_BOSS_X if stage == 3 else (S2_BOSS_X if stage == 2 else BOSS_TRIGGER_X)
+				var boss_x := S5_BOSS_X if stage == 5 else (S3_BOSS_X if stage == 3 else (S2_BOSS_X if stage == 2 else BOSS_TRIGGER_X))
 				if px >= boss_x or march_timer <= 0.0:
-					if stage == 3:
+					if stage == 5:
+						_begin_boss()
+					elif stage == 3:
 						_begin_stage3_dragon_boss()
 					elif stage == 2 and not _s2_pre_boss:
 						_s2_pre_boss = true
@@ -627,7 +658,7 @@ func skip_cutscene() -> void:
 func _finish_cutscene(skipped: bool) -> void:
 	save_checkpoint.call_deferred()
 	for f in fighters:
-		if f and is_instance_valid(f):
+		if f and is_instance_valid(f) and f.has_method("stop_cutscene_walk"):
 			f.stop_cutscene_walk(skipped)
 	in_cutscene = false
 	_cut_wait = 0.0
@@ -646,6 +677,9 @@ func _finish_cutscene(skipped: bool) -> void:
 	elif _cut_id == "s2_post":
 		hud.apply_settings()
 		_enter_stage3()
+	elif _cut_id == "s4_intro":
+		hud.apply_settings()
+		_open_wave3_war_camp()
 	elif _cut_id == "succession":
 		flow = _cut_return_flow if not _cut_return_flow.is_empty() else "marching"
 		hud.bind_heroes()
@@ -655,7 +689,7 @@ func _finish_cutscene(skipped: bool) -> void:
 	elif _cut_id == "ambush":
 		_spawn_reinforcement_heroes(true)
 		for f in fighters:
-			if f and is_instance_valid(f):
+			if f and is_instance_valid(f) and f.has_method("stop_cutscene_walk"):
 				f.stop_cutscene_walk(true)
 		_empower_all_heroes()
 		flow = "ambush_battle"
@@ -717,16 +751,26 @@ func _cam_max_x() -> float:
 func _sync_camera(shake: Vector2) -> void:
 	var view := get_viewport().get_visible_rect()
 	var vsize := view.size
+	var px_step := 0.0
+	var render_cam_x := cam_x + shake.x
+	var render_cam_y := vsize.y * 0.5 + shake.y
+	if Session.pixel_filter_mode > 0 and vsize.x > 1.0:
+		var grid_w := 540.0 if Session.pixel_filter_mode == 1 else 360.0
+		px_step = vsize.x / grid_w
+		# Snap camera scroll to whole virtual pixels so ground texels never drift in/out of phase
+		render_cam_x = roundf(render_cam_x / px_step) * px_step
+		render_cam_y = roundf(render_cam_y / px_step) * px_step
 	if cam:
-		cam.position = Vector2(cam_x, vsize.y * 0.5) + shake
+		cam.position = Vector2(render_cam_x, render_cam_y)
 	if embers:
-		embers.position = Vector2(cam_x, play_bottom + 28.0)
+		embers.position = Vector2(render_cam_x, play_bottom + 28.0)
 	bg.position = Vector2.ZERO
 	bg.size = vsize
 	if bg_mat:
-		bg_mat.set_shader_parameter("cam_x", cam_x + shake.x)
+		bg_mat.set_shader_parameter("cam_x", render_cam_x)
 		bg_mat.set_shader_parameter("view_size", vsize)
 		bg_mat.set_shader_parameter("stage_len", STAGE_RIGHT)
+		bg_mat.set_shader_parameter("pixel_snap", px_step)
 
 
 func _build_forest() -> void:
@@ -896,11 +940,13 @@ func _begin_wave() -> void:
 	if stage == 1 and wave == 3:
 		_open_wave3_war_camp()
 		return
-	var sizes: Array = S3_WAVES if stage == 3 else (S2_WAVES if stage == 2 else WAVE_SIZES)
+	var sizes: Array = S5_WAVES if stage == 5 else (S3_WAVES if stage == 3 else (S2_WAVES if stage == 2 else WAVE_SIZES))
 	pending = int(sizes[wave - 1])
 	flow = "spawning"
 	spawn_timer = 0.30
-	if stage == 3:
+	if stage == 5:
+		banner("STAGE 5  ·  BLACK KEEP VANGUARD %d" % wave)
+	elif stage == 3:
 		banner("STAGE 3  ·  OSSUARY LEGION WAVE %d" % wave)
 	elif stage == 2:
 		banner("STAGE 2  ·  CLOISTER WAVE %d" % wave)
@@ -909,7 +955,7 @@ func _begin_wave() -> void:
 
 
 func _open_wave3_war_camp() -> void:
-	gold += 150
+	gold += 240 if stage == 4 else 150
 	recruited_army.clear()
 	war_camp_open = true
 	paused = true
@@ -946,10 +992,10 @@ func launch_wave3_war() -> void:
 		hud.set_war_camp_visible(false)
 
 	# Ensure at least 4 blue troops join so the war always feels massive (20-30 units total)
-	while recruited_army.size() < 4:
-		recruited_army.append(1)
+	while recruited_army.size() < (6 if stage == 4 else 4):
+		recruited_army.append(2 if stage == 4 else 1)
 
-	var anchor_x := clampf(float(player.pos_x) if (player and is_instance_valid(player)) else cam_x, 1200.0, STAGE1_END - 720.0)
+	var anchor_x := clampf(float(player.pos_x) if (player and is_instance_valid(player)) else cam_x, STAGE_LEFT + 600.0, stage_limit - 720.0)
 	# Spread Blue Vardim Soldiers across 3 wide skirmish corridors (North, Center, South)
 	var total_blue := recruited_army.size()
 	for i in total_blue:
@@ -957,23 +1003,27 @@ func launch_wave3_war() -> void:
 		var lane := i % 3
 		var rank := i / 3
 		var lane_d: float = float([0.20, 0.52, 0.82][lane]) + randf_range(-0.06, 0.06)
-		var sx := clampf(anchor_x - 85.0 - float(rank) * 95.0 - float(lane) * 28.0 + randf_range(-22.0, 22.0), STAGE_LEFT + 30.0, STAGE1_END - 200.0)
+		var sx := clampf(anchor_x - 85.0 - float(rank) * 95.0 - float(lane) * 28.0 + randf_range(-22.0, 22.0), STAGE_LEFT + 30.0, stage_limit - 200.0)
 		var d := clampf(lane_d, 0.10, 0.90)
 		var ally := _make_enemy(sx, d, 1.0, true, "ally1")
 		ally.configure_blue_soldier(lv)
 		fx.aura_burst(ally.position, Color(0.32, 0.78, 1.0), 75.0)
 
-	# Spread 13 Red Ashblade Soldiers across matching wide skirmish corridors + Warlord Malrec Boss
-	for i in 13:
+	# Spread Red Ashblade Soldiers across matching wide skirmish corridors
+	var enemy_total := 14 if stage == 4 else 13
+	for i in enemy_total:
 		var lane := i % 3
 		var rank := i / 3
 		var lane_d: float = float([0.18, 0.50, 0.82][lane]) + randf_range(-0.07, 0.07)
-		var ex := clampf(anchor_x + 230.0 + float(rank) * 110.0 + float(lane) * 32.0 + randf_range(-24.0, 24.0), STAGE_LEFT + 260.0, STAGE1_END - 40.0)
+		var ex := clampf(anchor_x + 230.0 + float(rank) * 110.0 + float(lane) * 32.0 + randf_range(-24.0, 24.0), STAGE_LEFT + 260.0, stage_limit - 40.0)
 		var d := clampf(lane_d, 0.10, 0.90)
 		_make_enemy(ex, d, -1.0, true, "enemy1")
 
-	_begin_boss()
-	banner("WAVE 3  ·  THE BATTLE OF VARDIM — DEFEAT MALREC!")
+	if stage == 4:
+		_begin_stage4_twin_bosses(anchor_x)
+	else:
+		_begin_boss()
+		banner("WAVE 3  ·  THE BATTLE OF VARDIM — DEFEAT MALREC!")
 
 
 func spawn_gold_drop(x: float, d: float, amount: int) -> void:
@@ -1066,7 +1116,10 @@ func spawn_slash_wave(shooter: Node, dmg: float, col: Color) -> void:
 func _begin_boss() -> void:
 	flow = "boss"
 	boss_started = true
-	if stage == 2:
+	sfx.play_boss_bgm()
+	if stage == 5:
+		banner("LORD VEYRON  ·  THE CRIMSON VISOR")
+	elif stage == 2:
 		banner("LORD HALVEN  ·  OATHBREAKER OF THE CLOISTER")
 	else:
 		banner("WARLORD MALREC  ·  USURPER OF VARDIM")
@@ -1078,7 +1131,7 @@ func _begin_boss() -> void:
 		spawn_x = clampf(float(player.pos_x) + 360.0, STAGE_LEFT + 320.0, stage_limit - 60.0)
 	var fighter = FighterScript.new()
 	fighter.game = self
-	fighter.char_id = "boss2" if stage == 2 else "boss1"
+	fighter.char_id = "boss5" if stage == 5 else ("boss2" if stage == 2 else "boss1")
 	fighter.team = 1
 	fighter.is_boss = true
 	fighter.pos_x = spawn_x
@@ -1087,6 +1140,33 @@ func _begin_boss() -> void:
 	world.add_child(fighter)
 	fighters.append(fighter)
 	boss = fighter
+
+
+func _begin_stage4_twin_bosses(anchor_x: float) -> void:
+	flow = "boss"
+	boss_started = true
+	sfx.play_boss_bgm()
+	sfx.play("boom")
+	add_shake(11.0)
+	var specs := [
+		{"name": "Warlord Krag", "title": "Frontline Butcher", "dx": 420.0, "d": 0.32},
+		{"name": "Warlord Varn", "title": "Iron Reaver", "dx": 520.0, "d": 0.74},
+	]
+	for spec in specs:
+		var f = FighterScript.new()
+		f.game = self
+		f.char_id = "boss1"
+		f.custom_name = str(spec["name"])
+		f.custom_title = str(spec["title"])
+		f.team = 1
+		f.is_boss = true
+		f.pos_x = clampf(anchor_x + float(spec["dx"]), STAGE_LEFT + 420.0, stage_limit - 60.0)
+		f.depth = float(spec["d"])
+		f.facing = -1.0
+		world.add_child(f)
+		fighters.append(f)
+		boss = f
+	banner("STAGE 4  ·  FRONTLINE CLASH — DEFEAT BOTH WARLORDS!")
 
 
 func _spawn_soldier() -> void:
@@ -1104,8 +1184,8 @@ func _spawn_soldier() -> void:
 	if absf(d - _last_spawn_depth) < 0.22:
 		d = fposmod(d + 0.38, 0.74) + 0.14
 	_last_spawn_depth = d
-	var cid := "skel1" if stage == 3 else ("enemy2" if stage == 2 else "enemy1")
-	_make_enemy(sx, d, 1.0 if from_left else -1.0, stage == 3, cid)
+	var cid := "skel1" if (stage == 3 or (stage == 5 and randf() < 0.45)) else ("enemy2" if (stage == 2 or (stage == 5 and randf() < 0.5)) else "enemy1")
+	_make_enemy(sx, d, 1.0 if from_left else -1.0, cid == "skel1", cid)
 
 
 func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0, spell := false) -> void:
@@ -1405,6 +1485,7 @@ func _enter_stage3() -> void:
 	march_timer = 3.2
 	if bg_mat:
 		bg_mat.set_shader_parameter("cloister", 1.0)
+	sfx.play_stage_bgm(3)
 	banner("STAGE 3  ·  THE ASHEN OSSUARY (UNDEAD LEGION)")
 	save_checkpoint()
 	print("STAGE3_READY")
@@ -1416,6 +1497,7 @@ func _begin_stage3_dragon_boss() -> void:
 	flow = "boss_dragon"
 	boss_started = true
 	boss = null
+	sfx.play_boss_bgm()
 	banner("THREE-HEADED BONE HYDRA  ·  SHATTER ALL 3 SKULLS!")
 	sfx.play("boom")
 	add_shake(12.0)
@@ -1425,6 +1507,82 @@ func _begin_stage3_dragon_boss() -> void:
 	bone_dragon.anchor_x = cam_x + view_w * 0.5 - 32.0
 	world.add_child(bone_dragon)
 	save_checkpoint()
+
+
+func _enter_stage4() -> void:
+	stage = 4
+	stage_limit = STAGE4_END
+	boss_started = false
+	boss = null
+	bone_dragon = null
+	wave = 0
+	if bg_mat:
+		bg_mat.set_shader_parameter("cloister", 0.0)
+	sfx.play_stage_bgm(4)
+	_begin_stage4_cutscene()
+	print("STAGE4_READY")
+
+
+func _begin_stage4_cutscene() -> void:
+	flow = "s4_intro"
+	_cut_id = "s4_intro"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	var lead_name := str(player.display_name).to_upper() if (player and is_instance_valid(player)) else "KAEL"
+	var lead_title := str(player.title) if (player and is_instance_valid(player)) else "Oathblade"
+	var lead_cid := str(player.char_id) if (player and is_instance_valid(player)) else "hero1"
+	var lead_col: Color = player.aura_color if (player and is_instance_valid(player)) else Color(0.48, 0.82, 1.0)
+	_cut_steps = [
+		{
+			"chapter": "STAGE 4  ·  THE VARDIM FRONTLINE",
+			"speaker": "%s  ·  %s" % [lead_name, lead_title],
+			"text": "Smoke on the ridge — we have reached the frontline! Two of Malrec's Warlord commanders are rallying their iron host right ahead of us.",
+			"cid": lead_cid,
+			"color": lead_col,
+		},
+		{
+			"chapter": "STAGE 4  ·  THE VARDIM FRONTLINE",
+			"speaker": "WARLORD KRAG  ·  Frontline Butcher",
+			"text": "Sound the horns! Both warbands advance together! Crush Vardim's remnants before they breach the inner keep!",
+			"cid": "boss1",
+			"color": Color(1.0, 0.34, 0.22),
+			"flip": true,
+		},
+		{
+			"chapter": "STAGE 4  ·  THE VARDIM FRONTLINE",
+			"speaker": "%s  ·  %s" % [lead_name, lead_title],
+			"text": "We have no time to lose — muster our Blue Vardim legions now and break both Warlords on this field!",
+			"cid": lead_cid,
+			"color": lead_col,
+		},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _enter_stage5() -> void:
+	stage = 5
+	stage_limit = STAGE5_END
+	boss_started = false
+	boss = null
+	bone_dragon = null
+	wave = 0
+	flow = "marching"
+	march_timer = 3.2
+	if bg_mat:
+		bg_mat.set_shader_parameter("cloister", 1.0)
+	sfx.play_stage_bgm(5)
+	banner("STAGE 5  ·  THE BLACK KNIGHT'S KEEP")
+	save_checkpoint()
+	print("STAGE5_READY")
+
+
+func living_boss_count() -> int:
+	var c := 0
+	for f in fighters:
+		if is_instance_valid(f) and f.is_boss and not f.dead:
+			c += 1
+	return c
 
 
 func _enter_stage2() -> void:
@@ -1437,6 +1595,7 @@ func _enter_stage2() -> void:
 	march_timer = 3.2
 	if bg_mat:
 		bg_mat.set_shader_parameter("cloister", 1.0)
+	sfx.play_stage_bgm(2)
 	banner("STAGE 2 · THE DROWNED CLOISTER")
 	print("STAGE2_READY")
 
@@ -1478,16 +1637,36 @@ func _maybe_jump_stage2() -> void:
 	if OS.has_feature("web"):
 		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
 		which = str(hashed)
-	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3"]:
-		which = "#stage" + OS.get_environment("FK_STAGE") if OS.get_environment("FK_STAGE") != "boss3" else "#boss3"
-	if not which in ["#stage2", "#boss2", "#stage3", "#boss3"]:
+	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5"]:
+		var ev := OS.get_environment("FK_STAGE")
+		which = "#" + ev if ev.begins_with("boss") else ("#stage" + ev)
+	if not which in ["#stage2", "#boss2", "#stage3", "#boss3", "#stage4", "#boss4", "#stage5", "#boss5"]:
 		return
 	in_cutscene = false
 	if hud:
 		hud.show_cutscene_line("", "", "", null, Color.WHITE)
 	_spawn_reinforcement_heroes(true)
 	skill_mode_unlocked = true
-	if which == "#stage3" or which == "#boss3":
+	if which == "#stage5" or which == "#boss5":
+		if player:
+			player.pos_x = 17800.0 if which == "#stage5" else 20200.0
+			cam_x = float(player.pos_x) + 100.0
+		_enter_stage5()
+		if which == "#boss5":
+			_begin_boss()
+		else:
+			_begin_wave()
+	elif which == "#stage4" or which == "#boss4":
+		if player:
+			player.pos_x = 14200.0
+			cam_x = float(player.pos_x) + 100.0
+		_enter_stage4()
+		if which == "#boss4":
+			in_cutscene = false
+			if hud:
+				hud.show_cutscene_line("", "", "", null, Color.WHITE)
+			_open_wave3_war_camp()
+	elif which == "#stage3" or which == "#boss3":
 		if player:
 			player.pos_x = 9200.0 if which == "#stage3" else 12100.0
 			cam_x = float(player.pos_x) + 100.0
@@ -1511,6 +1690,9 @@ func _maybe_jump_stage2() -> void:
 
 func on_boss_dead() -> void:
 	boss_warn = null
+	if stage == 4 and living_boss_count() > 0:
+		banner("ONE WARLORD FALLS  ·  FINISH THE SECOND!")
+		return
 	if stage == 1:
 		_enter_stage2()
 		return
@@ -1521,7 +1703,13 @@ func on_boss_dead() -> void:
 			return
 		_enter_stage3()
 		return
-	banner("THE OSSUARY FALLS — VARDIM IS FREE!")
+	if stage == 3:
+		_enter_stage4()
+		return
+	if stage == 4:
+		_enter_stage5()
+		return
+	banner("THE CRIMSON VISOR FALLS — VARDIM IS FREE!")
 	_start_ending("win")
 
 
@@ -1568,6 +1756,10 @@ func flash(color: Color) -> void:
 
 
 func wave_text() -> String:
+	if boss_started and stage == 5:
+		return "KEEP · CRIMSON VISOR"
+	if boss_started and stage == 4:
+		return "FRONTLINE · TWIN WARLORDS (%d/2)" % living_boss_count()
 	if boss_started and stage == 3:
 		var rem: int = bone_dragon.living_head_count() if (bone_dragon and is_instance_valid(bone_dragon)) else 0
 		return "OSSUARY · BONE HYDRA (%d/3)" % rem
@@ -1575,6 +1767,12 @@ func wave_text() -> String:
 		return "CLOISTER · HALVEN"
 	if boss_started:
 		return "VARDIM GATE · BOSS"
+	if stage == 5:
+		if wave <= 0:
+			return "STAGE 5 · BLACK KEEP"
+		return "Stage 5 · Wave %d/%d" % [wave, S5_WAVES.size()]
+	if stage == 4:
+		return "STAGE 4 · VARDIM FRONTLINE"
 	if stage == 3:
 		if wave <= 0:
 			return "STAGE 3 · ASHEN OSSUARY"
@@ -1754,6 +1952,17 @@ func _register_inputs() -> void:
 			_add_axis("relic_shield", JOY_AXIS_TRIGGER_LEFT, 1.0)
 			_add_axis("relic_slash", JOY_AXIS_TRIGGER_RIGHT, 1.0)
 			_add_button("cut_next", JOY_BUTTON_A)
+		if not InputMap.has_action("item_1"):
+			var num_keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
+			for i in 9:
+				var act := "item_%d" % (i + 1)
+				_add_action(act)
+				_add_key(act, num_keys[i])
+			for i in 4:
+				var hact := "hero_%d" % (i + 1)
+				if InputMap.has_action(hact):
+					InputMap.action_erase_events(hact)
+				_add_key(hact, [KEY_F1, KEY_F2, KEY_F3, KEY_F4][i])
 		_inputs_ready = true
 		return
 	_add_action("move_left")
@@ -1776,6 +1985,11 @@ func _register_inputs() -> void:
 	_add_action("hero_2")
 	_add_action("hero_3")
 	_add_action("hero_4")
+	var num_keys2 := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
+	for i in 9:
+		var act := "item_%d" % (i + 1)
+		_add_action(act)
+		_add_key(act, num_keys2[i])
 	_add_key("move_left", KEY_A)
 	_add_key("move_left", KEY_LEFT)
 	_add_key("move_right", KEY_D)
@@ -1797,10 +2011,10 @@ func _register_inputs() -> void:
 	_add_key("relic_shield", KEY_Z)
 	_add_key("relic_slash", KEY_X)
 	_add_key("revive", KEY_E)
-	_add_key("hero_1", KEY_1)
-	_add_key("hero_2", KEY_2)
-	_add_key("hero_3", KEY_3)
-	_add_key("hero_4", KEY_4)
+	_add_key("hero_1", KEY_F1)
+	_add_key("hero_2", KEY_F2)
+	_add_key("hero_3", KEY_F3)
+	_add_key("hero_4", KEY_F4)
 	_add_axis("move_left", JOY_AXIS_LEFT_X, -1.0)
 	_add_axis("move_right", JOY_AXIS_LEFT_X, 1.0)
 	_add_axis("move_up", JOY_AXIS_LEFT_Y, -1.0)
