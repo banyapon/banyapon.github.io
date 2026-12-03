@@ -11,7 +11,9 @@ const ANIMS := {
 	"hero3": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"hero4": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"enemy1": ["idle", "walk", "attack", "hurt", "death"],
+	"enemy2": ["idle", "walk", "attack", "hurt", "death"],
 	"boss1": ["idle", "attack", "hurt", "death"],
+	"boss2": ["idle", "attack", "hurt", "death", "special"],
 }
 
 const PING_PONG_WALK := {
@@ -28,7 +30,9 @@ const HALF_BODY_RECTS := {
 	"hero3": Rect2(92, 14, 114, 128),
 	"hero4": Rect2(84, 28, 108, 122),
 	"enemy1": Rect2(82, 40, 113, 128),
+	"enemy2": Rect2(78, 16, 124, 150),
 	"boss1": Rect2(87, 28, 124, 141),
+	"boss2": Rect2(78, 18, 130, 150),
 }
 
 const STATS := {
@@ -67,6 +71,18 @@ const STATS := {
 		"hp": 880.0, "dmg": 28.0, "speed": 128.0,
 		"reach": 236.0, "engage_min": 128.0, "engage_max": 196.0, "depth_slop": 0.22,
 		"scale": 0.68, "kind": "boss", "combo": 1, "aura": Color(1.0, 0.24, 0.16),
+	},
+	"enemy2": {
+		"name": "Veyra", "title": "Ashwitch", "range_tag": "Hex · 240",
+		"hp": 96.0, "dmg": 14.0, "speed": 150.0,
+		"reach": 230.0, "engage_min": 160.0, "engage_max": 230.0, "depth_slop": 0.16,
+		"scale": 0.50, "kind": "magic", "combo": 1, "aura": Color(0.62, 0.28, 1.0),
+	},
+	"boss2": {
+		"name": "Halven", "title": "Oathbreaker", "range_tag": "Runeblade · 260",
+		"hp": 1260.0, "dmg": 34.0, "speed": 138.0,
+		"reach": 250.0, "engage_min": 120.0, "engage_max": 210.0, "depth_slop": 0.22,
+		"scale": 0.70, "kind": "boss", "combo": 1, "aura": Color(0.72, 0.45, 1.0),
 	},
 }
 
@@ -184,7 +200,7 @@ func _ready() -> void:
 	_flank_pref = -1.0 if (slot_idx % 2 == 0) else 1.0
 	_walk_cycle_t = randf() * 2.0
 
-	if char_id == "enemy1":
+	if char_id == "enemy1" or char_id == "enemy2":
 		max_hp *= randf_range(0.9, 1.15)
 		hp = max_hp
 		speed *= randf_range(0.92, 1.08)
@@ -641,7 +657,7 @@ func _boss(delta: float) -> void:
 				_boss_t = 0.48 if _boss_kind == "charge" else 0.62
 				_hit_done = false
 				state = State.ATTACK
-				_set_anim("attack")
+				_set_anim("special" if (char_id == "boss2" and _boss_kind == "sweep") else "attack")
 				_attack_t = 0.0
 				game.sfx.play("swing")
 		"strike":
@@ -761,6 +777,9 @@ func _tick_attack(delta: float) -> void:
 		if kind == "bow":
 			game.fx.bow_release(position, facing, aura_color)
 			game.spawn_arrow(self, dmg, 0.0, 1.0, 0)
+		elif kind == "magic":
+			game.fx.bow_release(position, facing, aura_color)
+			game.spawn_arrow(self, dmg, 0.0, 0.7, 0, true)
 		elif kind == "spear":
 			var mult := 1.0 + float(combo_step) * 0.22
 			var reach_now := reach * (1.10 if is_finisher else 1.0)
@@ -819,6 +838,9 @@ func _tick_boss_strike(delta: float) -> void:
 		var reach_now := 262.0 if _boss_kind == "sweep" else 224.0
 		var slop := 0.28 if _boss_kind == "sweep" else 0.21
 		_deal(reach_now, dmg, slop, "front")
+		if char_id == "boss2" and _boss_kind == "sweep":
+			for spread in [-0.12, 0.0, 0.12]:
+				game.spawn_arrow(self, dmg * 0.72, spread, 0.64, 0, true)
 		game.fx.slash(position, facing, aura_color, reach_now, 0.36, 0.0, 1.32)
 		game.fx.ring(position + Vector2(facing * 64.0, 0), aura_color, 175.0, 0.44)
 		_emit_afterimage(0.42, 0.28)

@@ -224,7 +224,10 @@ func show_end(won: bool) -> void:
 	_pause_root.visible = false
 	_cut_root.visible = false
 	_end_root.visible = true
-	if won:
+	if won and game and int(game.stage) >= 2:
+		_end_title.text = "THE CLOISTER IS STILL"
+		_end_body.text = "Halven is fallen. Vardim's gate and the drowned abbey are held."
+	elif won:
 		_end_title.text = "VARDIM RECLAIMED"
 		_end_body.text = "Warlord Malrec falls. The honor of Vardim shines once more."
 	else:
@@ -369,7 +372,9 @@ func _refresh_boss() -> void:
 		return
 	var ratio := 0.0 if boss.max_hp <= 0.0 else clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 	_boss_fill.anchor_right = ratio
-	_boss_label.text = "WARLORD MALREC  ·  SCOURGE OF VARDIM"
+	var boss_name := str(boss.display_name).to_upper()
+	var boss_title := str(boss.title).to_upper()
+	_boss_label.text = "%s  ·  %s" % [boss_name, boss_title]
 
 
 func _refresh_pause_party() -> void:

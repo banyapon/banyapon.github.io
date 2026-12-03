@@ -7,6 +7,7 @@ uniform sampler2D dirt_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float cam_x = 640.0;
 uniform vec2 view_size = vec2(1280.0, 720.0);
 uniform float stage_len = 4600.0;
+uniform float cloister = 0.0;
 
 void fragment() {
 	vec2 uv = UV;
@@ -64,6 +65,18 @@ void fragment() {
 		col += vec3(0.025, 0.028, 0.045) * road_band;
 		vec3 treeline_fog = vec3(0.09, 0.07, 0.11);
 		col = mix(treeline_fog, col, smoothstep(0.0, 0.15, fz));
+	}
+
+	// Stage 2: drowned cloister — black-green water and violet mist.
+	if (cloister > 0.01) {
+		vec3 drowned = col * vec3(0.42, 0.78, 0.62) + vec3(0.015, 0.035, 0.03);
+		col = mix(col, drowned, cloister * 0.78);
+		if (uv.y > horizon) {
+			float ripple = sin((uv.x * view_size.x + cam_x) * 0.035 + TIME * 1.3) * 0.5 + 0.5;
+			col += vec3(0.04, 0.10, 0.09) * ripple * cloister * 0.16;
+		} else {
+			col += vec3(0.05, 0.02, 0.08) * cloister * 0.25;
+		}
 	}
 
 	// Subtle Gothic edge vignette
