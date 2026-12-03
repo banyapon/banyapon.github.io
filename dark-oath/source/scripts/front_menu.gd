@@ -22,6 +22,9 @@ func _ready() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var logo_mat := ShaderMaterial.new()
+	logo_mat.shader = preload("res://shaders/logo_pixel.gdshader")
+	logo.material = logo_mat
 	logo.anchor_left = 0.20
 	logo.anchor_right = 0.80
 	logo.anchor_top = 0.04
@@ -52,15 +55,17 @@ func _ready() -> void:
 func _button(text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size.y = 50
-	button.add_theme_font_size_override("font_size", 28)
+	button.custom_minimum_size.y = 34
+	button.add_theme_font_size_override("font_size", 18)
 	button.add_theme_color_override("font_color", Color("dfd0ab"))
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.draw_center = state == "focus"
-		style.bg_color = Color(0.78, 0.16, 0.16, 0.16)
-		style.border_color = Color("e0b354") if state == "focus" else Color("c62828")
-		style.set_border_width_all(2 if state in ["hover", "hover_pressed", "focus"] else 0)
+		style.draw_center = false
+		style.bg_color = Color(0.78, 0.16, 0.16, 0.0)
+		style.border_color = Color("c62828")
+		style.set_border_width_all(0)
+		style.content_margin_top = 4
+		style.content_margin_bottom = 4
 		button.add_theme_stylebox_override(state, style)
 	button.pressed.connect(func():
 		_audio.play("ui")

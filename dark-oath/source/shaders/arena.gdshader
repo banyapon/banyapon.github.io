@@ -10,6 +10,7 @@ uniform float stage_len = 4600.0;
 uniform float cloister = 0.0;
 uniform float foundry = 0.0;
 uniform float spire = 0.0;
+uniform float mint = 0.0;
 uniform float pixel_snap = 0.0;
 
 void fragment() {
@@ -109,6 +110,16 @@ void fragment() {
 			col += vec3(0.12, 0.08, 0.02) * spire * 0.16;
 		} else {
 			col += vec3(0.06, 0.04, 0.0) * spire * 0.12;
+		}
+	}
+
+	// Stage 8: the mint — wet gold stone.
+	if (mint > 0.01) {
+		vec3 gilt = col * vec3(1.12, 0.92, 0.48) + vec3(0.04, 0.03, 0.0);
+		col = mix(col, gilt, mint * 0.7);
+		if (uv.y > horizon) {
+			float sheen = sin((uv.x * view_size.x + cam_x) * 0.018 + TIME * 0.8) * 0.5 + 0.5;
+			col += vec3(0.1, 0.07, 0.01) * sheen * mint * 0.16;
 		}
 	}
 
