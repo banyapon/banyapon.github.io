@@ -2,13 +2,26 @@ extends Node
 ## Persistent navigation and JSON checkpoint storage (localStorage on Web + user:// JSON fallback).
 const SAVE_PATH := "user://dark_oath_save.json"
 const LEGACY_SAVE_PATH := "user://dark_oath_checkpoint.dat"
+const SETTINGS_PATH := "user://dark_oath_settings.cfg"
 const LOCALSTORAGE_KEY := "dark_oath_save_v2"
+const LOCALSTORAGE_PIXEL_KEY := "dark_oath_pixel_filter"
+const SECRET_HIRES_CODE := "10011983"
 const TITLE := "res://scenes/title.tscn"
 const GAME := "res://scenes/main.tscn"
 const OPTIONS := "res://scenes/options.tscn"
 const LOADING = preload("res://art/logo/loading.png")
+const PIXEL_SHADER = preload("res://shaders/pixel_art.gdshader")
 var pending_save: Dictionary = {}
 var busy := false
+var pixel_filter_mode := 1 # Default: 1 = Fine Pixels, 2 = Retro Pixels, 0 = Hi-Res (Cheat 10011983)
+var hires_unlocked := false
+var _filter_layer: CanvasLayer
+var _filter_rect: ColorRect
+var _filter_mat: ShaderMaterial
+var _cheat_layer: CanvasLayer
+var _cheat_panel: PanelContainer
+var _cheat_input: LineEdit
+var _cheat_status: Label
 var _layer: CanvasLayer
 var _screen: ColorRect
 var _bar: ProgressBar
@@ -42,6 +55,172 @@ func _ready() -> void:
 	_screen.resized.connect(_layout)
 	_layout()
 	_screen.hide()
+	_build_pixel_filter()
+	_build_cheat_overlay()
+	_load_pixel_filter()
+
+
+func _build_cheat_overlay() -> void:
+	_cheat_layer = CanvasLayer.new()
+	_cheat_layer.layer = 95
+	add_child(_cheat_layer)
+
+	_cheat_panel = PanelContainer.new()
+	_cheat_panel.anchor_left = 0.5
+	_cheat_panel.anchor_right = 0.5
+	_cheat_panel.offset_left = -180
+	_cheat_panel.offset_right = 180
+	_cheat_panel.offset_top = 24
+	_cheat_panel.offset_bottom = 114
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.04, 0.08, 0.94)
+	st.border_color = Color(0.92, 0.78, 0.42, 0.92)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(6)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	_cheat_panel.add_theme_stylebox_override("panel", st)
+	_cheat_panel.visible = false
+	_cheat_layer.add_child(_cheat_panel)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	_cheat_panel.add_child(col)
+
+	var lbl := Label.new()
+	lbl.text = "SECRET CODE  (ESC TO CLOSE)"
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_color_override("font_color", Color(0.95, 0.84, 0.54))
+	col.add_child(lbl)
+
+	_cheat_input = LineEdit.new()
+	_cheat_input.placeholder_text = "Enter code..."
+	_cheat_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cheat_input.max_length = 16
+	_cheat_input.text_changed.connect(_on_cheat_text_changed)
+	_cheat_input.text_submitted.connect(_on_cheat_submitted)
+	col.add_child(_cheat_input)
+
+	_cheat_status = Label.new()
+	_cheat_status.text = ""
+	_cheat_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cheat_status.add_theme_font_size_override("font_size", 11)
+	_cheat_status.add_theme_color_override("font_color", Color(0.55, 0.95, 0.72))
+	col.add_child(_cheat_status)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_P and event.ctrl_pressed and event.shift_pressed:
+			_toggle_cheat_overlay()
+			get_viewport().set_input_as_handled()
+		elif _cheat_panel and _cheat_panel.visible and event.keycode == KEY_ESCAPE:
+			_cheat_panel.visible = false
+			get_viewport().set_input_as_handled()
+
+
+func _toggle_cheat_overlay() -> void:
+	if _cheat_panel == null:
+		return
+	_cheat_panel.visible = not _cheat_panel.visible
+	if _cheat_panel.visible:
+		_cheat_input.text = ""
+		_cheat_status.text = ""
+		_cheat_input.grab_focus()
+
+
+func _on_cheat_text_changed(txt: String) -> void:
+	if txt.strip_edges() == SECRET_HIRES_CODE:
+		_unlock_hires_cheat()
+
+
+func _on_cheat_submitted(txt: String) -> void:
+	if txt.strip_edges() == SECRET_HIRES_CODE:
+		_unlock_hires_cheat()
+	else:
+		_cheat_status.text = "INVALID CODE"
+		_cheat_status.add_theme_color_override("font_color", Color(0.96, 0.42, 0.36))
+
+
+func _unlock_hires_cheat() -> void:
+	hires_unlocked = true
+	set_pixel_filter(0, true)
+	_cheat_status.text = "HI-RESOLUTION UNLOCKED!"
+	_cheat_status.add_theme_color_override("font_color", Color(0.52, 0.96, 0.72))
+	var cur := get_tree().current_scene
+	if cur and cur.has_method("banner"):
+		cur.banner("HI-RES MODE UNLOCKED  ·  PIXEL FILTER DISABLED")
+	await get_tree().create_timer(0.85).timeout
+	if _cheat_panel:
+		_cheat_panel.visible = false
+
+
+func _build_pixel_filter() -> void:
+	_filter_layer = CanvasLayer.new()
+	# Layer 5 sits above the game world (layer 0) and background (layer -10),
+	# but strictly BELOW HUD & Cutscene Dialog (layer 10) so UI stays 100% crisp!
+	_filter_layer.layer = 5
+	add_child(_filter_layer)
+	_filter_rect = ColorRect.new()
+	_filter_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_filter_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_filter_mat = ShaderMaterial.new()
+	_filter_mat.shader = PIXEL_SHADER
+	_filter_mat.set_shader_parameter("mode", 0)
+	_filter_rect.material = _filter_mat
+	_filter_rect.visible = false
+	_filter_layer.add_child(_filter_rect)
+
+
+func _process(_delta: float) -> void:
+	if _filter_rect:
+		var cur := get_tree().current_scene
+		var in_game := cur != null and cur.is_in_group("game")
+		_filter_rect.visible = pixel_filter_mode > 0 and in_game
+
+
+func _load_pixel_filter() -> void:
+	var m := 1 # Default: Fine Pixels
+	var found := false
+	if OS.has_feature("web"):
+		var raw = JavaScriptBridge.eval("(function(){try{return window.localStorage.getItem('%s')||'';}catch(e){return '';}})()" % LOCALSTORAGE_PIXEL_KEY, true)
+		var s := str(raw)
+		if s.is_valid_int():
+			m = int(s)
+			found = true
+	if not found:
+		var cfg := ConfigFile.new()
+		if cfg.load(SETTINGS_PATH) == OK and cfg.has_section_key("video", "pixel_filter"):
+			m = int(cfg.get_value("video", "pixel_filter", 1))
+	if m == 0:
+		hires_unlocked = true
+	set_pixel_filter(m, false)
+
+
+func set_pixel_filter(mode: int, persist: bool = true) -> void:
+	pixel_filter_mode = clampi(mode, 0, 2)
+	if _filter_mat:
+		_filter_mat.set_shader_parameter("mode", pixel_filter_mode)
+	if _filter_rect:
+		var cur := get_tree().current_scene
+		_filter_rect.visible = pixel_filter_mode > 0 and cur != null and cur.is_in_group("game")
+	if persist:
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("(function(){try{window.localStorage.setItem('%s','%d');}catch(e){}})()" % [LOCALSTORAGE_PIXEL_KEY, pixel_filter_mode], true)
+		var cfg := ConfigFile.new()
+		cfg.load(SETTINGS_PATH)
+		cfg.set_value("video", "pixel_filter", pixel_filter_mode)
+		cfg.save(SETTINGS_PATH)
+
+
+func rumble(weak: float = 0.25, strong: float = 0.35, duration: float = 0.12) -> void:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		return
+	Input.start_joy_vibration(pads[0], clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), clampf(duration, 0.04, 0.45))
 
 
 func _style(color: Color) -> StyleBoxFlat:

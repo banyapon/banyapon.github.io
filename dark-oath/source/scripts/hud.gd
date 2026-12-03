@@ -13,8 +13,10 @@ const IconMp50 = preload("res://art/sprites/Items/icon_51.png")
 const IconMp75 = preload("res://art/sprites/Items/icon_53.png")
 const IconShield = preload("res://art/sprites/Items/icon_13.png")
 const IconSlash = preload("res://art/sprites/Items/icon_17.png")
+const PortraitPixelShader = preload("res://shaders/portrait_pixel.gdshader")
 
 var game: Node
+var _portrait_mat: ShaderMaterial
 
 # Bottom Action Dock (6 HP/MP Potions + Oath Skill + 2 Relic Skills with 30s Cooldown)
 var _action_dock: HBoxContainer
@@ -79,6 +81,7 @@ var _pause_status_label: Label
 var _btn_hud_mode: Button
 var _btn_fx_alpha: Button
 var _btn_range_mode: Button
+var _btn_pixel_filter: Button
 var _btn_shake: Button
 var _btn_touch: Button
 var _slider_sfx: HSlider
@@ -101,6 +104,9 @@ var _syncing_ui := false
 func _ready() -> void:
 	layer = 10
 	game = get_parent()
+	_portrait_mat = ShaderMaterial.new()
+	_portrait_mat.shader = PortraitPixelShader
+	_portrait_mat.set_shader_parameter("mode", Session.pixel_filter_mode)
 	_build_flash()
 	_build_party_row()
 	_build_skill_emblem()
@@ -119,6 +125,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if game == null:
 		return
+	if _portrait_mat:
+		_portrait_mat.set_shader_parameter("mode", Session.pixel_filter_mode)
 	if game.player != _last_player:
 		_last_player = game.player
 		_select_pulse = 1.0
@@ -460,6 +468,14 @@ func _refresh_settings_labels() -> void:
 	var range_names := {"player": "Active Hero", "all": "All Heroes", "off": "Off"}
 	_btn_range_mode.text = str(range_names.get(game.range_indicator_mode, "Active Hero"))
 
+	if _btn_pixel_filter:
+		if Session.pixel_filter_mode == 0:
+			_btn_pixel_filter.text = "Hi-Res (Cheat)"
+		elif Session.pixel_filter_mode == 2:
+			_btn_pixel_filter.text = "Retro Pixels"
+		else:
+			_btn_pixel_filter.text = "Fine Pixels"
+
 	if game.shake_scale <= 0.05:
 		_btn_shake.text = "Off"
 	elif game.shake_scale < 0.75:
@@ -546,7 +562,8 @@ func _make_party_card(index: int) -> PanelContainer:
 	portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	portrait.material = _portrait_mat
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	port_wrap.add_child(portrait)
 
@@ -1179,7 +1196,8 @@ func _build_cutscene_ui() -> void:
 	_cut_portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_cut_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_cut_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_cut_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_cut_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_cut_portrait.material = _portrait_mat
 	_cut_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	port_wrap.add_child(_cut_portrait)
 
@@ -1374,6 +1392,13 @@ func _build_pause_menu() -> void:
 		game.sfx.play("ui")
 	)
 
+	_btn_pixel_filter = _add_setting_toggle(right_col, "Pixel Art Filter", func():
+		var next_mode := 2 if Session.pixel_filter_mode == 1 else 1
+		Session.set_pixel_filter(next_mode, true)
+		_refresh_settings_labels()
+		game.sfx.play("ui")
+	)
+
 	_btn_shake = _add_setting_toggle(right_col, "Screen Shake", func():
 		if game.shake_scale >= 0.9:
 			game.shake_scale = 0.5
@@ -1473,7 +1498,8 @@ func _make_pause_hero_card(index: int) -> PanelContainer:
 	portrait.custom_minimum_size = Vector2(46, 52)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	portrait.material = _portrait_mat
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(portrait)
 

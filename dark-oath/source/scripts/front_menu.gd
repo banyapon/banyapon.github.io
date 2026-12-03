@@ -56,9 +56,10 @@ func _button(text: String, action: Callable) -> Button:
 	button.add_theme_color_override("font_color", Color("dfd0ab"))
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.draw_center = false
-		style.border_color = Color("c62828")
-		style.set_border_width_all(2 if state in ["hover", "hover_pressed"] else 0)
+		style.draw_center = state == "focus"
+		style.bg_color = Color(0.78, 0.16, 0.16, 0.16)
+		style.border_color = Color("e0b354") if state == "focus" else Color("c62828")
+		style.set_border_width_all(2 if state in ["hover", "hover_pressed", "focus"] else 0)
 		button.add_theme_stylebox_override(state, style)
 	button.pressed.connect(func():
 		_audio.play("ui")
@@ -94,6 +95,36 @@ func _build_options() -> void:
 		_audio.play("ui")
 	)
 	row.add_child(choice)
+
+	var pf_row := HBoxContainer.new()
+	_panel.add_child(pf_row)
+	var pf_label := Label.new()
+	pf_label.text = "PIXEL ART FILTER"
+	pf_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pf_label.add_theme_font_size_override("font_size", 24)
+	pf_row.add_child(pf_label)
+	var pf_choice := OptionButton.new()
+	pf_choice.custom_minimum_size = Vector2(210, 44)
+	pf_choice.add_theme_font_size_override("font_size", 22)
+	for pf_name in ["FINE PIXELS", "RETRO PIXELS"]:
+		pf_choice.add_item(pf_name)
+	pf_choice.selected = 1 if Session.pixel_filter_mode == 2 else 0
+	pf_choice.item_selected.connect(func(index: int):
+		Session.set_pixel_filter(1 if index == 0 else 2, true)
+		_audio.play("ui")
+	)
+	pf_row.add_child(pf_choice)
+
+	var pad_hint := Label.new()
+	var pads := Input.get_connected_joypads()
+	var pad_state := "CONNECTED (%s)" % Input.get_joy_name(pads[0]) if not pads.is_empty() else "READY (CONNECT CONTROLLER)"
+	pad_hint.text = "GAMEPAD: %s  ·  A/X ATK · B SKILL · Y REVIVE · LB/RB HERO · LT/RT RELICS" % pad_state
+	pad_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pad_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pad_hint.add_theme_font_size_override("font_size", 13)
+	pad_hint.modulate = Color(0.74, 0.84, 0.94, 0.85)
+	_panel.add_child(pad_hint)
+
 	var reset_status := Label.new()
 	reset_status.text = ""
 	reset_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

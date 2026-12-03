@@ -134,6 +134,8 @@ func _ready() -> void:
 	process_priority = -20
 	add_to_group("game")
 	_register_inputs()
+	if not Input.joy_connection_changed.is_connected(_on_joy_changed):
+		Input.joy_connection_changed.connect(_on_joy_changed)
 	_load_settings()
 	_load_names_db()
 	_build_portraits()
@@ -202,7 +204,16 @@ func _process(delta: float) -> void:
 		return
 
 	if paused:
-		if not war_camp_open and Input.is_action_just_pressed("restart"):
+		if war_camp_open:
+			if Input.is_action_just_pressed("attack"):
+				recruit_blue_soldier(1)
+			elif Input.is_action_just_pressed("revive"):
+				recruit_blue_soldier(2)
+			elif Input.is_action_just_pressed("special"):
+				recruit_blue_soldier(3)
+			elif Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("cut_next"):
+				launch_wave3_war()
+		elif Input.is_action_just_pressed("restart"):
 			paused = false
 			restart()
 		return
@@ -231,12 +242,18 @@ func _process(delta: float) -> void:
 		if switch_queued or Input.is_action_just_pressed("switch_hero"):
 			switch_queued = false
 			switch_hero()
+		if Input.is_action_just_pressed("switch_hero_prev"):
+			switch_hero_prev()
 		if Input.is_action_just_pressed("relic_shield"):
 			trigger_shield_skill()
 		if Input.is_action_just_pressed("relic_slash"):
 			trigger_ranged_slash_skill()
 		if Input.is_action_just_pressed("revive"):
 			try_revive_nearest()
+		if Input.is_action_just_pressed("quick_hp"):
+			use_potion("hp", 0.25, 25)
+		if Input.is_action_just_pressed("quick_mp"):
+			use_potion("mp", 0.25, 25)
 
 	if player and is_instance_valid(player) and not player.dead:
 		var target_cx := clampf(float(player.pos_x) + float(player.facing) * 64.0, _cam_min_x(), _cam_max_x())
@@ -561,6 +578,9 @@ func _tick_cutscene_director(delta: float) -> void:
 		_cut_wait -= delta
 		if _cut_wait <= 0.0:
 			_advance_to_next_cut_step()
+		return
+	if Input.is_action_just_pressed("restart"):
+		skip_cutscene()
 		return
 	if Input.is_action_just_pressed("cut_next") or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("special") or attack_queued or special_queued:
 		attack_queued = false
@@ -1141,6 +1161,13 @@ func consume_special() -> bool:
 	return pressed
 
 
+func _on_joy_changed(device: int, connected: bool) -> void:
+	if connected:
+		banner("GAMEPAD CONNECTED  ·  %s" % Input.get_joy_name(device).to_upper())
+	else:
+		banner("GAMEPAD DISCONNECTED")
+
+
 func switch_hero() -> void:
 	var living := living_heroes()
 	if living.size() < 2:
@@ -1149,6 +1176,16 @@ func switch_hero() -> void:
 	if index < 0:
 		index = 0
 	select_hero(living[(index + 1) % living.size()])
+
+
+func switch_hero_prev() -> void:
+	var living := living_heroes()
+	if living.size() < 2:
+		return
+	var index := living.find(player)
+	if index < 0:
+		index = 0
+	select_hero(living[(index - 1 + living.size()) % living.size()])
 
 
 func select_hero(hero: Node) -> void:
@@ -1506,6 +1543,8 @@ func note_hit(target: Node, from_melee: bool) -> void:
 	fx.spark(target.position, tint, from_melee and target.is_boss)
 	add_shake(2.4 if from_melee else 1.4)
 	add_hitstop(42 if from_melee else 24)
+	if from_melee:
+		Session.rumble(0.22, 0.30 if target.is_boss else 0.14, 0.08)
 
 
 func add_hitstop(ms: int) -> void:
@@ -1514,6 +1553,8 @@ func add_hitstop(ms: int) -> void:
 
 func add_shake(amount: float) -> void:
 	shake_mag = maxf(shake_mag, amount)
+	if amount >= 6.0:
+		Session.rumble(0.35, minf(amount / 16.0, 0.85), 0.18)
 
 
 func banner(text: String) -> void:
@@ -1702,6 +1743,17 @@ func _register_inputs() -> void:
 		if not InputMap.has_action("revive"):
 			_add_action("revive")
 			_add_key("revive", KEY_E)
+			_add_button("revive", JOY_BUTTON_Y)
+		if not InputMap.has_action("switch_hero_prev"):
+			_add_action("switch_hero_prev")
+			_add_button("switch_hero_prev", JOY_BUTTON_LEFT_SHOULDER)
+			_add_action("quick_hp")
+			_add_action("quick_mp")
+			_add_button("quick_hp", JOY_BUTTON_LEFT_STICK)
+			_add_button("quick_mp", JOY_BUTTON_RIGHT_STICK)
+			_add_axis("relic_shield", JOY_AXIS_TRIGGER_LEFT, 1.0)
+			_add_axis("relic_slash", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+			_add_button("cut_next", JOY_BUTTON_A)
 		_inputs_ready = true
 		return
 	_add_action("move_left")
@@ -1711,12 +1763,15 @@ func _register_inputs() -> void:
 	_add_action("attack")
 	_add_action("special")
 	_add_action("switch_hero")
+	_add_action("switch_hero_prev")
 	_add_action("restart")
 	_add_action("pause")
 	_add_action("cut_next")
 	_add_action("relic_shield")
 	_add_action("relic_slash")
 	_add_action("revive")
+	_add_action("quick_hp")
+	_add_action("quick_mp")
 	_add_action("hero_1")
 	_add_action("hero_2")
 	_add_action("hero_3")
@@ -1756,10 +1811,15 @@ func _register_inputs() -> void:
 	_add_button("move_down", JOY_BUTTON_DPAD_DOWN)
 	_add_button("attack", JOY_BUTTON_A)
 	_add_button("attack", JOY_BUTTON_X)
+	_add_button("cut_next", JOY_BUTTON_A)
 	_add_button("special", JOY_BUTTON_B)
-	_add_button("special", JOY_BUTTON_Y)
-	_add_button("switch_hero", JOY_BUTTON_LEFT_SHOULDER)
+	_add_button("revive", JOY_BUTTON_Y)
+	_add_button("switch_hero_prev", JOY_BUTTON_LEFT_SHOULDER)
 	_add_button("switch_hero", JOY_BUTTON_RIGHT_SHOULDER)
+	_add_axis("relic_shield", JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_add_axis("relic_slash", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_add_button("quick_hp", JOY_BUTTON_LEFT_STICK)
+	_add_button("quick_mp", JOY_BUTTON_RIGHT_STICK)
 	_add_button("pause", JOY_BUTTON_START)
 	_add_button("restart", JOY_BUTTON_BACK)
 	_inputs_ready = true
