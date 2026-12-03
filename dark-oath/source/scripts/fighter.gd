@@ -22,6 +22,8 @@ const CORPSE_BODY_LENGTHS := {
 	"boss4": Vector2(304, 176),
 	"enemy5": Vector2(300, 180),
 	"boss6": Vector2(280, 200),
+	"enemy6": Vector2(250, 170),
+	"boss7": Vector2(320, 220),
 }
 
 const ANIMS := {
@@ -43,6 +45,8 @@ const ANIMS := {
 	"boss4": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"enemy5": ["idle", "walk", "attack", "hurt", "death"],
 	"boss6": ["idle", "walk", "attack", "hurt", "death", "special"],
+	"enemy6": ["idle", "walk", "attack", "hurt", "death"],
+	"boss7": ["idle", "walk", "attack", "hurt", "death"],
 }
 
 const PING_PONG_WALK := {
@@ -72,6 +76,8 @@ const HALF_BODY_RECTS := {
 	"boss4": Rect2(72, 12, 136, 156),
 	"enemy5": Rect2(90, 16, 110, 150),
 	"boss6": Rect2(70, 40, 160, 120),
+	"enemy6": Rect2(80, 20, 120, 140),
+	"boss7": Rect2(120, 20, 140, 120),
 }
 
 const STATS := {
@@ -182,6 +188,18 @@ const STATS := {
 		"hp": 3100.0, "dmg": 52.0, "speed": 280.0,
 		"reach": 280.0, "engage_min": 80.0, "engage_max": 220.0, "depth_slop": 0.28,
 		"scale": 0.78, "kind": "boss", "combo": 1, "aura": Color(1.0, 0.72, 0.18),
+	},
+	"enemy6": {
+		"name": "Ash Hand", "title": "Vael's Levy", "range_tag": "Spear · 140",
+		"hp": 72.0, "dmg": 9.0, "speed": 150.0,
+		"reach": 140.0, "engage_min": 80.0, "engage_max": 120.0, "depth_slop": 0.16,
+		"scale": 0.46, "kind": "spear", "combo": 1, "aura": Color(0.85, 0.2, 0.16),
+	},
+	"boss7": {
+		"name": "Vael", "title": "Wyrmlance", "range_tag": "Dragon · 300",
+		"hp": 2600.0, "dmg": 44.0, "speed": 210.0,
+		"reach": 300.0, "engage_min": 120.0, "engage_max": 240.0, "depth_slop": 0.24,
+		"scale": 0.62, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.45, 0.12),
 	},
 }
 
@@ -920,6 +938,9 @@ func _boss(delta: float) -> void:
 					_boss_t = 0.40 if _boss_kind == "charge" else (0.70 if _boss_kind == "leap" else 0.88)
 					_attack_dur = _boss_t
 					_leap_y = 0.0
+				elif char_id == "boss7":
+					_boss_t = 0.48 if _boss_kind == "charge" else 0.7
+					_attack_dur = _boss_t
 				else:
 					_boss_t = 0.48 if _boss_kind == "charge" else 0.62
 				_hit_done = false
@@ -983,6 +1004,11 @@ func _begin_telegraph(hero: Node) -> void:
 			_boss_kind = "charge"
 		_boss_phase = "telegraph"
 		_boss_dur = 0.26 if enraged else 0.40
+	elif char_id == "boss7":
+		var cycle := _boss_pattern % 3
+		_boss_kind = "charge" if cycle == 0 else ("sweep" if cycle == 1 else "breath")
+		_boss_phase = "telegraph"
+		_boss_dur = 0.38 if _boss_kind == "charge" else 0.5
 	else:
 		if _boss_pattern % 3 == 0:
 			_boss_kind = "charge"
@@ -1193,9 +1219,44 @@ func _tick_mintwyrm(delta: float) -> void:
 		_sprite.modulate = Color.WHITE
 
 
+func _tick_vael(delta: float) -> void:
+	_attack_t += delta
+	_boss_t -= delta
+	game.boss_warn = null
+	if _boss_kind == "charge":
+		if _attack_t <= delta + 0.001:
+			_hit_this = []
+		pos_x += facing * 720.0 * delta
+		if _ghost_cd <= 0.0:
+			_ghost_cd = 0.05
+			_emit_afterimage(0.4, 0.18)
+		_deal(120.0, dmg, 0.24, "around")
+		game.add_shake(3.2)
+	elif _boss_kind == "sweep":
+		if not _hit_done and _attack_t > 0.28:
+			_hit_done = true
+			_deal(280.0, dmg, 0.22, "front")
+			game.fx.slash(position, facing, aura_color, 260.0, 0.34, 0.1, 1.2)
+			game.add_shake(8.0)
+	elif not _hit_done and _attack_t > 0.3:
+		_hit_done = true
+		for spread in [-0.2, -0.06, 0.08, 0.22]:
+			game.spawn_arrow(self, dmg * 0.55, spread, 0.8, 0, true)
+		game.fx.bow_release(position, facing, aura_color)
+	if _boss_t <= 0.0:
+		state = State.IDLE
+		_set_anim("idle")
+		_boss_phase = "recover"
+		_boss_t = 0.45
+		_sprite.modulate = Color.WHITE
+
+
 func _tick_boss_strike(delta: float) -> void:
 	if char_id == "boss6":
 		_tick_mintwyrm(delta)
+		return
+	if char_id == "boss7":
+		_tick_vael(delta)
 		return
 	_attack_t += delta
 	_boss_t -= delta

@@ -299,7 +299,7 @@ func read_save() -> Dictionary:
 		"hero1", "hero2", "hero3", "hero4",
 		"enemy1", "enemy2", "ally1", "ally2", "skel1",
 		"boss1", "boss2", "boss5", "enemy3", "enemy4", "boss3", "boss4",
-		"enemy5", "boss6"
+		"enemy5", "boss6", "enemy6", "boss7"
 	]
 	var living_hero := false
 	for actor in data["actors"]:

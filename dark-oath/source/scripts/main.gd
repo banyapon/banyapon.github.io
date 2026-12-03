@@ -8,6 +8,8 @@ const ArrowScript = preload("res://scripts/arrow.gd")
 const GoldDropScript = preload("res://scripts/gold_drop.gd")
 const SlashWaveScript = preload("res://scripts/slash_wave.gd")
 const BoneDragonScript = preload("res://scripts/bone_dragon.gd")
+const VillagerScript = preload("res://scripts/villager.gd")
+const GiantScript = preload("res://scripts/giant.gd")
 const FxScript = preload("res://scripts/fx.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
@@ -19,6 +21,9 @@ const DirtTileTex = preload("res://art/env/ground_dirt_tile.png")
 const TreeTex1 = preload("res://art/env/tree_1.png")
 const TreeTex2 = preload("res://art/env/tree_2.png")
 const TreeTex3 = preload("res://art/env/tree_3.png")
+const HouseTimber = preload("res://art/env/house_timber.png")
+const HouseThatch = preload("res://art/env/house_thatch.png")
+const HouseStone = preload("res://art/env/house_stone.png")
 
 const SETTINGS_PATH := "user://dark_oath_settings.cfg"
 const WAVE_SIZES := [6, 7, 13]
@@ -38,7 +43,11 @@ const STAGE5_END := 21400.0
 const STAGE6_END := 25600.0
 const STAGE7_END := 30000.0
 const STAGE8_END := 34400.0
-const STAGE_RIGHT := STAGE8_END
+const VILLAGE_LEFT := 34800.0
+const VILLAGE_RIGHT := 37100.0
+const STAGE9_END := 39200.0
+const STAGE10_END := 41800.0
+const STAGE_RIGHT := STAGE10_END
 const WAVE_TRIGGERS := [1550.0, 2550.0, 3450.0]
 const BOSS_TRIGGER_X := 4020.0
 const S2_WAVES := [8, 10, 12]
@@ -123,6 +132,10 @@ var _s7_pre_boss := false
 var _s7_post_boss := false
 var _s8_pre_boss := false
 var _s8_post_boss := false
+var _s9_post_boss := false
+var village_quest := false
+var villagers: Array = []
+var giant: Node = null
 var boss_warn = null
 var _spawn_flip := false
 var _last_spawn_depth := 0.5
@@ -213,7 +226,7 @@ func _pick_random_name(cid: String) -> Dictionary:
 
 
 func _build_portraits() -> void:
-	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "ally2", "skel1", "enemy1", "boss1", "enemy2", "boss2", "boss5", "enemy3", "boss3", "enemy4", "boss4", "enemy5", "boss6"]:
+	for cid in ["hero1", "hero2", "hero3", "hero4", "ally1", "ally2", "skel1", "enemy1", "boss1", "enemy2", "boss2", "boss5", "enemy3", "boss3", "enemy4", "boss4", "enemy5", "boss6", "enemy6", "boss7"]:
 		_portraits[cid] = FighterScript.make_half_portrait(cid)
 
 
@@ -321,6 +334,8 @@ func _process(delta: float) -> void:
 	match flow:
 		"approach_camp":
 			_tick_camp_approach()
+		"village":
+			_tick_village()
 		"prologue_duel":
 			if enemy_count() == 0:
 				flow = "prologue_aftermath"
@@ -747,8 +762,28 @@ func _finish_cutscene(skipped: bool) -> void:
 		_begin_boss()
 	elif _cut_id == "s8_post":
 		hud.apply_settings()
-		banner("THE PRESS IS BROKEN — THE OATH IS NOT FINISHED")
+		_enter_stage9()
+	elif _cut_id == "s9_pre":
+		flow = "marching"
+		march_timer = 0.2
+		hud.apply_settings()
+		_begin_boss()
+	elif _cut_id == "s9_post":
+		hud.apply_settings()
+		_enter_stage10()
+	elif _cut_id == "s10_post":
+		hud.apply_settings()
+		_warp_to_village()
+	elif _cut_id == "village_oath":
+		hud.apply_settings()
+		banner("ASHFEN IS UNDER OUR PROTECTION")
 		_start_ending("win")
+	elif _cut_id == "village_talk":
+		flow = "village"
+		stage_limit = VILLAGE_RIGHT if not village_quest else VILLAGE_RIGHT
+		hud.apply_settings()
+		if village_quest:
+			banner("QUEST  ·  THE EAST GATE  ·  DRIVE VAEL OFF")
 	elif _cut_id == "dragon_victory":
 		_enter_stage4()
 	elif _cut_id == "s4_intro":
@@ -867,9 +902,19 @@ func _build_forest() -> void:
 		_spawn_tree(world, def, Vector2(x, y), sc, flip, Color(shade * 0.95, shade * 0.92, shade * 1.08, 0.95), -1, true)
 		x += rng.randf_range(190.0, 320.0)
 
-	# Band 2: Y-sorted roadside trees facing camera
+	# Band 2: roadside trees. Through Ashfen the trees give way to three house designs.
 	x = 180.0
+	var house_i := 0
 	while x < STAGE_RIGHT - 120.0:
+		if x >= VILLAGE_LEFT - 40.0 and x <= VILLAGE_RIGHT + 40.0:
+			var houses := [HouseTimber, HouseThatch, HouseStone]
+			_spawn_house(Vector2(x, depth_to_y(0.18)), houses[house_i % houses.size()])
+			house_i += 1
+			if house_i % 2 == 0:
+				var yard: Dictionary = tree_defs[house_i % tree_defs.size()]
+				_spawn_tree(world, yard, Vector2(x + 200.0, depth_to_y(0.04)), 0.66, 1.0, Color(0.72, 0.78, 0.66, 1.0), -1, true)
+			x += 520.0
+			continue
 		var def: Dictionary = tree_defs[rng.randi() % tree_defs.size()]
 		var sc := rng.randf_range(0.72, 0.92)
 		var flip := -1.0 if rng.randf() < 0.5 else 1.0
@@ -888,6 +933,19 @@ func _build_forest() -> void:
 		var y := play_bottom + rng.randf_range(155.0, 190.0)
 		_spawn_tree(fg_layer, def, Vector2(x, y), sc, flip, Color(0.14, 0.12, 0.20, 0.42), 0, false)
 		x += rng.randf_range(760.0, 1080.0)
+
+
+func _spawn_house(pos: Vector2, tex: Texture2D) -> void:
+	var holder := Node2D.new()
+	holder.position = pos
+	holder.z_index = -1
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.centered = true
+	spr.offset = Vector2(0, -tex.get_height() * 0.42)
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	holder.add_child(spr)
+	world.add_child(holder)
 
 
 func _spawn_tree(parent: Node, def: Dictionary, pos: Vector2, sc: float, flip: float, tint: Color, z_idx: int, cast_shadow: bool) -> void:
@@ -1016,6 +1074,8 @@ func _save_settings() -> void:
 
 
 func _stage_wave_sizes() -> Array:
+	if stage == 9:
+		return [6]
 	if stage == 8:
 		return S8_WAVES
 	if stage == 7:
@@ -1032,6 +1092,8 @@ func _stage_wave_sizes() -> Array:
 
 
 func _stage_wave_triggers() -> Array:
+	if stage == 9:
+		return [37800.0]
 	if stage == 8:
 		return S8_TRIGGERS
 	if stage == 7:
@@ -1048,6 +1110,8 @@ func _stage_wave_triggers() -> Array:
 
 
 func _stage_boss_x() -> float:
+	if stage == 9:
+		return 38400.0
 	if stage == 8:
 		return S8_BOSS_X
 	if stage == 7:
@@ -1072,7 +1136,9 @@ func _begin_wave(from_camp := false) -> void:
 	pending = int(sizes[wave - 1])
 	flow = "spawning"
 	spawn_timer = 0.30
-	if stage == 8:
+	if stage == 9:
+		banner("STAGE 9  ·  ASHFEN LANE %d" % wave)
+	elif stage == 8:
 		banner("STAGE 8  ·  MINT WARDENS %d" % wave)
 	elif stage == 7:
 		banner("STAGE 7  ·  SPIRE CHOIR %d" % wave)
@@ -1329,7 +1395,9 @@ func _begin_boss() -> void:
 	flow = "boss"
 	boss_started = true
 	sfx.play_boss_bgm()
-	if stage == 8:
+	if stage == 9:
+		banner("VAEL  ·  THE WYRMLANCE")
+	elif stage == 8:
 		banner("THE MINTWYRM  ·  DIE-BEAST OF THE PRESS")
 	elif stage == 7:
 		banner("SOLUN  ·  CHOIR-MAGE OF THE SPIRE")
@@ -1349,7 +1417,7 @@ func _begin_boss() -> void:
 		spawn_x = clampf(float(player.pos_x) + 360.0, STAGE_LEFT + 320.0, stage_limit - 60.0)
 	var fighter = FighterScript.new()
 	fighter.game = self
-	fighter.char_id = "boss6" if stage == 8 else ("boss4" if stage == 7 else ("boss3" if stage == 6 else ("boss5" if stage == 5 else ("boss2" if stage == 2 else "boss1"))))
+	fighter.char_id = "boss7" if stage == 9 else ("boss6" if stage == 8 else ("boss4" if stage == 7 else ("boss3" if stage == 6 else ("boss5" if stage == 5 else ("boss2" if stage == 2 else "boss1")))))
 	fighter.team = 1
 	fighter.is_boss = true
 	fighter.pos_x = spawn_x
@@ -1405,6 +1473,8 @@ func _spawn_soldier() -> void:
 	var cid := "enemy1"
 	if stage == 6:
 		cid = "enemy3"
+	elif stage == 9:
+		cid = "enemy6"
 	elif stage == 8:
 		cid = "enemy5"
 	elif stage == 7:
@@ -1829,6 +1899,7 @@ func _set_arena_look() -> void:
 	bg_mat.set_shader_parameter("foundry", 1.0 if stage == 6 else 0.0)
 	bg_mat.set_shader_parameter("spire", 1.0 if stage == 7 else 0.0)
 	bg_mat.set_shader_parameter("mint", 1.0 if stage == 8 else 0.0)
+	bg_mat.set_shader_parameter("village", 1.0 if stage == 9 else (0.45 if stage == 10 else 0.0))
 
 
 func _enter_stage6() -> void:
@@ -1916,6 +1987,207 @@ func _enter_stage8() -> void:
 	print("STAGE8_READY")
 
 
+func _enter_stage9() -> void:
+	stage = 9
+	stage_limit = VILLAGE_RIGHT
+	boss_started = false
+	boss = null
+	bone_dragon = null
+	giant = null
+	wave = 0
+	village_quest = false
+	flow = "village"
+	if bg_mat:
+		bg_mat.set_shader_parameter("cloister", 0.0)
+	_set_arena_look()
+	sfx.play_stage_bgm(9)
+	_spawn_villagers()
+	if player:
+		player.pos_x = VILLAGE_LEFT + 180.0
+		cam_x = float(player.pos_x) + 80.0
+	banner("ASHFEN  ·  WALK THE LANE AND SPEAK WITH NESSA")
+	save_checkpoint()
+	print("STAGE9_READY")
+
+
+func _spawn_villagers() -> void:
+	if not villagers.is_empty():
+		return
+	var specs := [
+		{"who": "nessa", "name": "Nessa", "tool": "stick", "elder": true, "x": 35240.0, "depth": 0.08},
+		{"who": "bram", "name": "Bram", "tool": "rake", "elder": false, "x": 35620.0, "depth": 0.12},
+		{"who": "mera", "name": "Mera", "tool": "broom", "elder": false, "x": 35940.0, "depth": 0.07},
+		{"who": "torv", "name": "Torv", "tool": "staff", "elder": false, "x": 36280.0, "depth": 0.14},
+		{"who": "lira", "name": "Lira", "tool": "hoe", "elder": false, "x": 36620.0, "depth": 0.09},
+		{"who": "edrick", "name": "Edrick", "tool": "pitchfork", "elder": false, "x": 36880.0, "depth": 0.13},
+	]
+	for spec in specs:
+		var npc = VillagerScript.new()
+		npc.game = self
+		npc.who = str(spec["who"])
+		npc.display_name = str(spec["name"])
+		npc.tool_name = str(spec["tool"])
+		npc.is_elder = bool(spec["elder"])
+		npc.pos_x = float(spec["x"])
+		npc.left_x = float(spec["x"]) - 140.0
+		npc.right_x = float(spec["x"]) + 160.0
+		npc.depth = float(spec["depth"])
+		world.add_child(npc)
+		villagers.append(npc)
+
+
+func _nearest_villager() -> Node:
+	var best: Node = null
+	var best_d := 86.0
+	if player == null:
+		return null
+	for npc in villagers:
+		if npc == null or not is_instance_valid(npc) or npc.dead:
+			continue
+		var dist := absf(float(player.pos_x) - float(npc.pos_x))
+		if dist < best_d:
+			best_d = dist
+			best = npc
+	return best
+
+
+func _tick_village() -> void:
+	if player and float(player.pos_x) > VILLAGE_RIGHT - 80.0 and village_quest:
+		_begin_stage9_fight()
+		return
+	if consume_attack():
+		var npc := _nearest_villager()
+		if npc:
+			_talk_to(npc)
+		elif player:
+			player.start_attack()
+
+
+func _talk_to(npc: Node) -> void:
+	flow = "village_talk"
+	_cut_id = "village_talk"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	if npc.is_elder and not village_quest:
+		_cut_steps = [
+			{"chapter": "ASHFEN", "speaker": "NESSA  ·  Elder", "text": "You came from the keep with blood on your boots. A dragon-rider has been burning our lane. His name is Vael.", "cid": "hero2", "color": Color(0.86, 0.72, 0.48)},
+			{"chapter": "ASHFEN", "speaker": "KAEL  ·  Oathblade", "text": "The mint is broken. We were walking east, toward the barracks and a brother still in red.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+			{"chapter": "ASHFEN", "speaker": "NESSA  ·  Elder", "text": "Then take this as your road. Drive Vael off the east gate. We have rakes and sticks. He has a dragon.", "cid": "hero2", "color": Color(0.86, 0.72, 0.48)},
+			{"chapter": "ASHFEN", "speaker": "BRYNN  ·  Warhammer", "text": "Rakes will not reach a wyrm. We will.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		]
+		village_quest = true
+	elif npc.is_elder:
+		_cut_steps = [
+			{"chapter": "ASHFEN", "speaker": "NESSA  ·  Elder", "text": "The east gate. Vael waits past the last house. We will keep to the back lane.", "cid": "hero2", "color": Color(0.86, 0.72, 0.48)},
+		]
+	else:
+		_cut_steps = [
+			{"chapter": "ASHFEN", "speaker": "%s" % str(npc.display_name).to_upper(), "text": "I keep a %s because it is what I have. If he comes into the lane, I will still stand here." % str(npc.tool_name), "cid": "hero4", "color": Color(0.75, 0.7, 0.55)},
+		]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _begin_stage9_fight() -> void:
+	stage_limit = STAGE9_END
+	flow = "s9_pre_boss"
+	_cut_id = "s9_pre"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 9  ·  THE EAST GATE", "speaker": "SERA  ·  Ashbow", "text": "That is not my brother. Vael rides something that still has all four legs.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 9  ·  THE EAST GATE", "speaker": "VAEL  ·  Wyrmlance", "text": "Ashfen pays in roofs. Stand aside, or the wyrm takes the lane and the people in it.", "cid": "boss7", "color": Color(0.95, 0.45, 0.12), "flip": true},
+		{"chapter": "STAGE 9  ·  THE EAST GATE", "speaker": "DORAN  ·  Spear", "text": "We do not stand aside. And we do not match a dragon with a spear point.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 9  ·  THE EAST GATE", "speaker": "KAEL  ·  Oathblade", "text": "Nessa asked. The east gate holds.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+	_spawn_ash_hands()
+	wave = 1
+
+
+func _spawn_ash_hands() -> void:
+	var base_x := float(player.pos_x) + 280.0 if player else VILLAGE_RIGHT + 200.0
+	for i in 6:
+		var ex := base_x + float(i % 3) * 70.0
+		var d := 0.35 + float(i / 3) * 0.3
+		_make_enemy(ex, d, -1.0, true, "enemy6")
+
+
+func _begin_stage9_post_boss() -> void:
+	flow = "s9_post_boss"
+	_cut_id = "s9_post"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 9  ·  AFTER VAEL", "speaker": "BRYNN  ·  Warhammer", "text": "The rider is down. The dragon is down. The lane is still standing.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 9  ·  AFTER VAEL", "speaker": "SERA  ·  Ashbow", "text": "Listen. The ground is still moving. Something bigger was walking behind him.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 9  ·  AFTER VAEL", "speaker": "DORAN  ·  Spear", "text": "From the east. It is not a man on a horse.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _enter_stage10() -> void:
+	stage = 10
+	stage_limit = STAGE10_END
+	boss_started = true
+	boss = null
+	flow = "giant"
+	if player:
+		player.pos_x = minf(float(player.pos_x), STAGE9_END - 200.0)
+		cam_x = float(player.pos_x) + 120.0
+	_set_arena_look()
+	sfx.play_boss_bgm()
+	giant = GiantScript.new()
+	giant.game = self
+	world.add_child(giant)
+	boss = giant
+	banner("MORV  ·  THE GOLDMASK")
+	save_checkpoint()
+	print("STAGE10_READY")
+
+
+func on_giant_dead() -> void:
+	flow = "s10_post"
+	_cut_id = "s10_post"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 10  ·  AFTER MORV", "speaker": "SERA  ·  Ashbow", "text": "Pity him.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 10  ·  AFTER MORV", "speaker": "BRYNN  ·  Warhammer", "text": "Pity him. But no mercy.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 10  ·  AFTER MORV", "speaker": "KAEL  ·  Oathblade", "text": "What will we face tomorrow?", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 10  ·  AFTER MORV", "speaker": "DORAN  ·  Spear", "text": "We will not learn it out here. The village is behind us. We go back.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _warp_to_village() -> void:
+	stage = 9
+	stage_limit = VILLAGE_RIGHT
+	flow = "village_return"
+	_cut_id = "village_oath"
+	in_cutscene = true
+	if player:
+		player.pos_x = 35400.0
+		cam_x = 35500.0
+	for hero in heroes:
+		if hero and is_instance_valid(hero) and not hero.dead:
+			hero.pos_x = 35340.0 + float(hero.hero_index) * 36.0
+	_cut_cam_x = cam_x
+	_set_arena_look()
+	_cut_steps = [
+		{"chapter": "ASHFEN  ·  RETURN", "speaker": "NESSA  ·  Elder", "text": "You came back. The east is quiet.", "cid": "hero2", "color": Color(0.86, 0.72, 0.48)},
+		{"chapter": "ASHFEN  ·  RETURN", "speaker": "KAEL  ·  Oathblade", "text": "From now on, we protect this lane. If something comes out of the east again, it meets us first.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "ASHFEN  ·  RETURN", "speaker": "MERA", "text": "Then we will keep the rakes. And we will keep the doors open.", "cid": "hero3", "color": Color(0.7, 0.78, 0.62)},
+		{"chapter": "ASHFEN  ·  RETURN", "speaker": "BRYNN  ·  Warhammer", "text": "Tomorrow is unnamed. Tonight, Ashfen stands.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+	print("VILLAGE_RETURN")
+
+
 func _begin_stage8_pre_boss() -> void:
 	flow = "s8_pre_boss"
 	_cut_id = "s8_pre"
@@ -1941,7 +2213,7 @@ func _begin_stage8_post_boss() -> void:
 		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "BRYNN  ·  Warhammer", "text": "The dies are cracked. It died still hungry.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
 		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "SERA  ·  Ashbow", "text": "The pages are still blank. The army upstairs is still holding Malrec's gold.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
 		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "KAEL  ·  Oathblade", "text": "We do not pay them again. If I cannot rise, you carry the oath.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "DORAN  ·  Spear", "text": "The barracks are next. Sera, your brother is still wearing red.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "DORAN  ·  Spear", "text": "The east lane is burning. Ashfen stands between us and the barracks, and your brother is still wearing red.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2039,17 +2311,41 @@ func _maybe_jump_stage2() -> void:
 	if OS.has_feature("web"):
 		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
 		which = str(hashed)
-	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8"]:
+	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8", "9", "boss9", "10", "boss10"]:
 		var ev := OS.get_environment("FK_STAGE")
 		which = "#" + ev if ev.begins_with("boss") else ("#stage" + ev)
-	if not which in ["#stage2", "#boss2", "#stage3", "#boss3", "#stage4", "#boss4", "#stage5", "#boss5", "#stage6", "#boss6", "#stage7", "#boss7", "#stage8", "#boss8"]:
+	if not which in ["#stage2", "#boss2", "#stage3", "#boss3", "#stage4", "#boss4", "#stage5", "#boss5", "#stage6", "#boss6", "#stage7", "#boss7", "#stage8", "#boss8", "#stage9", "#boss9", "#stage10", "#boss10"]:
 		return
 	in_cutscene = false
 	if hud:
 		hud.show_cutscene_line("", "", "", null, Color.WHITE)
 	_spawn_reinforcement_heroes(true)
 	skill_mode_unlocked = true
-	if which == "#stage8" or which == "#boss8":
+	if which == "#stage10" or which == "#boss10":
+		if player:
+			player.pos_x = 38600.0
+			cam_x = float(player.pos_x) + 80.0
+		_spawn_reinforcement_heroes(true)
+		skill_mode_unlocked = true
+		_enter_stage10()
+	elif which == "#boss9":
+		if player:
+			player.pos_x = 37400.0
+			cam_x = float(player.pos_x) + 80.0
+		stage = 9
+		stage_limit = STAGE9_END
+		_spawn_villagers()
+		_begin_stage9_fight()
+		in_cutscene = false
+		if hud:
+			hud.show_cutscene_line("", "", "", null, Color.WHITE)
+		_begin_boss()
+		print("STAGE9_READY")
+	elif which == "#stage9":
+		_spawn_reinforcement_heroes(true)
+		skill_mode_unlocked = true
+		_enter_stage9()
+	elif which == "#stage8" or which == "#boss8":
 		if player:
 			player.pos_x = 30200.0 if which == "#stage8" else 33200.0
 			cam_x = float(player.pos_x) + 100.0
@@ -2178,8 +2474,14 @@ func on_boss_dead() -> void:
 			_s8_post_boss = true
 			_begin_stage8_post_boss()
 			return
-		banner("THE PRESS IS BROKEN — THE OATH IS NOT FINISHED")
-		_start_ending("win")
+		_enter_stage9()
+		return
+	if stage == 9:
+		if not _s9_post_boss:
+			_s9_post_boss = true
+			_begin_stage9_post_boss()
+			return
+		_enter_stage10()
 		return
 	banner("THE CRIMSON VISOR FALLS — VARDIM IS FREE!")
 	_start_ending("win")
@@ -2230,6 +2532,10 @@ func flash(color: Color) -> void:
 func wave_text() -> String:
 	if flow == "approach_camp":
 		return "WAR CAMP - WALK TO THE ENTRANCE"
+	if boss_started and stage == 10:
+		return "EDGE · MORV"
+	if boss_started and stage == 9:
+		return "GATE · VAEL"
 	if boss_started and stage == 8:
 		return "MINT · MINTWYRM"
 	if boss_started and stage == 7:
@@ -2247,6 +2553,12 @@ func wave_text() -> String:
 		return "CLOISTER · HALVEN"
 	if boss_started:
 		return "VARDIM GATE · BOSS"
+	if stage == 10:
+		return "STAGE 10 · THE GOLDMASK"
+	if stage == 9:
+		if flow == "village" or flow == "village_return":
+			return "ASHFEN · VILLAGE" if not village_quest else "ASHFEN · QUEST"
+		return "STAGE 9 · EAST GATE"
 	if stage == 8:
 		if wave <= 0:
 			return "STAGE 8 · THE MINT"

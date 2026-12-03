@@ -283,7 +283,10 @@ func show_end(won: bool) -> void:
 	_pause_root.visible = false
 	_cut_root.visible = false
 	_end_root.visible = true
-	if won and game and int(game.stage) >= 8:
+	if won and game and int(game.stage) >= 9:
+		_end_title.text = "ASHFEN IS HELD"
+		_end_body.text = "Morv is fallen. The lane is quiet. From now on, the company protects the village."
+	elif won and game and int(game.stage) >= 8:
 		_end_title.text = "THE PRESS IS BROKEN"
 		_end_body.text = "The Mintwyrm is dead. The coins still exist. The oath is not finished."
 	elif won and game and int(game.stage) >= 7:
