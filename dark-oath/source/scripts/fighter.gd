@@ -103,6 +103,8 @@ var team := 0
 var is_player := false
 var is_boss := false
 var is_recruit := false
+var is_conscript := false
+var unit_level := 0
 var hero_index := -1
 var pos_x := 400.0
 var depth := 0.5
@@ -133,6 +135,8 @@ var state: int = State.IDLE
 var iframe := 0.0
 var attack_cd := 0.0
 var flash := 0.0
+var shield_t := 0.0
+var ranged_slash_t := 0.0
 var life_t := 0.0
 var knock_v := 0.0
 
@@ -328,6 +332,8 @@ func _process(delta: float) -> void:
 	iframe = maxf(iframe - delta, 0.0)
 	attack_cd = maxf(attack_cd - delta, 0.0)
 	flash = maxf(flash - delta, 0.0)
+	shield_t = maxf(shield_t - delta, 0.0)
+	ranged_slash_t = maxf(ranged_slash_t - delta, 0.0)
 	_turn_cd = maxf(_turn_cd - delta, 0.0)
 	_ghost_cd = maxf(_ghost_cd - delta, 0.0)
 
@@ -374,18 +380,23 @@ func _process(delta: float) -> void:
 func take_damage(amount: float, from: Node) -> void:
 	if dead or iframe > 0.0 or not _ready_done:
 		return
-	var armored := is_boss and (_boss_phase == "telegraph" or _boss_phase == "strike")
+	var shielded := shield_t > 0.0
+	var armored := shielded or (is_boss and (_boss_phase == "telegraph" or _boss_phase == "strike"))
+	if shielded:
+		amount = maxf(1.0, amount * 0.20)
+		game.fx.ring(position, Color(0.42, 0.88, 1.0), 78.0, 0.24)
 	var hit_direction := -facing
 	if is_instance_valid(from):
 		hit_direction = signf(pos_x - float(from.pos_x))
 		if hit_direction == 0.0:
 			hit_direction = -facing
-	game.fx.blood_hit(position + Vector2(0, -100.0 * base_scale), hit_direction, amount >= hp)
+	if not shielded:
+		game.fx.blood_hit(position + Vector2(0, -100.0 * base_scale), hit_direction, amount >= hp)
 	hp -= amount
 	flash = 0.11
-	game.fx.text(position, str(int(round(amount))), Color(1.0, 0.88, 0.56) if team == 1 else Color(1.0, 0.45, 0.4))
-	if team == 0 and not is_recruit:
-		meter = minf(meter + 6.0, 100.0)
+	game.fx.text(position, str(int(round(amount))), Color(0.55, 0.92, 1.0) if shielded else (Color(1.0, 0.88, 0.56) if team == 1 else Color(1.0, 0.45, 0.4)))
+	if team == 0 and not is_recruit and not is_conscript:
+		meter = minf(meter + 7.0, 100.0)
 	if hp <= 0.0:
 		hp = 0.0
 		if not no_surrender and team == 1 and not is_boss and not is_recruit and game.can_recruit() and randf() < 0.40:
@@ -433,6 +444,46 @@ func become_recruit() -> void:
 	game.mark_recruit()
 
 
+func configure_blue_soldier(level: int) -> void:
+	team = 0
+	is_conscript = true
+	no_surrender = true
+	unit_level = clampi(level, 1, 3)
+	aura_color = Color(0.32, 0.78, 1.0)
+	match unit_level:
+		1:
+			display_name = "Vardim Levy"
+			max_hp = 85.0
+			dmg = 11.5
+			speed = 170.0
+			reach = 130.0
+			engage_min = 76.0
+			engage_max = 114.0
+			base_scale = 0.47
+			modulate = Color(0.45, 0.78, 1.38)
+		2:
+			display_name = "Vardim Guard"
+			max_hp = 148.0
+			dmg = 17.5
+			speed = 188.0
+			reach = 144.0
+			engage_min = 82.0
+			engage_max = 128.0
+			base_scale = 0.49
+			modulate = Color(0.34, 0.74, 1.52)
+		_:
+			display_name = "Royal Oathguard"
+			max_hp = 235.0
+			dmg = 25.5
+			speed = 204.0
+			reach = 160.0
+			engage_min = 88.0
+			engage_max = 142.0
+			base_scale = 0.52
+			modulate = Color(0.28, 0.82, 1.68)
+	hp = max_hp
+
+
 func die(shatter: Variant = null) -> void:
 	if dead:
 		return
@@ -444,9 +495,14 @@ func die(shatter: Variant = null) -> void:
 	_sprite.visible = not gibbed
 	dead = true
 	hp = 0.0
+	shield_t = 0.0
+	ranged_slash_t = 0.0
 	state = State.DEAD
 	_set_anim("death")
 	game.fx.spark(position, Color(1.0, 0.4, 0.25) if team == 1 else Color(0.7, 0.82, 1.0), true)
+	if team == 1 and not is_recruit and not is_conscript and game.has_method("spawn_gold_drop"):
+		var drop_val := 200 if is_boss else randi_range(22, 34)
+		game.spawn_gold_drop(pos_x, depth, drop_val)
 	if is_boss:
 		game.fx.aura_burst(position, Color(1.0, 0.28, 0.14), 210.0)
 		game.sfx.play("boom")
@@ -454,7 +510,7 @@ func die(shatter: Variant = null) -> void:
 		game.on_boss_dead()
 	else:
 		game.sfx.play("hurt")
-		if team == 0 and not is_recruit:
+		if team == 0 and not is_recruit and not is_conscript:
 			game.on_hero_dead(self)
 
 
@@ -835,6 +891,8 @@ func _tick_attack(delta: float) -> void:
 				game.fx.slash(position, facing, aura_color.lightened(0.28), reach_now * 1.02, 0.32, -tilt, 1.24)
 				_emit_afterimage(0.38, 0.24)
 				game.add_shake(3.5)
+		if ranged_slash_t > 0.0 and game.has_method("spawn_slash_wave"):
+			game.spawn_slash_wave(self, dmg * 1.2, Color(0.98, 0.44, 0.58))
 
 	if progress >= 1.0:
 		if _combo_queued and combo_step < combo_max - 1 and kind != "bow":
@@ -1193,8 +1251,32 @@ func _draw() -> void:
 		])
 		draw_colored_polygon(crest, outer_ring)
 		draw_polyline(PackedVector2Array([crest[0], crest[1], crest[2], crest[3], crest[0]]), Color(1, 0.97, 0.85, 0.95), 1.4, true)
+	elif is_conscript and not dead:
+		_stroke_ellipse(Vector2(0, 4), rx + 4.0, 14.5, Color(0.32, 0.78, 1.0, 0.85), 2.0)
+		var bar_y := -base_scale * 318.0
+		var ratio := clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
+		draw_rect(Rect2(-20, bar_y, 40, 4), Color(0.06, 0.08, 0.14, 0.78), true)
+		draw_rect(Rect2(-20, bar_y, 40.0 * ratio, 4), Color(0.34, 0.80, 1.0, 0.94), true)
+		var font := ThemeDB.fallback_font
+		if font:
+			draw_string(font, Vector2(-14, bar_y - 3), "Lv.%d" % unit_level, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.70, 0.92, 1.0, 0.92))
 	elif is_recruit and not dead:
 		_stroke_ellipse(Vector2(0, 4), rx + 4.0, 14.5, Color(0.45, 0.78, 1.0, 0.72), 1.8)
+
+	# Active Relic Skill Visuals: Alpha Circle Shield & Ranged Slash Aura
+	if shield_t > 0.0 and not dead:
+		var pulse := 0.5 + 0.5 * sin(life_t * 6.5)
+		var center := Vector2(0, -76.0)
+		var r := 68.0 + pulse * 3.0
+		draw_circle(center, r, Color(0.28, 0.76, 1.0, 0.15 + 0.06 * pulse))
+		draw_circle(center, r * 0.74, Color(0.68, 0.94, 1.0, 0.10))
+		draw_arc(center, r, 0.0, TAU, 36, Color(0.55, 0.92, 1.0, 0.82), 2.8, true)
+		var rot := life_t * 2.2
+		draw_arc(center, r + 5.0, rot, rot + 1.6, 16, Color(1.0, 0.92, 0.62, 0.78), 2.2, true)
+		draw_arc(center, r + 5.0, rot + PI, rot + PI + 1.6, 16, Color(1.0, 0.92, 0.62, 0.78), 2.2, true)
+	if ranged_slash_t > 0.0 and not dead:
+		var r_pulse := 0.5 + 0.5 * sin(life_t * 8.0)
+		_stroke_ellipse(Vector2(0, 4), rx + 13.0, 19.5, Color(1.0, 0.42, 0.56, 0.45 + 0.30 * r_pulse), 2.0)
 
 
 func _draw_range_guide() -> void:

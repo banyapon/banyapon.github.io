@@ -5,6 +5,8 @@ extends Node2D
 
 const FighterScript = preload("res://scripts/fighter.gd")
 const ArrowScript = preload("res://scripts/arrow.gd")
+const GoldDropScript = preload("res://scripts/gold_drop.gd")
+const SlashWaveScript = preload("res://scripts/slash_wave.gd")
 const FxScript = preload("res://scripts/fx.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
@@ -18,7 +20,14 @@ const TreeTex2 = preload("res://art/env/tree_2.png")
 const TreeTex3 = preload("res://art/env/tree_3.png")
 
 const SETTINGS_PATH := "user://dark_oath_settings.cfg"
-const WAVE_SIZES := [6, 7, 8]
+const WAVE_SIZES := [6, 7, 13]
+const RELIC_COOLDOWN := 30.0
+const MAX_BLUE_ARMY := 12
+const BLUE_SOLDIER_TIERS := [
+	{"level": 1, "name": "Vardim Levy", "cost": 35, "hp": 85, "atk": 11, "skill": "Basic"},
+	{"level": 2, "name": "Vardim Guard", "cost": 65, "hp": 148, "atk": 17, "skill": "Veteran"},
+	{"level": 3, "name": "Royal Oathguard", "cost": 110, "hp": 235, "atk": 25, "skill": "Elite"},
+]
 const STAGE_LEFT := 90.0
 const STAGE1_END := 4600.0
 const STAGE2_END := 8800.0
@@ -47,10 +56,16 @@ var cam_x := 560.0
 var _cut_cam_x := 560.0
 var phase := "play"
 var paused := false
+var war_camp_open := false
 var in_cutscene := false
 var skill_mode_unlocked := false
 var _companions_spawned := false
 var _ambush_spawned := false
+
+var gold := 60
+var shield_cd := 0.0
+var ranged_slash_cd := 0.0
+var recruited_army: Array[int] = []
 
 var flow := "intro_cutscene"
 var _cut_id := ""
@@ -158,7 +173,7 @@ func _process(delta: float) -> void:
 		return
 
 	if paused:
-		if Input.is_action_just_pressed("restart"):
+		if not war_camp_open and Input.is_action_just_pressed("restart"):
 			paused = false
 			restart()
 		return
@@ -174,6 +189,8 @@ func _process(delta: float) -> void:
 		_sync_camera(cut_shake)
 		return
 
+	shield_cd = maxf(shield_cd - delta, 0.0)
+	ranged_slash_cd = maxf(ranged_slash_cd - delta, 0.0)
 	hitstop = 0.05 if Time.get_ticks_msec() < _hitstop_until else 0.0
 
 	if phase == "play":
@@ -185,6 +202,10 @@ func _process(delta: float) -> void:
 		if switch_queued or Input.is_action_just_pressed("switch_hero"):
 			switch_queued = false
 			switch_hero()
+		if Input.is_action_just_pressed("relic_shield"):
+			trigger_shield_skill()
+		if Input.is_action_just_pressed("relic_slash"):
+			trigger_ranged_slash_skill()
 
 	if player and is_instance_valid(player) and not player.dead:
 		var target_cx := clampf(float(player.pos_x) + float(player.facing) * 64.0, _cam_min_x(), _cam_max_x())
@@ -732,10 +753,12 @@ func _keep_enemies_engaged(delta: float) -> void:
 func progress_text() -> String:
 	var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
 	var pct := int(round(clampf((px - STAGE_LEFT) / (STAGE_RIGHT - STAGE_LEFT), 0.0, 1.0) * 100.0))
-	return "Road to Vardim  %d%%   ·   Allies %d/3" % [pct, recruit_count()]
+	return "GOLD %dG   ·   Vardim %d%%" % [gold, pct]
 
 
 func toggle_pause() -> void:
+	if war_camp_open:
+		return
 	set_paused_state(not paused)
 
 
@@ -810,6 +833,9 @@ func _save_settings() -> void:
 
 func _begin_wave() -> void:
 	wave += 1
+	if stage == 1 and wave == 3:
+		_open_wave3_war_camp()
+		return
 	var sizes: Array = S2_WAVES if stage == 2 else WAVE_SIZES
 	pending = int(sizes[wave - 1])
 	flow = "spawning"
@@ -818,6 +844,158 @@ func _begin_wave() -> void:
 		banner("STAGE 2  ·  CLOISTER WAVE %d" % wave)
 	else:
 		banner("STAGE 1  ·  GARRISON WAVE %d" % wave)
+
+
+func _open_wave3_war_camp() -> void:
+	gold += 150
+	recruited_army.clear()
+	war_camp_open = true
+	paused = true
+	flow = "war_camp"
+	if embers:
+		embers.speed_scale = 0.0
+	sfx.play("recruit")
+	if hud and hud.has_method("set_war_camp_visible"):
+		hud.set_war_camp_visible(true)
+
+
+func recruit_blue_soldier(level: int) -> bool:
+	if recruited_army.size() >= MAX_BLUE_ARMY:
+		return false
+	var idx := clampi(level - 1, 0, BLUE_SOLDIER_TIERS.size() - 1)
+	var tier: Dictionary = BLUE_SOLDIER_TIERS[idx]
+	var cost := int(tier["cost"])
+	if gold < cost:
+		return false
+	gold -= cost
+	recruited_army.append(level)
+	sfx.play("coin")
+	return true
+
+
+func launch_wave3_war() -> void:
+	if not war_camp_open:
+		return
+	war_camp_open = false
+	paused = false
+	if embers:
+		embers.speed_scale = 1.0
+	if hud and hud.has_method("set_war_camp_visible"):
+		hud.set_war_camp_visible(false)
+
+	# Ensure at least 4 blue troops join so the war always feels massive (20-30 units total)
+	while recruited_army.size() < 4:
+		recruited_army.append(1)
+
+	var anchor_x := clampf(float(player.pos_x) if (player and is_instance_valid(player)) else cam_x, 1200.0, STAGE1_END - 620.0)
+	# Spawn all conscripted Blue Vardim Soldiers on the West flank
+	for i in recruited_army.size():
+		var lv := recruited_army[i]
+		var col := i % 4
+		var row := i / 4
+		var sx := clampf(anchor_x - 120.0 - float(col) * 68.0 - float(row) * 34.0, STAGE_LEFT + 30.0, STAGE1_END - 160.0)
+		var d := clampf(0.16 + float(i % 6) * 0.13 + randf_range(-0.02, 0.02), 0.12, 0.88)
+		var ally := _make_enemy(sx, d, 1.0, true, "enemy1")
+		ally.configure_blue_soldier(lv)
+		fx.aura_burst(ally.position, Color(0.32, 0.78, 1.0), 75.0)
+
+	# Spawn 13 Red Ashblade Soldiers on the East flank + Warlord Malrec Boss inside the war!
+	for i in 13:
+		var col := i % 4
+		var row := i / 4
+		var ex := clampf(anchor_x + 280.0 + float(col) * 76.0 + float(row) * 44.0, STAGE_LEFT + 260.0, STAGE1_END - 40.0)
+		var d := clampf(0.14 + float(i % 7) * 0.115 + randf_range(-0.02, 0.02), 0.12, 0.88)
+		_make_enemy(ex, d, -1.0, true, "enemy1")
+
+	_begin_boss()
+	banner("WAVE 3  ·  THE BATTLE OF VARDIM — DEFEAT MALREC!")
+
+
+func spawn_gold_drop(x: float, d: float, amount: int) -> void:
+	var coin = GoldDropScript.new()
+	coin.game = self
+	coin.pos_x = x
+	coin.depth = d
+	coin.value = amount
+	world.add_child(coin)
+
+
+func collect_gold(amount: int, pos: Vector2) -> void:
+	gold += amount
+	sfx.play("coin")
+	fx.text(pos, "+%dG" % amount, Color(1.0, 0.88, 0.34))
+
+
+func use_potion(kind: String, pct: float, cost: int) -> bool:
+	if player == null or not is_instance_valid(player) or player.dead:
+		return false
+	if gold < cost:
+		banner("Not enough Gold (%dG needed)" % cost)
+		return false
+	if kind == "hp":
+		if player.hp >= player.max_hp - 0.5:
+			banner("HP is already full")
+			return false
+		gold -= cost
+		var gain: float = float(player.max_hp) * pct
+		player.hp = minf(float(player.max_hp), float(player.hp) + gain)
+		sfx.play("potion")
+		fx.aura_burst(player.position, Color(0.95, 0.32, 0.36), 95.0)
+		fx.text(player.position, "+%d%% HP" % int(round(pct * 100.0)), Color(1.0, 0.52, 0.52))
+		return true
+	else:
+		if player.meter >= 99.5:
+			banner("Mana is already full")
+			return false
+		gold -= cost
+		player.meter = minf(100.0, player.meter + 100.0 * pct)
+		sfx.play("potion")
+		fx.aura_burst(player.position, Color(0.32, 0.72, 1.0), 95.0)
+		fx.text(player.position, "+%d%% MP" % int(round(pct * 100.0)), Color(0.55, 0.88, 1.0))
+		return true
+
+
+func trigger_shield_skill() -> bool:
+	if not skill_mode_unlocked or paused or in_cutscene or shield_cd > 0.0:
+		return false
+	if player == null or not is_instance_valid(player) or player.dead:
+		return false
+	shield_cd = RELIC_COOLDOWN
+	player.shield_t = 8.0
+	for h in heroes:
+		if h and is_instance_valid(h) and not h.dead and h != player:
+			h.shield_t = maxf(float(h.shield_t), 5.0)
+	sfx.play("shield")
+	fx.aura_burst(player.position, Color(0.45, 0.88, 1.0), 145.0)
+	banner("AEGIS WARD  ·  ALPHA SHIELD ACTIVE")
+	return true
+
+
+func trigger_ranged_slash_skill() -> bool:
+	if not skill_mode_unlocked or paused or in_cutscene or ranged_slash_cd > 0.0:
+		return false
+	if player == null or not is_instance_valid(player) or player.dead:
+		return false
+	ranged_slash_cd = RELIC_COOLDOWN
+	player.ranged_slash_t = 10.0
+	spawn_slash_wave(player, float(player.dmg) * 1.45, Color(0.98, 0.44, 0.58))
+	sfx.play("special")
+	fx.aura_burst(player.position, Color(0.98, 0.44, 0.58), 130.0)
+	banner("ASTRAL EDGE  ·  RANGED SLASH ACTIVE")
+	return true
+
+
+func spawn_slash_wave(shooter: Node, dmg: float, col: Color) -> void:
+	var wave_proj = SlashWaveScript.new()
+	wave_proj.game = self
+	wave_proj.shooter = shooter
+	wave_proj.dir = shooter.facing
+	wave_proj.dmg = dmg
+	wave_proj.team = shooter.team
+	wave_proj.depth = shooter.depth
+	wave_proj.color = col
+	wave_proj.position = Vector2(float(shooter.pos_x) + float(shooter.facing) * 44.0, depth_to_y(float(shooter.depth)))
+	world.add_child(wave_proj)
 
 
 func _begin_boss() -> void:
@@ -1257,6 +1435,11 @@ func _register_inputs() -> void:
 			_add_key("cut_next", KEY_SPACE)
 			_add_key("cut_next", KEY_ENTER)
 			_add_key("cut_next", KEY_KP_ENTER)
+		if not InputMap.has_action("relic_shield"):
+			_add_action("relic_shield")
+			_add_action("relic_slash")
+			_add_key("relic_shield", KEY_Z)
+			_add_key("relic_slash", KEY_X)
 		_inputs_ready = true
 		return
 	_add_action("move_left")
@@ -1269,6 +1452,8 @@ func _register_inputs() -> void:
 	_add_action("restart")
 	_add_action("pause")
 	_add_action("cut_next")
+	_add_action("relic_shield")
+	_add_action("relic_slash")
 	_add_action("hero_1")
 	_add_action("hero_2")
 	_add_action("hero_3")
@@ -1291,6 +1476,8 @@ func _register_inputs() -> void:
 	_add_key("cut_next", KEY_SPACE)
 	_add_key("cut_next", KEY_ENTER)
 	_add_key("cut_next", KEY_KP_ENTER)
+	_add_key("relic_shield", KEY_Z)
+	_add_key("relic_slash", KEY_X)
 	_add_key("hero_1", KEY_1)
 	_add_key("hero_2", KEY_2)
 	_add_key("hero_3", KEY_3)

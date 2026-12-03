@@ -5,7 +5,29 @@ extends CanvasLayer
 ## - Cinematic Letterbox & Portrait Dialogue Box for Story Cutscenes
 ## - ESC Pause & Settings Menu
 
+const IconHp25 = preload("res://art/sprites/Items/icon_45.png")
+const IconHp50 = preload("res://art/sprites/Items/icon_29.png")
+const IconHp75 = preload("res://art/sprites/Items/icon_47.png")
+const IconMp25 = preload("res://art/sprites/Items/icon_32.png")
+const IconMp50 = preload("res://art/sprites/Items/icon_51.png")
+const IconMp75 = preload("res://art/sprites/Items/icon_53.png")
+const IconShield = preload("res://art/sprites/Items/icon_13.png")
+const IconSlash = preload("res://art/sprites/Items/icon_17.png")
+
 var game: Node
+
+# Bottom Action Dock (6 HP/MP Potions + Oath Skill + 2 Relic Skills with 30s Cooldown)
+var _action_dock: HBoxContainer
+var _potion_slots: Array[Dictionary] = []
+var _shield_slot: Dictionary = {}
+var _slash_slot: Dictionary = {}
+
+# Wave 3 Conscription War Camp Overlay
+var _war_camp_root: ColorRect
+var _camp_gold_lbl: Label
+var _camp_army_lbl: Label
+var _camp_tier_btns: Array[Button] = []
+var _camp_counts_lbl: Label
 
 # Main Party Row (up to 4 half-body portraits with HP & MP lined up)
 var _party_row: HBoxContainer
@@ -82,11 +104,13 @@ func _ready() -> void:
 	_build_flash()
 	_build_party_row()
 	_build_skill_emblem()
+	_build_action_dock()
 	_build_corner()
 	_build_boss()
 	_build_banner()
 	_build_touch()
 	_build_cutscene_ui()
+	_build_war_camp_ui()
 	_build_pause_menu()
 	_build_end()
 	apply_settings()
@@ -109,7 +133,10 @@ func _process(delta: float) -> void:
 	if _party_row.visible:
 		_refresh_cards(delta)
 	_refresh_skill_emblem()
+	_refresh_action_dock()
 	_refresh_boss()
+	if _war_camp_root and _war_camp_root.visible:
+		_refresh_war_camp()
 	_wave_label.text = game.wave_text()
 	if game.has_method("progress_text"):
 		_dist_label.text = game.progress_text()
@@ -190,14 +217,23 @@ func set_pause_visible(show: bool) -> void:
 	apply_settings()
 
 
+func set_war_camp_visible(show: bool) -> void:
+	if _war_camp_root:
+		_war_camp_root.visible = show
+		if show:
+			_refresh_war_camp()
+	apply_settings()
+
+
 func apply_settings() -> void:
 	if game == null:
 		return
 	var mode: String = game.hud_mode
 	var in_cut: bool = bool(game.in_cutscene) if ("in_cutscene" in game) else false
-	var in_play: bool = (not _pause_root.visible) and (not in_cut)
+	var in_camp: bool = _war_camp_root != null and _war_camp_root.visible
+	var in_play: bool = (not _pause_root.visible) and (not in_cut) and (not in_camp)
 	_party_row.visible = in_play and mode != "hidden"
-	_top_right_col.visible = not _pause_root.visible and not in_cut
+	_top_right_col.visible = not _pause_root.visible and not in_cut and not in_camp
 	_wave_label.visible = in_play and mode != "hidden"
 	_dist_label.visible = in_play and mode != "hidden"
 	_esc_btn.visible = in_play
@@ -548,17 +584,10 @@ func _make_party_card(index: int) -> PanelContainer:
 
 func _build_skill_emblem() -> void:
 	_skill_panel = PanelContainer.new()
-	_skill_panel.anchor_left = 0.5
-	_skill_panel.anchor_right = 0.5
-	_skill_panel.anchor_top = 1.0
-	_skill_panel.anchor_bottom = 1.0
-	_skill_panel.offset_left = -152
-	_skill_panel.offset_right = 152
-	_skill_panel.offset_top = -52
-	_skill_panel.offset_bottom = -12
+	_skill_panel.custom_minimum_size = Vector2(238, 44)
+	_skill_panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	_skill_panel.visible = false
 	_skill_panel.add_theme_stylebox_override("panel", _card_style(Color(1, 1, 1, 0.2), Color(0.05, 0.04, 0.08, 0.82), 1))
-	add_child(_skill_panel)
 
 	var wrap := Control.new()
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -575,7 +604,7 @@ func _build_skill_emblem() -> void:
 	_skill_btn.flat = true
 	_skill_btn.focus_mode = Control.FOCUS_NONE
 	_skill_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_skill_btn.add_theme_font_size_override("font_size", 14)
+	_skill_btn.add_theme_font_size_override("font_size", 13)
 	_skill_btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.84))
 	_skill_btn.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	_skill_btn.add_theme_constant_override("shadow_offset_x", 1)
@@ -585,6 +614,386 @@ func _build_skill_emblem() -> void:
 			game.special_queued = true
 	)
 	wrap.add_child(_skill_btn)
+
+
+func _build_action_dock() -> void:
+	_action_dock = HBoxContainer.new()
+	_action_dock.anchor_left = 0.5
+	_action_dock.anchor_right = 0.5
+	_action_dock.anchor_top = 1.0
+	_action_dock.anchor_bottom = 1.0
+	_action_dock.offset_left = -410
+	_action_dock.offset_right = 410
+	_action_dock.offset_top = -58
+	_action_dock.offset_bottom = -8
+	_action_dock.alignment = BoxContainer.ALIGNMENT_CENTER
+	_action_dock.add_theme_constant_override("separation", 6)
+	_action_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_action_dock)
+
+	var potions := [
+		{"tex": IconHp25, "kind": "hp", "pct": 0.25, "cost": 25, "tag": "+25%", "col": Color(0.92, 0.30, 0.34)},
+		{"tex": IconHp50, "kind": "hp", "pct": 0.50, "cost": 50, "tag": "+50%", "col": Color(0.96, 0.26, 0.30)},
+		{"tex": IconHp75, "kind": "hp", "pct": 0.75, "cost": 75, "tag": "+75%", "col": Color(1.0, 0.22, 0.28)},
+		{"tex": IconMp25, "kind": "mp", "pct": 0.25, "cost": 25, "tag": "+25%", "col": Color(0.32, 0.68, 1.0)},
+		{"tex": IconMp50, "kind": "mp", "pct": 0.50, "cost": 50, "tag": "+50%", "col": Color(0.28, 0.76, 1.0)},
+		{"tex": IconMp75, "kind": "mp", "pct": 0.75, "cost": 75, "tag": "+75%", "col": Color(0.26, 0.84, 1.0)},
+	]
+	for p in potions:
+		_action_dock.add_child(_make_potion_slot(p))
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(8, 0)
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_action_dock.add_child(spacer)
+
+	_action_dock.add_child(_skill_panel)
+
+	var spacer2 := Control.new()
+	spacer2.custom_minimum_size = Vector2(8, 0)
+	spacer2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_action_dock.add_child(spacer2)
+
+	_shield_slot = _make_relic_slot(IconShield, "Z", "SHIELD", Color(0.42, 0.88, 1.0), func():
+		if game:
+			game.trigger_shield_skill()
+	)
+	_action_dock.add_child(_shield_slot["panel"])
+
+	_slash_slot = _make_relic_slot(IconSlash, "X", "WAVE", Color(0.98, 0.44, 0.58), func():
+		if game:
+			game.trigger_ranged_slash_skill()
+	)
+	_action_dock.add_child(_slash_slot["panel"])
+
+
+func _make_potion_slot(spec: Dictionary) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(44, 44)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	var col: Color = spec["col"]
+	panel.add_theme_stylebox_override("panel", _slot_style(col.darkened(0.25), Color(0.05, 0.045, 0.08, 0.86)))
+
+	var wrap := Control.new()
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(wrap)
+
+	var icon := TextureRect.new()
+	icon.texture = spec["tex"]
+	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	icon.offset_left = 4
+	icon.offset_top = 4
+	icon.offset_right = -4
+	icon.offset_bottom = -4
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(icon)
+
+	var tag_lbl := Label.new()
+	tag_lbl.text = str(spec["tag"])
+	tag_lbl.offset_left = 1
+	tag_lbl.offset_top = -2
+	tag_lbl.add_theme_font_size_override("font_size", 9)
+	tag_lbl.add_theme_color_override("font_color", col.lightened(0.35))
+	tag_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	tag_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	tag_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(tag_lbl)
+
+	var cost_lbl := Label.new()
+	cost_lbl.text = "%dG" % int(spec["cost"])
+	cost_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	cost_lbl.offset_left = -36
+	cost_lbl.offset_top = -13
+	cost_lbl.offset_right = 0
+	cost_lbl.offset_bottom = 1
+	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	cost_lbl.add_theme_font_size_override("font_size", 9)
+	cost_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
+	cost_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	cost_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	cost_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(cost_lbl)
+
+	var btn := Button.new()
+	btn.flat = true
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	btn.tooltip_text = "%s %s (%d Gold)" % [str(spec["tag"]), str(spec["kind"]).to_upper(), int(spec["cost"])]
+	var k := str(spec["kind"])
+	var pct := float(spec["pct"])
+	var cost := int(spec["cost"])
+	btn.pressed.connect(func():
+		if game and not game.paused and not game.in_cutscene:
+			game.use_potion(k, pct, cost)
+	)
+	wrap.add_child(btn)
+
+	_potion_slots.append({"panel": panel, "cost": cost, "col": col})
+	return panel
+
+
+func _make_relic_slot(tex: Texture2D, key_tag: String, short_name: String, col: Color, on_press: Callable) -> Dictionary:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(48, 48)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	panel.add_theme_stylebox_override("panel", _slot_style(col, Color(0.06, 0.05, 0.10, 0.90)))
+
+	var wrap := Control.new()
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(wrap)
+
+	var icon := TextureRect.new()
+	icon.texture = tex
+	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	icon.offset_left = 5
+	icon.offset_top = 5
+	icon.offset_right = -5
+	icon.offset_bottom = -5
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(icon)
+
+	var cd_shade := ColorRect.new()
+	cd_shade.color = Color(0.02, 0.02, 0.04, 0.72)
+	cd_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cd_shade.visible = false
+	cd_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(cd_shade)
+
+	var cd_lbl := Label.new()
+	cd_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cd_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cd_lbl.add_theme_font_size_override("font_size", 14)
+	cd_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.85))
+	cd_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	cd_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	cd_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	cd_lbl.visible = false
+	cd_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(cd_lbl)
+
+	var key_lbl := Label.new()
+	key_lbl.text = "[%s]" % key_tag
+	key_lbl.offset_left = 1
+	key_lbl.offset_top = -2
+	key_lbl.add_theme_font_size_override("font_size", 9)
+	key_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.56))
+	key_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	key_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	key_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(key_lbl)
+
+	var btn := Button.new()
+	btn.flat = true
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	btn.tooltip_text = "[%s] %s Skill (30s Cooldown)" % [key_tag, short_name]
+	btn.pressed.connect(on_press)
+	wrap.add_child(btn)
+
+	return {"panel": panel, "shade": cd_shade, "cd": cd_lbl, "col": col}
+
+
+func _refresh_action_dock() -> void:
+	if _action_dock == null or game == null:
+		return
+	var in_cut: bool = bool(game.in_cutscene) if ("in_cutscene" in game) else false
+	var in_camp: bool = _war_camp_root != null and _war_camp_root.visible
+	var show: bool = not in_cut and not _pause_root.visible and not in_camp and game.hud_mode != "hidden" and not _touch_on
+	_action_dock.visible = show
+	if not show:
+		return
+	var g: int = int(game.gold) if ("gold" in game) else 0
+	for slot in _potion_slots:
+		var afford := g >= int(slot["cost"])
+		slot["panel"].modulate = Color(1, 1, 1, 0.96) if afford else Color(0.55, 0.55, 0.60, 0.65)
+
+	var unlocked: bool = bool(game.skill_mode_unlocked) if ("skill_mode_unlocked" in game) else false
+	_update_relic_slot(_shield_slot, unlocked, float(game.shield_cd), game.player != null and float(game.player.shield_t) > 0.0)
+	_update_relic_slot(_slash_slot, unlocked, float(game.ranged_slash_cd), game.player != null and float(game.player.ranged_slash_t) > 0.0)
+
+
+func _update_relic_slot(slot: Dictionary, unlocked: bool, cd: float, active: bool) -> void:
+	if slot.is_empty():
+		return
+	var panel: PanelContainer = slot["panel"]
+	var shade: ColorRect = slot["shade"]
+	var lbl: Label = slot["cd"]
+	var col: Color = slot["col"]
+	panel.visible = unlocked
+	if not unlocked:
+		return
+	if cd > 0.05:
+		shade.visible = true
+		lbl.visible = true
+		lbl.text = "%ds" % int(ceil(cd))
+		panel.add_theme_stylebox_override("panel", _slot_style(Color(0.45, 0.45, 0.52, 0.5), Color(0.04, 0.04, 0.06, 0.85)))
+	else:
+		shade.visible = false
+		lbl.visible = false
+		var border := col.lightened(0.3) if active else col
+		panel.add_theme_stylebox_override("panel", _slot_style(border, Color(col.r * 0.22, col.g * 0.22, col.b * 0.28, 0.92) if active else Color(0.06, 0.055, 0.10, 0.90)))
+
+
+func _slot_style(border: Color, bg: Color) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg
+	st.border_color = border
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(6)
+	st.content_margin_left = 2
+	st.content_margin_right = 2
+	st.content_margin_top = 2
+	st.content_margin_bottom = 2
+	return st
+
+
+func _build_war_camp_ui() -> void:
+	_war_camp_root = ColorRect.new()
+	_war_camp_root.color = Color(0.015, 0.015, 0.032, 0.84)
+	_war_camp_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_war_camp_root.visible = false
+	add_child(_war_camp_root)
+
+	var dialog := PanelContainer.new()
+	dialog.set_anchors_preset(Control.PRESET_CENTER)
+	dialog.offset_left = -420
+	dialog.offset_right = 420
+	dialog.offset_top = -235
+	dialog.offset_bottom = 235
+	dialog.add_theme_stylebox_override("panel", _dialog_style(Color(0.36, 0.78, 1.0)))
+	_war_camp_root.add_child(dialog)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	dialog.add_child(col)
+
+	var hdr := HBoxContainer.new()
+	col.add_child(hdr)
+
+	var title := Label.new()
+	title.text = "WAVE 3  ·  VARDIM WAR CAMP"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color(0.74, 0.92, 1.0))
+	hdr.add_child(title)
+
+	_camp_gold_lbl = Label.new()
+	_camp_gold_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_camp_gold_lbl.add_theme_font_size_override("font_size", 20)
+	_camp_gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.36))
+	hdr.add_child(_camp_gold_lbl)
+
+	var sub := Label.new()
+	sub.text = "Spend Gold to conscript Blue Vardim Soldiers by Level, Health, and Combat Skill for the Grand Battle against Warlord Malrec's Warhost!"
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.add_theme_font_size_override("font_size", 14)
+	sub.add_theme_color_override("font_color", Color(0.88, 0.90, 0.94))
+	col.add_child(sub)
+
+	var tiers_row := HBoxContainer.new()
+	tiers_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tiers_row.add_theme_constant_override("separation", 12)
+	col.add_child(tiers_row)
+
+	var tiers := [
+		{"lv": 1, "name": "Lv.1 Vardim Levy", "cost": 35, "stats": "HP: 85\nATK: 11\nSkill: Basic Footman", "col": Color(0.42, 0.74, 1.0)},
+		{"lv": 2, "name": "Lv.2 Vardim Guard", "cost": 65, "stats": "HP: 148\nATK: 17\nSkill: Veteran Soldier", "col": Color(0.32, 0.78, 1.0)},
+		{"lv": 3, "name": "Lv.3 Royal Oathguard", "cost": 110, "stats": "HP: 235\nATK: 25\nSkill: Elite Champion", "col": Color(0.45, 0.90, 1.0)},
+	]
+	_camp_tier_btns.clear()
+	for t in tiers:
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", _panel_style(t["col"], 0.90))
+		tiers_row.add_child(card)
+
+		var v := VBoxContainer.new()
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", 8)
+		card.add_child(v)
+
+		var n := Label.new()
+		n.text = str(t["name"])
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.add_theme_font_size_override("font_size", 16)
+		n.add_theme_color_override("font_color", Color(t["col"]).lightened(0.28))
+		v.add_child(n)
+
+		var st := Label.new()
+		st.text = str(t["stats"])
+		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		st.add_theme_font_size_override("font_size", 13)
+		st.add_theme_color_override("font_color", Color(0.90, 0.92, 0.95))
+		v.add_child(st)
+
+		var lv := int(t["lv"])
+		var btn := _action_button("Recruit (%dG)" % int(t["cost"]), Color(0.10, 0.18, 0.30, 0.95), t["col"])
+		btn.custom_minimum_size = Vector2(180, 36)
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		btn.pressed.connect(func():
+			if game and game.recruit_blue_soldier(lv):
+				_refresh_war_camp()
+		)
+		v.add_child(btn)
+		_camp_tier_btns.append(btn)
+
+	_camp_counts_lbl = Label.new()
+	_camp_counts_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_camp_counts_lbl.add_theme_font_size_override("font_size", 14)
+	_camp_counts_lbl.add_theme_color_override("font_color", Color(0.72, 0.90, 1.0))
+	col.add_child(_camp_counts_lbl)
+
+	_camp_army_lbl = Label.new()
+	_camp_army_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_camp_army_lbl.add_theme_font_size_override("font_size", 13)
+	_camp_army_lbl.add_theme_color_override("font_color", Color(0.95, 0.84, 0.60))
+	col.add_child(_camp_army_lbl)
+
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(foot)
+
+	var launch := _action_button("SOUND THE HORN — BEGIN THE BATTLE OF VARDIM!", Color(0.24, 0.10, 0.12, 0.96), Color(0.96, 0.82, 0.42))
+	launch.custom_minimum_size = Vector2(420, 44)
+	launch.pressed.connect(func():
+		if game:
+			game.launch_wave3_war()
+	)
+	foot.add_child(launch)
+
+
+func _refresh_war_camp() -> void:
+	if game == null or _camp_gold_lbl == null:
+		return
+	var g: int = int(game.gold)
+	_camp_gold_lbl.text = "GOLD: %dG" % g
+	var c1 := 0
+	var c2 := 0
+	var c3 := 0
+	for lv in game.recruited_army:
+		if lv == 1:
+			c1 += 1
+		elif lv == 2:
+			c2 += 1
+		else:
+			c3 += 1
+	var total_blue: int = game.recruited_army.size()
+	var effective_blue := maxi(total_blue, 4)
+	_camp_counts_lbl.text = "Recruited Blue Army:  Lv.1 Levy x%d   ·   Lv.2 Guard x%d   ·   Lv.3 Oathguard x%d   (%d / %d)" % [c1, c2, c3, total_blue, int(game.MAX_BLUE_ARMY)]
+	_camp_army_lbl.text = "Battlefield Scale:  %d Friendly (4 Heroes + %d Blue Soldiers)  vs  14 Enemy (13 Ashblades + Warlord Malrec Boss)  =  %d Total Combatants" % [4 + effective_blue, effective_blue, 4 + effective_blue + 14]
+	var costs := [35, 65, 110]
+	for i in _camp_tier_btns.size():
+		_camp_tier_btns[i].disabled = (g < costs[i]) or (total_blue >= int(game.MAX_BLUE_ARMY))
 
 
 func _labeled_bar(tag: String, fill_color: Color, back_color: Color, height: float) -> Dictionary:
