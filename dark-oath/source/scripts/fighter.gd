@@ -4,20 +4,6 @@ extends Node2D
 ## anti-clustering tactical positioning, and translucent Alpha combat effects.
 
 const Anchors = preload("res://scripts/anchors.gd")
-const BLOOD_POOL = preload("res://art/sprites/blood/blood.png")
-const BLOOD_MATERIAL = preload("res://shaders/blood.gdshader")
-# Measured head-to-heel body lengths (not weapons/capes): upright / prone.
-# The final poses are compressed into ~170 px while standing bodies are ~300 px.
-const CORPSE_BODY_LENGTHS := {
-	"hero1": Vector2(304, 170), "hero2": Vector2(300, 176),
-	"hero3": Vector2(308, 180), "hero4": Vector2(292, 171),
-	"enemy1": Vector2(302, 176), "boss1": Vector2(298, 188),
-}
-const CORPSE_FLOOR := {
-	"hero1": Vector2(130, 254), "hero2": Vector2(134, 250),
-	"hero3": Vector2(137, 252), "hero4": Vector2(130, 271),
-	"enemy1": Vector2(132, 250), "boss1": Vector2(142, 281),
-}
 
 const ANIMS := {
 	"hero1": ["idle", "walk", "attack", "hurt", "death", "special"],
@@ -25,16 +11,16 @@ const ANIMS := {
 	"hero3": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"hero4": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"enemy1": ["idle", "walk", "attack", "hurt", "death"],
-	"boss1": ["idle", "walk", "attack", "hurt", "death"],
+	"enemy2": ["idle", "walk", "attack", "hurt", "death"],
+	"boss1": ["idle", "attack", "hurt", "death"],
+	"boss2": ["idle", "attack", "hurt", "death", "special"],
 }
 
 const PING_PONG_WALK := {
 	"hero1": true,
 	"hero3": true,
+	"enemy1": true,
 }
-
-# Enemy sheets contain a complete left/pass/right/pass cycle: play forward,
-# never ping-pong back over the same leading leg. Boss now has actual walk art.
 
 const PING_PONG_SEQ := [0, 1, 2, 3, 2, 1]
 
@@ -44,7 +30,9 @@ const HALF_BODY_RECTS := {
 	"hero3": Rect2(92, 14, 114, 128),
 	"hero4": Rect2(84, 28, 108, 122),
 	"enemy1": Rect2(82, 40, 113, 128),
+	"enemy2": Rect2(78, 16, 124, 150),
 	"boss1": Rect2(87, 28, 124, 141),
+	"boss2": Rect2(78, 18, 130, 150),
 }
 
 const STATS := {
@@ -84,6 +72,18 @@ const STATS := {
 		"reach": 236.0, "engage_min": 128.0, "engage_max": 196.0, "depth_slop": 0.22,
 		"scale": 0.68, "kind": "boss", "combo": 1, "aura": Color(1.0, 0.24, 0.16),
 	},
+	"enemy2": {
+		"name": "Veyra", "title": "Ashwitch", "range_tag": "Hex · 240",
+		"hp": 96.0, "dmg": 14.0, "speed": 150.0,
+		"reach": 230.0, "engage_min": 160.0, "engage_max": 230.0, "depth_slop": 0.16,
+		"scale": 0.50, "kind": "magic", "combo": 1, "aura": Color(0.62, 0.28, 1.0),
+	},
+	"boss2": {
+		"name": "Halven", "title": "Oathbreaker", "range_tag": "Runeblade · 260",
+		"hp": 1260.0, "dmg": 34.0, "speed": 138.0,
+		"reach": 250.0, "engage_min": 120.0, "engage_max": 210.0, "depth_slop": 0.22,
+		"scale": 0.70, "kind": "boss", "combo": 1, "aura": Color(0.72, 0.45, 1.0),
+	},
 }
 
 enum State { IDLE, WALK, ATTACK, SPECIAL, HURT, DEAD }
@@ -116,9 +116,6 @@ var combo_max := 1
 var aura_color := Color(0.55, 0.82, 1.0)
 var meter := 0.0
 var dead := false
-var gibbed := false
-var _blood_pool: Sprite2D
-var _death_frame := 0
 var portrait: Texture2D
 
 var state: int = State.IDLE
@@ -203,7 +200,7 @@ func _ready() -> void:
 	_flank_pref = -1.0 if (slot_idx % 2 == 0) else 1.0
 	_walk_cycle_t = randf() * 2.0
 
-	if char_id == "enemy1":
+	if char_id == "enemy1" or char_id == "enemy2":
 		max_hp *= randf_range(0.9, 1.15)
 		hp = max_hp
 		speed *= randf_range(0.92, 1.08)
@@ -215,14 +212,6 @@ func _ready() -> void:
 
 	_ensure_library()
 	_frames = _library[char_id]
-	_blood_pool = Sprite2D.new()
-	_blood_pool.texture = BLOOD_POOL
-	var blood_material := ShaderMaterial.new()
-	blood_material.shader = BLOOD_MATERIAL
-	_blood_pool.material = blood_material
-	_blood_pool.modulate = Color(0.58, 0.30, 0.30, 0.94)
-	_blood_pool.visible = false
-	add_child(_blood_pool)
 	_sprite = Sprite2D.new()
 	_sprite.centered = true
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -369,16 +358,6 @@ func _process(delta: float) -> void:
 func take_damage(amount: float, from: Node) -> void:
 	if dead or iframe > 0.0 or not _ready_done:
 		return
-	if team == 0:
-		amount *= [0.70, 1.0, 1.35][game.difficulty]
-	else:
-		amount *= [1.20, 1.0, 0.85][game.difficulty]
-	var hit_direction := -facing
-	if is_instance_valid(from):
-		hit_direction = signf(pos_x - float(from.pos_x))
-		if hit_direction == 0.0:
-			hit_direction = -facing
-	game.fx.blood_hit(position + Vector2(0, -base_scale * 150.0), hit_direction, amount >= 25.0)
 	var armored := is_boss and (_boss_phase == "telegraph" or _boss_phase == "strike")
 	hp -= amount
 	flash = 0.11
@@ -390,7 +369,7 @@ func take_damage(amount: float, from: Node) -> void:
 		if not no_surrender and team == 1 and not is_boss and not is_recruit and game.can_recruit() and randf() < 0.40:
 			become_recruit()
 			return
-		die(randf() < (0.40 if amount >= 30.0 else 0.22))
+		die()
 		return
 	iframe = 0.42 if team == 0 and not is_recruit else 0.16
 	game.sfx.play("hurt")
@@ -432,16 +411,10 @@ func become_recruit() -> void:
 	game.mark_recruit()
 
 
-func die(burst := false) -> void:
+func die() -> void:
 	if dead:
 		return
 	dead = true
-	gibbed = burst
-	if gibbed:
-		game.fx.shatter_body(_sprite.texture, position + _sprite.position, _sprite.offset, _sprite.scale)
-		game.fx.blood_hit(position + Vector2(0, -70), -facing, true)
-	_sprite.visible = not gibbed
-	_blood_pool.visible = true
 	hp = 0.0
 	state = State.DEAD
 	_set_anim("death")
@@ -684,7 +657,7 @@ func _boss(delta: float) -> void:
 				_boss_t = 0.48 if _boss_kind == "charge" else 0.62
 				_hit_done = false
 				state = State.ATTACK
-				_set_anim("attack")
+				_set_anim("special" if (char_id == "boss2" and _boss_kind == "sweep") else "attack")
 				_attack_t = 0.0
 				game.sfx.play("swing")
 		"strike":
@@ -804,6 +777,9 @@ func _tick_attack(delta: float) -> void:
 		if kind == "bow":
 			game.fx.bow_release(position, facing, aura_color)
 			game.spawn_arrow(self, dmg, 0.0, 1.0, 0)
+		elif kind == "magic":
+			game.fx.bow_release(position, facing, aura_color)
+			game.spawn_arrow(self, dmg, 0.0, 0.7, 0, true)
 		elif kind == "spear":
 			var mult := 1.0 + float(combo_step) * 0.22
 			var reach_now := reach * (1.10 if is_finisher else 1.0)
@@ -862,6 +838,9 @@ func _tick_boss_strike(delta: float) -> void:
 		var reach_now := 262.0 if _boss_kind == "sweep" else 224.0
 		var slop := 0.28 if _boss_kind == "sweep" else 0.21
 		_deal(reach_now, dmg, slop, "front")
+		if char_id == "boss2" and _boss_kind == "sweep":
+			for spread in [-0.12, 0.0, 0.12]:
+				game.spawn_arrow(self, dmg * 0.72, spread, 0.64, 0, true)
 		game.fx.slash(position, facing, aura_color, reach_now, 0.36, 0.0, 1.32)
 		game.fx.ring(position + Vector2(facing * 64.0, 0), aura_color, 175.0, 0.44)
 		_emit_afterimage(0.42, 0.28)
@@ -1081,7 +1060,6 @@ func _animate(delta: float) -> void:
 		index = clampi(int(clampf(_special_t / _special_dur, 0.0, 0.999) * float(frames.size())), 0, frames.size() - 1)
 	elif state == State.DEAD:
 		index = clampi(int(_anim_t * 6.0), 0, frames.size() - 1)
-		_death_frame = index
 	elif state == State.HURT:
 		index = clampi(int(_anim_t * 10.0), 0, frames.size() - 1)
 	elif state == State.WALK:
@@ -1102,8 +1080,6 @@ func _animate(delta: float) -> void:
 	var frame: Dictionary = frames[index]
 	_sprite.texture = frame["tex"]
 	_sprite.offset = frame["off"]
-	if dead and _death_frame == 3:
-		_sprite.offset = _sprite.texture.get_size() * 0.5 - CORPSE_FLOOR[char_id]
 
 
 func _sync(delta: float) -> void:
@@ -1111,9 +1087,6 @@ func _sync(delta: float) -> void:
 	var depth_scale := lerpf(0.90, 1.08, depth)
 	var char_scales: Dictionary = Anchors.ANIM_SCALE.get(char_id, {})
 	var target_anim_sc := float(char_scales.get(_anim, 1.0))
-	if dead and _death_frame >= 2:
-		var lengths: Vector2 = CORPSE_BODY_LENGTHS[char_id]
-		target_anim_sc = lengths.x / lengths.y
 	var sc_blend := 1.0 if delta >= 0.5 else (1.0 - exp(-maxf(delta, 0.008) * 16.0))
 	_cur_anim_scale = lerpf(_cur_anim_scale, target_anim_sc, sc_blend)
 	var sc := base_scale * depth_scale * _cur_anim_scale
@@ -1127,15 +1100,6 @@ func _sync(delta: float) -> void:
 
 	_sprite.scale = Vector2(facing * sc, sc)
 	_sprite.position = Vector2(0.0, _vis_bob)
-	_sprite.visible = not gibbed
-	_blood_pool.visible = dead
-	if dead:
-		_vis_bob = 0.0
-		_sprite.position = Vector2.ZERO
-		var pool_width := base_scale * depth_scale * 330.0
-		var pool_grow := clampf(_anim_t * 3.0, 0.2, 1.0)
-		_blood_pool.scale = Vector2(pool_width / BLOOD_POOL.get_width(), pool_width * 0.40 / BLOOD_POOL.get_height()) * pool_grow
-		_blood_pool.position = Vector2(0, 1)
 
 	if flash > 0.0:
 		_sprite.modulate = Color(1.55, 1.38, 1.38, 1.0)
@@ -1149,8 +1113,7 @@ func _sync(delta: float) -> void:
 func _draw() -> void:
 	var shadow := Color(0.05, 0.0, 0.0, 0.44) if team == 1 else Color(0, 0, 0, 0.40)
 	var rx := 46.0 * (1.35 if is_boss else 1.0)
-	if not dead:
-		_fill_ellipse(Vector2(0, 4), rx, 13.0, shadow)
+	_fill_ellipse(Vector2(0, 4), rx, 13.0, shadow)
 
 	# Subtle Alpha Aura when Special meter is ready
 	if team == 0 and not dead and not is_recruit and meter >= 100.0:

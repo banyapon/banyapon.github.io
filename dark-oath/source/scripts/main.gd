@@ -20,9 +20,14 @@ const TreeTex3 = preload("res://art/env/tree_3.png")
 const SETTINGS_PATH := "user://dark_oath_settings.cfg"
 const WAVE_SIZES := [6, 7, 8]
 const STAGE_LEFT := 90.0
-const STAGE_RIGHT := 4600.0
+const STAGE1_END := 4600.0
+const STAGE2_END := 8800.0
+const STAGE_RIGHT := STAGE2_END
 const WAVE_TRIGGERS := [1550.0, 2550.0, 3450.0]
 const BOSS_TRIGGER_X := 4020.0
+const S2_WAVES := [8, 10, 12]
+const S2_TRIGGERS := [5400.0, 6500.0, 7600.0]
+const S2_BOSS_X := 8200.0
 
 var fighters: Array = []
 var heroes: Array = []
@@ -54,6 +59,8 @@ var _cut_wait := 0.0
 var _cut_steps: Array[Dictionary] = []
 var _portraits := {}
 
+var stage := 1
+var stage_limit := STAGE1_END
 var wave := 0
 var pending := 0
 var spawn_timer := 0.85
@@ -63,6 +70,8 @@ var end_timer := 0.0
 var ending := ""
 var restart_lock := 0.0
 var boss_started := false
+var _s2_pre_boss := false
+var _s2_post_boss := false
 var boss_warn = null
 var _spawn_flip := false
 var _last_spawn_depth := 0.5
@@ -128,10 +137,11 @@ func _ready() -> void:
 		_begin_intro_cutscene()
 	_apply_settings()
 	print("DARK_OATH_READY")
+	call_deferred("_maybe_jump_stage2")
 
 
 func _build_portraits() -> void:
-	for cid in ["hero1", "hero2", "hero3", "hero4", "enemy1", "boss1"]:
+	for cid in ["hero1", "hero2", "hero3", "hero4", "enemy1", "boss1", "enemy2", "boss2"]:
 		_portraits[cid] = FighterScript.make_half_portrait(cid)
 
 
@@ -209,7 +219,8 @@ func _process(delta: float) -> void:
 				clear_timer = 1.0
 				banner("AMBUSH BROKEN  ·  ONWARD TO VARDIM")
 		"spawning":
-			if pending > 0 and enemy_count() < 5:
+			var cap := 6 if stage == 2 else 5
+			if pending > 0 and enemy_count() < cap:
 				spawn_timer -= delta
 				if spawn_timer <= 0.0:
 					_spawn_soldier()
@@ -223,20 +234,30 @@ func _process(delta: float) -> void:
 			if clear_timer <= 0.0:
 				flow = "marching"
 				march_timer = 6.5
-				if wave < WAVE_SIZES.size():
-					banner("STAGE 1 · ADVANCE TOWARD VARDIM  →")
+				var wave_count := S2_WAVES.size() if stage == 2 else WAVE_SIZES.size()
+				if wave < wave_count:
+					banner("STAGE %d · ADVANCE  →" % stage)
+				elif stage == 2:
+					banner("THE OATHBREAKER WAITS  →")
 				else:
 					banner("APPROACH VARDIM'S ASH GATE  →")
 		"marching":
 			march_timer -= delta
 			var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
-			if wave < WAVE_SIZES.size():
-				var trigger_x: float = WAVE_TRIGGERS[wave]
+			var triggers: Array = S2_TRIGGERS if stage == 2 else WAVE_TRIGGERS
+			var wave_count := S2_WAVES.size() if stage == 2 else WAVE_SIZES.size()
+			if wave < wave_count:
+				var trigger_x: float = triggers[wave]
 				if px >= trigger_x or march_timer <= 0.0:
 					_begin_wave()
 			else:
-				if px >= BOSS_TRIGGER_X or march_timer <= 0.0:
-					_begin_boss()
+				var boss_x := S2_BOSS_X if stage == 2 else BOSS_TRIGGER_X
+				if px >= boss_x or march_timer <= 0.0:
+					if stage == 2 and not _s2_pre_boss:
+						_s2_pre_boss = true
+						_begin_stage2_pre_boss()
+					elif stage == 1:
+						_begin_boss()
 		"boss", "ending":
 			if flow == "ending":
 				end_timer -= delta
@@ -541,6 +562,15 @@ func _finish_cutscene(skipped: bool) -> void:
 		flow = "prologue_duel"
 		hud.apply_settings()
 		banner("DEFEAT MALREC'S SENTRIES")
+	elif _cut_id == "s2_pre":
+		flow = "marching"
+		march_timer = 0.4
+		hud.apply_settings()
+		_begin_boss()
+	elif _cut_id == "s2_post":
+		hud.apply_settings()
+		banner("THE CLOISTER IS STILL")
+		_start_ending("win")
 	elif _cut_id == "ambush":
 		_spawn_reinforcement_heroes(true)
 		for f in fighters:
@@ -569,10 +599,10 @@ func _make_hero(cid: String, idx: int, x: float, d: float, as_player: bool) -> N
 	return fighter
 
 
-func _make_enemy(x: float, d: float, face: float, prevent_surrender: bool) -> Node:
+func _make_enemy(x: float, d: float, face: float, prevent_surrender: bool, cid := "enemy1") -> Node:
 	var fighter = FighterScript.new()
 	fighter.game = self
-	fighter.char_id = "enemy1"
+	fighter.char_id = cid
 	fighter.team = 1
 	fighter.no_surrender = prevent_surrender
 	fighter.pos_x = x
@@ -600,7 +630,7 @@ func _cam_min_x() -> float:
 
 func _cam_max_x() -> float:
 	var half_w := get_viewport().get_visible_rect().size.x * 0.5
-	return STAGE_RIGHT - maxf(half_w - 70.0, 200.0)
+	return stage_limit - maxf(half_w - 70.0, 200.0)
 
 
 func _sync_camera(shake: Vector2) -> void:
@@ -681,6 +711,8 @@ func _spawn_tree(parent: Node, def: Dictionary, pos: Vector2, sc: float, flip: f
 	spr.texture = def["tex"]
 	spr.offset = def["off"]
 	spr.scale = Vector2(flip * sc, sc)
+	if pos.x > STAGE1_END:
+		tint = Color(tint.r * 0.42, tint.g * 0.78, tint.b * 0.55, tint.a)
 	spr.modulate = tint
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	holder.add_child(spr)
@@ -778,25 +810,32 @@ func _save_settings() -> void:
 
 func _begin_wave() -> void:
 	wave += 1
-	pending = WAVE_SIZES[wave - 1]
+	var sizes: Array = S2_WAVES if stage == 2 else WAVE_SIZES
+	pending = int(sizes[wave - 1])
 	flow = "spawning"
 	spawn_timer = 0.30
-	banner("STAGE 1  ·  GARRISON WAVE %d" % wave)
+	if stage == 2:
+		banner("STAGE 2  ·  CLOISTER WAVE %d" % wave)
+	else:
+		banner("STAGE 1  ·  GARRISON WAVE %d" % wave)
 
 
 func _begin_boss() -> void:
 	flow = "boss"
 	boss_started = true
-	banner("WARLORD MALREC  ·  USURPER OF VARDIM")
+	if stage == 2:
+		banner("LORD HALVEN  ·  OATHBREAKER OF THE CLOISTER")
+	else:
+		banner("WARLORD MALREC  ·  USURPER OF VARDIM")
 	sfx.play("boom")
 	add_shake(8.0)
 	var half_w := get_viewport().get_visible_rect().size.x * 0.5
-	var spawn_x := clampf(cam_x + half_w - 70.0, STAGE_LEFT + 420.0, STAGE_RIGHT - 60.0)
+	var spawn_x := clampf(cam_x + half_w - 70.0, STAGE_LEFT + 420.0, stage_limit - 60.0)
 	if player and absf(spawn_x - float(player.pos_x)) < 220.0:
-		spawn_x = clampf(float(player.pos_x) + 360.0, STAGE_LEFT + 320.0, STAGE_RIGHT - 60.0)
+		spawn_x = clampf(float(player.pos_x) + 360.0, STAGE_LEFT + 320.0, stage_limit - 60.0)
 	var fighter = FighterScript.new()
 	fighter.game = self
-	fighter.char_id = "boss1"
+	fighter.char_id = "boss2" if stage == 2 else "boss1"
 	fighter.team = 1
 	fighter.is_boss = true
 	fighter.pos_x = spawn_x
@@ -815,17 +854,17 @@ func _spawn_soldier() -> void:
 	var from_left := _spawn_flip if randf() < 0.65 else false
 	if left_edge < STAGE_LEFT + 30.0:
 		from_left = false
-	elif right_edge > STAGE_RIGHT - 30.0:
+	elif right_edge > stage_limit - 30.0:
 		from_left = true
-	var sx := clampf(left_edge if from_left else right_edge, STAGE_LEFT + 18.0, STAGE_RIGHT - 18.0)
+	var sx := clampf(left_edge if from_left else right_edge, STAGE_LEFT + 18.0, stage_limit - 18.0)
 	var d := randf_range(0.16, 0.88)
 	if absf(d - _last_spawn_depth) < 0.22:
 		d = fposmod(d + 0.38, 0.74) + 0.14
 	_last_spawn_depth = d
-	_make_enemy(sx, d, 1.0 if from_left else -1.0, false)
+	_make_enemy(sx, d, 1.0 if from_left else -1.0, false, "enemy2" if stage == 2 else "enemy1")
 
 
-func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0) -> void:
+func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0, spell := false) -> void:
 	var arrow = ArrowScript.new()
 	arrow.game = self
 	arrow.shooter = shooter
@@ -833,6 +872,7 @@ func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, 
 	arrow.dmg = dmg
 	arrow.team = shooter.team
 	arrow.pierce = pierce_count
+	arrow.spell = spell
 	arrow.depth = clampf(shooter.depth + depth_off, 0.05, 0.95)
 	arrow.speed = 820.0 * speed_mul
 	arrow.position = Vector2(shooter.pos_x + shooter.facing * 46.0, depth_to_y(arrow.depth))
@@ -961,9 +1001,88 @@ func on_hero_dead(hero: Node) -> void:
 		banner(player.display_name + " takes the lead")
 
 
+func _enter_stage2() -> void:
+	stage = 2
+	stage_limit = STAGE2_END
+	boss_started = false
+	boss = null
+	wave = 0
+	flow = "marching"
+	march_timer = 3.2
+	if bg_mat:
+		bg_mat.set_shader_parameter("cloister", 1.0)
+	banner("STAGE 2 · THE DROWNED CLOISTER")
+	print("STAGE2_READY")
+
+
+func _begin_stage2_pre_boss() -> void:
+	flow = "s2_pre_boss"
+	_cut_id = "s2_pre"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 2  ·  THE DROWNED CLOISTER", "speaker": "SERA  ·  Ashbow", "text": "The water does not reflect the moon. Something older than Malrec is awake under the abbey.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 2  ·  THE DROWNED CLOISTER", "speaker": "KAEL  ·  Oathblade", "text": "Veyra's witches kept this place, they did not serve the warlord. Halven broke his oath here.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 2  ·  THE DROWNED CLOISTER", "speaker": "BRYNN  ·  Warhammer", "text": "Then we break him. I am tired of gates that only open onto another grave.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 2  ·  THE DROWNED CLOISTER", "speaker": "DORAN  ·  Spear", "text": "He still carries a knight's sword. Do not meet that edge with your own.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 2  ·  THE DROWNED CLOISTER", "speaker": "HALVEN  ·  Oathbreaker", "text": "I kept the oath you abandoned, Kael. The drowned will have their tithe.", "cid": "boss2", "color": Color(0.72, 0.45, 1.0)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _begin_stage2_post_boss() -> void:
+	flow = "s2_post_boss"
+	_cut_id = "s2_post"
+	in_cutscene = true
+	_cut_cam_x = cam_x
+	_cut_steps = [
+		{"chapter": "STAGE 2  ·  AFTER THE CLOISTER", "speaker": "KAEL  ·  Oathblade", "text": "The sword is down. Halven does not rise.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 2  ·  AFTER THE CLOISTER", "speaker": "SERA  ·  Ashbow", "text": "The cloister is quiet. For the first time tonight, the water is only water.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 2  ·  AFTER THE CLOISTER", "speaker": "BRYNN  ·  Warhammer", "text": "Two tyrants in one night. I want a road that actually ends.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 2  ·  AFTER THE CLOISTER", "speaker": "DORAN  ·  Spear", "text": "It ends here. The gate of Vardim, and the abbey behind it.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 2  ·  AFTER THE CLOISTER", "speaker": "KAEL  ·  Oathblade", "text": "Then we hold both. Fallen knights still stand.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+	]
+	_cut_step = -1
+	_advance_to_next_cut_step()
+
+
+func _maybe_jump_stage2() -> void:
+	var which := ""
+	if OS.has_feature("web"):
+		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
+		which = str(hashed)
+	elif OS.get_environment("FK_STAGE") == "2":
+		which = "#stage2"
+	if which != "#stage2" and which != "#boss2":
+		return
+	in_cutscene = false
+	if hud:
+		hud.show_cutscene_line("", "", "", null, Color.WHITE)
+	_spawn_reinforcement_heroes(true)
+	skill_mode_unlocked = true
+	if player:
+		player.pos_x = 5000.0
+		cam_x = 5100.0
+	_enter_stage2()
+	_begin_wave()
+	if which == "#boss2":
+		_s2_pre_boss = true
+		_begin_boss()
+	if hud:
+		hud.apply_settings()
+
+
 func on_boss_dead() -> void:
 	boss_warn = null
-	banner("VARDIM'S HONOR IS RESTORED!")
+	if stage == 1:
+		_enter_stage2()
+		return
+	if not _s2_post_boss:
+		_s2_post_boss = true
+		_begin_stage2_post_boss()
+		return
+	banner("THE CLOISTER IS STILL")
 	_start_ending("win")
 
 
@@ -1006,8 +1125,14 @@ func flash(color: Color) -> void:
 
 
 func wave_text() -> String:
+	if boss_started and stage == 2:
+		return "CLOISTER · HALVEN"
 	if boss_started:
 		return "VARDIM GATE · BOSS"
+	if stage == 2:
+		if wave <= 0:
+			return "STAGE 2 · DROWNED CLOISTER"
+		return "Stage 2 · Wave %d/%d" % [wave, S2_WAVES.size()]
 	if flow == "prologue_duel" or flow == "prologue_aftermath":
 		return "PROLOGUE"
 	if flow == "ambush_battle":
@@ -1084,7 +1209,7 @@ func _restore_checkpoint(data: Dictionary) -> void:
 func _update_bounds() -> void:
 	var view := get_viewport().get_visible_rect()
 	play_left = STAGE_LEFT
-	play_right = STAGE_RIGHT
+	play_right = stage_limit
 	play_top = view.size.y * 0.45
 	play_bottom = view.size.y * 0.92
 
