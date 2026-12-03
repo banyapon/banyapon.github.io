@@ -1,0 +1,17 @@
+# Hero1 walk revision
+
+## Latest revision: ordinary short steps
+
+Built-in imagegen reference edit using hero1_idle_1.png. Replaces the exaggerated stride below. Output remains hero1_walk.png and ../hero1/hero1_walk_1.png through hero1_walk_4.png. Packing now uses fixed cell origins and identical anchors to keep the torso steady.
+
+Final prompt:
+
+Edit the supplied game character into a simple restrained WALK cycle sprite strip. EXACTLY 4 equal columns, one row, transparent background. Preserve his exact face, short black hair, silver armor, dark blue scarf and cape, dark trousers, sword angled down backward, facing right, slim proportions and original painted sprite style. Copy the SAME upright torso, head, arms and sword pose at the SAME local pixel coordinates in ALL FOUR cells. Only the legs move; cape remains nearly still. Very ordinary short steps, boots staying close to ground, no high knees, no running, no exaggerated strides, no leaning. Frame 1: near leg a small step forward, far leg small step back. Frame 2: legs pass close together below pelvis, far boot just barely off ground, knees almost straight. Frame 3: FAR leg small step forward, NEAR leg small step back, clearly swap the near/far legs compared with frame 1. Frame 4: legs pass close together below pelvis, NEAR boot barely off ground. Show actual opposite leg exchange rather than repeating frame1. Both contact poses modest distance between boots, about shoulder width only. All four heads at identical height and x position relative to their cells; fixed pelvis position; all supporting soles on same baseline. Entire character and sword visible, generous gutters, no labels, no shadow, no floor, genuine transparent alpha. This must look like calm walking, not marching.
+
+## Previous revision (superseded)
+
+Mode: built-in imagegen, reference-image edit with transparent background. Reference: previous hero1_walk_1.png. Output sheet: hero1_walk.png. Runtime: ../hero1/hero1_walk_1.png through hero1_walk_4.png. Packed by tools/pack_hero1_walk.gd; forward four-frame cycle with grounded anchors.
+
+## Final prompt
+
+Edit the referenced Kael/hero1 walk sprite into one production animation strip, exactly FOUR columns and ONE row, transparent background. Preserve the exact young adult male character identity, short black hair, silver plate armor, navy blue scarf and trailing torn blue cape, dark trousers, metal greaves, sword held low pointing diagonally backward-left, facing RIGHT, detailed painted dark fantasy game style. Change only walking poses: increase leg movement moderately for a clearly readable natural walk, not running. Frame1 near leg forward heel planted, far leg extended backward. Frame2 near leg supports body under hip while far knee bends and boot lifts forward, feet close in passing pose. Frame3 far leg forward heel planted, near leg extended backward, unmistakably opposite leg to frame1. Frame4 far leg supports body under hip, near knee bent with lifted boot moving forward. Strongly distinct contact and passing silhouettes, visible knee bends and separation of both boots. Same body proportions and head height in each frame, torso steady over hips, subtle cape followthrough. Entire head, cape, sword tip and both boots visible inside each equal cell, generous transparent gutters, no floor or shadows, no text or grid, no extra objects. Arrange four full-body figures side by side, consistent size, true transparent alpha.

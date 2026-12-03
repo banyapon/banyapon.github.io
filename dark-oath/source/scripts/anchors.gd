@@ -77,10 +77,10 @@ const DATA := {
 	"hero1/hero1_special_2.png": Vector2(10.5, -84.0),
 	"hero1/hero1_special_3.png": Vector2(-12.6, -90.0),
 	"hero1/hero1_special_4.png": Vector2(2.9, -99.0),
-	"hero1/hero1_walk_1.png": Vector2(-30.0, -133.5),
-	"hero1/hero1_walk_2.png": Vector2(-16.0, -133.5),
-	"hero1/hero1_walk_3.png": Vector2(-1.9, -133.5),
-	"hero1/hero1_walk_4.png": Vector2(13.9, -133.5),
+	"hero1/hero1_walk_1.png": Vector2(-15.0, -146.0),
+	"hero1/hero1_walk_2.png": Vector2(-15.0, -146.0),
+	"hero1/hero1_walk_3.png": Vector2(-15.0, -146.0),
+	"hero1/hero1_walk_4.png": Vector2(-15.0, -146.0),
 	"hero2/hero2_attack_1.png": Vector2(-0.9, -108.0),
 	"hero2/hero2_attack_2.png": Vector2(10.1, -109.0),
 	"hero2/hero2_attack_3.png": Vector2(5.9, -117.0),
@@ -341,7 +341,7 @@ const DATA := {
 
 const ANIM_SCALE := {
 	"ally2": {"idle": 1.0, "walk": 1.0, "attack": 1.0, "hurt": 1.0, "death": 1.0},
-	"hero1": {"idle": 1.00, "walk": 1.03, "attack": 1.44, "hurt": 1.18, "death": 1.76, "special": 1.44},
+	"hero1": {"idle": 1.00, "walk": 1.00, "attack": 1.44, "hurt": 1.18, "death": 1.76, "special": 1.44},
 	"hero2": {"idle": 1.00, "walk": 1.04, "attack": 1.26, "hurt": 1.20, "death": 1.70, "special": 1.44},
 	"hero3": {"idle": 1.00, "walk": 1.00, "attack": 1.12, "hurt": 1.16, "death": 1.71, "special": 1.38},
 	"hero4": {"idle": 1.00, "walk": 1.00, "attack": 1.48, "hurt": 1.18, "death": 1.64, "special": 1.44},

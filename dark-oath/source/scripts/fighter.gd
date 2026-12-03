@@ -42,7 +42,6 @@ const ANIMS := {
 }
 
 const PING_PONG_WALK := {
-	"hero1": true,
 
 	"enemy1": true,
 
