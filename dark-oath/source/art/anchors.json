@@ -526,5 +526,85 @@
  "hero4/hero4_walk_4.png": {
   "x": 26.5,
   "y": -136.8
+ },
+ "ally1/ally1_attack_1.png": {
+  "x": -7.7,
+  "y": -131.0
+ },
+ "ally1/ally1_attack_2.png": {
+  "x": 42.3,
+  "y": -132.0
+ },
+ "ally1/ally1_attack_3.png": {
+  "x": 17.5,
+  "y": -132.0
+ },
+ "ally1/ally1_attack_4.png": {
+  "x": 2.2,
+  "y": -131.3
+ },
+ "ally1/ally1_death_1.png": {
+  "x": 1.0,
+  "y": -132.0
+ },
+ "ally1/ally1_death_2.png": {
+  "x": 0.0,
+  "y": -131.0
+ },
+ "ally1/ally1_death_3.png": {
+  "x": -7.0,
+  "y": -133.0
+ },
+ "ally1/ally1_death_4.png": {
+  "x": -4.0,
+  "y": -135.0
+ },
+ "ally1/ally1_hurt_1.png": {
+  "x": 3.1,
+  "y": -131.0
+ },
+ "ally1/ally1_hurt_2.png": {
+  "x": 17.0,
+  "y": -131.0
+ },
+ "ally1/ally1_hurt_3.png": {
+  "x": -5.0,
+  "y": -131.0
+ },
+ "ally1/ally1_hurt_4.png": {
+  "x": 0.6,
+  "y": -131.0
+ },
+ "ally1/ally1_idle_1.png": {
+  "x": 1.6,
+  "y": -131.0
+ },
+ "ally1/ally1_idle_2.png": {
+  "x": 2.1,
+  "y": -131.0
+ },
+ "ally1/ally1_idle_3.png": {
+  "x": 0.6,
+  "y": -131.0
+ },
+ "ally1/ally1_idle_4.png": {
+  "x": 0.7,
+  "y": -131.0
+ },
+ "ally1/ally1_walk_1.png": {
+  "x": 1.1,
+  "y": -131.0
+ },
+ "ally1/ally1_walk_2.png": {
+  "x": 2.5,
+  "y": -131.0
+ },
+ "ally1/ally1_walk_3.png": {
+  "x": 0.0,
+  "y": -131.0
+ },
+ "ally1/ally1_walk_4.png": {
+  "x": 0.6,
+  "y": -131.0
  }
 }

@@ -10,6 +10,7 @@ const BLOOD_POOL = preload("res://art/sprites/blood/blood.png")
 const CORPSE_BODY_LENGTHS := {
 	"hero1": Vector2(300, 168), "hero2": Vector2(304, 166),
 	"hero3": Vector2(313, 172), "hero4": Vector2(284, 165),
+	"ally1": Vector2(288, 164),
 	"enemy1": Vector2(277, 155), "enemy2": Vector2(328, 240),
 	"boss1": Vector2(204, 170), "boss2": Vector2(328, 240),
 }
@@ -19,6 +20,7 @@ const ANIMS := {
 	"hero2": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"hero3": ["idle", "walk", "attack", "hurt", "death", "special"],
 	"hero4": ["idle", "walk", "attack", "hurt", "death", "special"],
+	"ally1": ["idle", "walk", "attack", "hurt", "death"],
 	"enemy1": ["idle", "walk", "attack", "hurt", "death"],
 	"enemy2": ["idle", "walk", "attack", "hurt", "death"],
 	"boss1": ["idle", "attack", "hurt", "death"],
@@ -38,6 +40,7 @@ const HALF_BODY_RECTS := {
 	"hero2": Rect2(82, 18, 112, 126),
 	"hero3": Rect2(92, 14, 114, 128),
 	"hero4": Rect2(84, 28, 108, 122),
+	"ally1": Rect2(80, 22, 120, 136),
 	"enemy1": Rect2(82, 40, 113, 128),
 	"enemy2": Rect2(78, 16, 124, 150),
 	"boss1": Rect2(87, 28, 124, 141),
@@ -68,6 +71,12 @@ const STATS := {
 		"hp": 145.0, "dmg": 17.5, "speed": 232.0,
 		"reach": 252.0, "engage_min": 168.0, "engage_max": 228.0, "depth_slop": 0.14,
 		"scale": 0.50, "kind": "spear", "combo": 3, "aura": Color(0.60, 1.0, 0.72),
+	},
+	"ally1": {
+		"name": "Vardim Guard", "title": "Infantry", "range_tag": "Melee · 134",
+		"hp": 85.0, "dmg": 11.5, "speed": 172.0,
+		"reach": 134.0, "engage_min": 78.0, "engage_max": 116.0, "depth_slop": 0.16,
+		"scale": 0.47, "kind": "sword", "combo": 1, "aura": Color(0.36, 0.78, 1.0),
 	},
 	"enemy1": {
 		"name": "Ashblade", "title": "Soldier", "range_tag": "Melee · 124",
@@ -209,8 +218,8 @@ func _ready() -> void:
 	aura_color = stats["aura"]
 
 	_spawn_serial += 1
-	var slot_idx := hero_index if hero_index >= 0 else (_spawn_serial % 5)
-	var biases := [-0.055, 0.052, -0.026, 0.028, 0.0]
+	var slot_idx := hero_index if hero_index >= 0 else (_spawn_serial % 7)
+	var biases := [-0.11, 0.11, -0.06, 0.06, -0.025, 0.025, 0.0]
 	_lane_bias = float(biases[slot_idx % biases.size()])
 	_flank_pref = -1.0 if (slot_idx % 2 == 0) else 1.0
 	_walk_cycle_t = randf() * 2.0
@@ -368,8 +377,9 @@ func _process(delta: float) -> void:
 		pos_x = clampf(pos_x, game.play_left, game.play_right)
 		if not is_player and team == 0 and "cam_x" in game:
 			var cx := float(game.cam_x)
-			if absf(pos_x - cx) > 590.0:
-				pos_x = move_toward(pos_x, clampf(pos_x, cx - 540.0, cx + 540.0), speed * 1.45 * delta)
+			var tether := 760.0 if is_conscript else 620.0
+			if absf(pos_x - cx) > tether:
+				pos_x = move_toward(pos_x, clampf(pos_x, cx - (tether - 60.0), cx + (tether - 60.0)), speed * 1.45 * delta)
 		depth = clampf(depth, 0.05, 0.95)
 
 	_animate(delta)
@@ -459,8 +469,8 @@ func configure_blue_soldier(level: int) -> void:
 			reach = 130.0
 			engage_min = 76.0
 			engage_max = 114.0
-			base_scale = 0.47
-			modulate = Color(0.45, 0.78, 1.38)
+			base_scale = 0.46
+			modulate = Color(0.92, 0.94, 1.0)
 		2:
 			display_name = "Vardim Guard"
 			max_hp = 148.0
@@ -469,8 +479,8 @@ func configure_blue_soldier(level: int) -> void:
 			reach = 144.0
 			engage_min = 82.0
 			engage_max = 128.0
-			base_scale = 0.49
-			modulate = Color(0.34, 0.74, 1.52)
+			base_scale = 0.48
+			modulate = Color(0.96, 1.0, 1.08)
 		_:
 			display_name = "Royal Oathguard"
 			max_hp = 235.0
@@ -479,8 +489,8 @@ func configure_blue_soldier(level: int) -> void:
 			reach = 160.0
 			engage_min = 88.0
 			engage_max = 142.0
-			base_scale = 0.52
-			modulate = Color(0.28, 0.82, 1.68)
+			base_scale = 0.51
+			modulate = Color(1.02, 1.08, 1.18)
 	hp = max_hp
 
 
@@ -589,13 +599,21 @@ func _ai(delta: float) -> void:
 				attack_cd = randf_range(0.52, 0.78)
 		return
 
-	# Melee / Polearm tactical flank & distinct standoff range
+	# Melee / Polearm tactical flank & distinct standoff range (strict max 4-vs-1 perimeter rule)
+	var active_peers := 0
+	for ally in game.fighters:
+		if ally == self or ally.dead or ally.team != team:
+			continue
+		if ally.has_method("get_target") and ally.get_target() == foe and ally.get_instance_id() < get_instance_id():
+			active_peers += 1
+	var over_cap := active_peers >= 4
+
 	var side := _desired_side(foe)
-	var desired_dist := (engage_min + engage_max) * 0.5
+	var desired_dist := (engage_min + engage_max) * (1.55 if over_cap else 0.5)
 	var goal_x := clampf(foe_x + side * desired_dist, game.play_left + 28.0, game.play_right - 28.0)
 	var to_goal_x := goal_x - pos_x
 
-	var in_strike_x := abs_dx >= engage_min * 0.72 and abs_dx <= engage_max * 1.04
+	var in_strike_x := (not over_cap) and abs_dx >= engage_min * 0.72 and abs_dx <= engage_max * 1.04
 	var in_strike_d := raw_dd < depth_slop * 0.82
 	if in_strike_x and in_strike_d and attack_cd <= 0.0 and state != State.ATTACK:
 		if abs_dx > 8.0:
@@ -1050,28 +1068,46 @@ func _deal(reach_px: float, amount: float, slop: float, mode: String) -> void:
 func _pick_target() -> Node:
 	var best: Node = null
 	var best_score := 1.0e12
+	var fallback: Node = null
+	var fallback_score := 1.0e12
+	var is_war: bool = game.fighters.size() > 14
+
 	for other in game.fighters:
 		if other == self or other.dead or other.team == team:
 			continue
-		# Count how many allies are already engaging this foe to prevent dogpiling
 		var crowd := 0
 		for ally in game.fighters:
 			if ally == self or ally.dead or ally.team != team:
 				continue
 			if ally.has_method("get_target") and ally.get_target() == other:
 				crowd += 1
+
 		var dx := absf(float(other.pos_x) - pos_x)
-		var dd := absf(float(other.depth) - depth) * 260.0
+		var dd := absf(float(other.depth) - depth) * (360.0 if is_war else 260.0)
 		var dist := sqrt(dx * dx + dd * dd)
-		# Prefer keeping current target slightly for stability, penalize crowded targets strongly
-		var stickiness := -42.0 if other == _target else 0.0
-		var score := dist + float(crowd) * 215.0 + stickiness
+		var stickiness := -45.0 if other == _target else 0.0
+		var crowd_pen := float(crowd) * (360.0 if is_war else 230.0)
+		if is_war and crowd >= 2:
+			crowd_pen += 420.0
+		var jitter := randf_range(-26.0, 26.0)
+		var score := dist + crowd_pen + stickiness + jitter
 		if kind == "bow":
-			score = absf(dist - 330.0) * 0.65 + absf(float(other.depth) - depth) * 220.0 + float(crowd) * 160.0 + stickiness
-		if score < best_score:
-			best_score = score
-			best = other
-	return best
+			score = absf(dist - 340.0) * 0.65 + absf(float(other.depth) - depth) * 240.0 + float(crowd) * 200.0 + stickiness + jitter
+
+		# Hard 4-vs-1 cap: never dogpile > 4 attackers onto any single target when another target exists
+		if crowd < 4:
+			if score < best_score:
+				best_score = score
+				best = other
+		else:
+			if score < fallback_score:
+				fallback_score = score
+				fallback = other
+
+	if best != null:
+		return best
+	# If every living enemy already has 4 attackers, hold reserve/flank on fallback (boss/last foe)
+	return fallback
 
 
 func _face_nearest() -> void:

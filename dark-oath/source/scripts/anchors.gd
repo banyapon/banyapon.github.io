@@ -173,6 +173,26 @@ const DATA := {
 	"boss2/boss2_special_2.png": Vector2(68, -157),
 	"boss2/boss2_special_3.png": Vector2(-44, -157),
 	"boss2/boss2_special_4.png": Vector2(78, -157),
+	"ally1/ally1_attack_1.png": Vector2(-7.7, -131.0),
+	"ally1/ally1_attack_2.png": Vector2(42.3, -132.0),
+	"ally1/ally1_attack_3.png": Vector2(17.5, -132.0),
+	"ally1/ally1_attack_4.png": Vector2(2.2, -131.3),
+	"ally1/ally1_death_1.png": Vector2(1.0, -132.0),
+	"ally1/ally1_death_2.png": Vector2(0.0, -131.0),
+	"ally1/ally1_death_3.png": Vector2(-7.0, -133.0),
+	"ally1/ally1_death_4.png": Vector2(-4.0, -135.0),
+	"ally1/ally1_hurt_1.png": Vector2(3.1, -131.0),
+	"ally1/ally1_hurt_2.png": Vector2(17.0, -131.0),
+	"ally1/ally1_hurt_3.png": Vector2(-5.0, -131.0),
+	"ally1/ally1_hurt_4.png": Vector2(0.6, -131.0),
+	"ally1/ally1_idle_1.png": Vector2(1.6, -131.0),
+	"ally1/ally1_idle_2.png": Vector2(2.1, -131.0),
+	"ally1/ally1_idle_3.png": Vector2(0.6, -131.0),
+	"ally1/ally1_idle_4.png": Vector2(0.7, -131.0),
+	"ally1/ally1_walk_1.png": Vector2(1.1, -131.0),
+	"ally1/ally1_walk_2.png": Vector2(2.5, -131.0),
+	"ally1/ally1_walk_3.png": Vector2(0.0, -131.0),
+	"ally1/ally1_walk_4.png": Vector2(0.6, -131.0),
 }
 
 const ANIM_SCALE := {
@@ -181,5 +201,6 @@ const ANIM_SCALE := {
 	"hero3": {"idle": 1.00, "walk": 1.09, "attack": 1.04, "hurt": 1.08, "death": 1.10, "special": 1.14},
 	"hero4": {"idle": 1.00, "walk": 1.05, "attack": 1.48, "hurt": 1.08, "death": 1.14, "special": 1.26},
 	"enemy1": {"idle": 1.00, "walk": 1.01, "attack": 1.10, "hurt": 1.06, "death": 1.12},
+	"ally1": {"idle": 1.00, "walk": 1.00, "attack": 1.04, "hurt": 1.01, "death": 1.04},
 	"boss1": {"idle": 1.00, "attack": 1.14, "hurt": 1.05, "death": 1.10},
 }

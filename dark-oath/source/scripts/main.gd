@@ -887,24 +887,27 @@ func launch_wave3_war() -> void:
 	while recruited_army.size() < 4:
 		recruited_army.append(1)
 
-	var anchor_x := clampf(float(player.pos_x) if (player and is_instance_valid(player)) else cam_x, 1200.0, STAGE1_END - 620.0)
-	# Spawn all conscripted Blue Vardim Soldiers on the West flank
-	for i in recruited_army.size():
+	var anchor_x := clampf(float(player.pos_x) if (player and is_instance_valid(player)) else cam_x, 1200.0, STAGE1_END - 720.0)
+	# Spread Blue Vardim Soldiers across 3 wide skirmish corridors (North, Center, South)
+	var total_blue := recruited_army.size()
+	for i in total_blue:
 		var lv := recruited_army[i]
-		var col := i % 4
-		var row := i / 4
-		var sx := clampf(anchor_x - 120.0 - float(col) * 68.0 - float(row) * 34.0, STAGE_LEFT + 30.0, STAGE1_END - 160.0)
-		var d := clampf(0.16 + float(i % 6) * 0.13 + randf_range(-0.02, 0.02), 0.12, 0.88)
-		var ally := _make_enemy(sx, d, 1.0, true, "enemy1")
+		var lane := i % 3
+		var rank := i / 3
+		var lane_d: float = float([0.20, 0.52, 0.82][lane]) + randf_range(-0.06, 0.06)
+		var sx := clampf(anchor_x - 85.0 - float(rank) * 95.0 - float(lane) * 28.0 + randf_range(-22.0, 22.0), STAGE_LEFT + 30.0, STAGE1_END - 200.0)
+		var d := clampf(lane_d, 0.10, 0.90)
+		var ally := _make_enemy(sx, d, 1.0, true, "ally1")
 		ally.configure_blue_soldier(lv)
 		fx.aura_burst(ally.position, Color(0.32, 0.78, 1.0), 75.0)
 
-	# Spawn 13 Red Ashblade Soldiers on the East flank + Warlord Malrec Boss inside the war!
+	# Spread 13 Red Ashblade Soldiers across matching wide skirmish corridors + Warlord Malrec Boss
 	for i in 13:
-		var col := i % 4
-		var row := i / 4
-		var ex := clampf(anchor_x + 280.0 + float(col) * 76.0 + float(row) * 44.0, STAGE_LEFT + 260.0, STAGE1_END - 40.0)
-		var d := clampf(0.14 + float(i % 7) * 0.115 + randf_range(-0.02, 0.02), 0.12, 0.88)
+		var lane := i % 3
+		var rank := i / 3
+		var lane_d: float = float([0.18, 0.50, 0.82][lane]) + randf_range(-0.07, 0.07)
+		var ex := clampf(anchor_x + 230.0 + float(rank) * 110.0 + float(lane) * 32.0 + randf_range(-24.0, 24.0), STAGE_LEFT + 260.0, STAGE1_END - 40.0)
+		var d := clampf(lane_d, 0.10, 0.90)
 		_make_enemy(ex, d, -1.0, true, "enemy1")
 
 	_begin_boss()
