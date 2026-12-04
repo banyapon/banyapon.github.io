@@ -1,1 +1,4 @@
 build/
+
+# Local AR project; do not re-add the orphan Git submodule (breaks Pages checkout).
+/arsmartheritage/
