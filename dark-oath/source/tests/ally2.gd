@@ -22,7 +22,7 @@ func run() -> void:
 	game._tick_camp_approach()
 	game.gold = 1000
 	check(game.recruit_blue_soldier(2), "Recruit tier 2")
-	check(game.gold == 935, "Tier 2 costs 65 gold")
+	check(game.gold == 840, "Tier 2 costs 160 gold")
 	game.launch_wave3_war()
 	var lancer: Node = null
 	for f in game.fighters:
@@ -55,6 +55,7 @@ func run() -> void:
 	game.queue_free()
 	await process_frame
 	await process_frame
+	await create_timer(0.25).timeout
 	if backup == null:
 		DirAccess.remove_absolute(session.SAVE_PATH)
 	else:

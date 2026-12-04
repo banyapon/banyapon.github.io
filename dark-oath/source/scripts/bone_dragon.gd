@@ -153,6 +153,8 @@ func on_all_heads_destroyed() -> void:
 	if dead:
 		return
 	dead = true
+	hide()
+	set_process(false)
 	_fire_puffs.clear()
 	_fire_layer.queue_redraw()
 	var center := Vector2(anchor_x, game.depth_to_y(0.52))

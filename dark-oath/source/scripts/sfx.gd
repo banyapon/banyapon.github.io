@@ -7,6 +7,9 @@ var _sword_streams: Array[AudioStream] = []
 var _select_streams: Array[AudioStream] = []
 var _bgm_streams := {}
 var _bgm_player: AudioStreamPlayer
+var _music_tween: Tween
+var _music_fade := 1.0
+var _music_duck := 1.0
 var _current_bgm := ""
 var initial_bgm := "battle1"
 var _sfx_linear := 0.85
@@ -69,10 +72,8 @@ func _load_audio(path: String, want_loop := false) -> AudioStream:
 		var wav: AudioStreamWAV = res.duplicate()
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
-		var bytes_per_sample := 2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1
-		var channels := 2 if wav.stereo else 1
-		if bytes_per_sample * channels > 0 and wav.data.size() > 0:
-			wav.loop_end = wav.data.size() / (bytes_per_sample * channels)
+		# get_length handles compressed WAV formats; data.size is not PCM frame count.
+		wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 		return wav
 	return res as AudioStream
 
@@ -85,27 +86,39 @@ func _on_bgm_finished() -> void:
 func play_bgm(track: String) -> void:
 	if _bgm_player == null:
 		return
-	if _current_bgm == track and _bgm_player.playing:
+	if _current_bgm == track:
 		return
 	var st: AudioStream = _bgm_streams.get(track)
 	if st == null:
 		st = _bgm_streams.get("battle1")
 	if st == null:
 		return
+	var first := _current_bgm.is_empty()
 	_current_bgm = track
-	_bgm_player.stream = st
-	_apply_volumes()
-	_bgm_player.play()
+	if _music_tween:
+		_music_tween.kill()
+	if first:
+		_bgm_player.stream = st
+		_bgm_player.play()
+		_apply_volumes()
+		return
+	_music_tween = create_tween()
+	_music_tween.tween_method(_set_music_fade, _music_fade, 0.0, 0.35)
+	_music_tween.tween_callback(func():
+		_bgm_player.stream = st
+		_bgm_player.play()
+	)
+	_music_tween.tween_method(_set_music_fade, 0.0, 1.0, 0.75)
 
 
 func play_stage_bgm(stage_num: int) -> void:
-	match stage_num:
-		2, 6, 8, 9:
-			play_bgm("battle2")
-		3, 5, 7:
-			play_bgm("battle3")
-		_:
-			play_bgm("battle1")
+	# Escalate the campaign's three battle themes; reserve the boss track for duels.
+	if stage_num <= 3:
+		play_bgm("battle1")
+	elif stage_num <= 6:
+		play_bgm("battle2")
+	else:
+		play_bgm("battle3")
 
 
 func play_boss_bgm() -> void:
@@ -129,7 +142,7 @@ func _apply_volumes() -> void:
 		player.volume_db = sfx_db
 	if _bgm_player:
 		# Cap BGM strictly at 65% max relative volume so it never overpowers SFX
-		_bgm_player.volume_db = -80.0 if _bgm_linear <= 0.001 else linear_to_db(_bgm_linear * 0.42)
+		_bgm_player.volume_db = -80.0 if _bgm_linear <= 0.001 else linear_to_db(maxf(0.0001, _bgm_linear * 0.42 * _music_fade * _music_duck))
 
 
 func play(sfx_name: String) -> void:
@@ -287,3 +300,14 @@ func _chord(freqs: Array, dur: float) -> AudioStreamWAV:
 			sample += sin(TAU * float(freq) * t)
 		samples[i] = sample / float(freqs.size()) * env * 0.45
 	return _pack(samples)
+
+
+func _set_music_fade(value: float) -> void:
+	_music_fade = value
+	_apply_volumes()
+
+func set_music_duck(value: float) -> void:
+	if is_equal_approx(_music_duck, value):
+		return
+	_music_duck = value
+	_apply_volumes()

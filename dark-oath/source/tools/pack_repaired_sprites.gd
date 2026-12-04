@@ -16,7 +16,7 @@ func bounds(img: Image) -> Rect2i:
 				lo = lo.min(Vector2i(x, y))
 				hi = hi.max(Vector2i(x + 1, y + 1))
 	return Rect2i(lo, hi-lo)
-func pack(sheet_name: String, id: String, anims: Array, canvas: Vector2i, height: float) -> void:
+func pack(sheet_name: String, id: String, anims: Array, canvas: Vector2i, height: float, file_prefix: String = "") -> void:
 	var sheet := Image.load_from_file("res://art/sprites/sheets/%s.png" % sheet_name)
 	var bodies: Array[Image] = []
 	var idle_height := 1.0
@@ -56,7 +56,7 @@ func pack(sheet_name: String, id: String, anims: Array, canvas: Vector2i, height
 		body.resize(roundi(body.get_width()*factor), roundi(body.get_height()*factor), Image.INTERPOLATE_LANCZOS)
 		var output := Image.create(canvas.x, canvas.y, false, Image.FORMAT_RGBA8)
 		output.blit_rect(body, Rect2i(Vector2i.ZERO, body.get_size()), Vector2i((canvas.x-body.get_width())/2, 326-body.get_height()))
-		output.save_png("res://art/sprites/%s/%s_%s_%d.png" % [id,id,anims[index/4],index%4+1])
+		output.save_png("res://art/sprites/%s/%s_%s_%d.png" % [id,id if file_prefix.is_empty() else file_prefix,anims[index/4],index%4+1])
 
 func pack_spear_attacks() -> void:
 	var sheet := Image.load_from_file("res://art/sprites/sheets/enemy4_attack_complete.png")

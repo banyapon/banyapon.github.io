@@ -67,11 +67,11 @@ func _draw_frame(delta: float) -> void:
 	var index := int(_t * 6.0) % frames.size()
 	var tex: Texture2D = frames[index]
 	_sprite.texture = tex
-	var foot_y := 338.0
+	var foot_y := 326.0
 	_sprite.offset = Vector2(0, tex.get_height() * 0.5 - foot_y)
 	_sprite.scale = Vector2(facing * 0.42, 0.42)
 	position = Vector2(pos_x, game.depth_to_y(depth))
-	z_index = int(depth * 100.0)
+	z_index = 0
 	if _hurt > 0.0:
 		_hurt -= delta
 		_sprite.modulate = Color(1.4, 0.7, 0.7)

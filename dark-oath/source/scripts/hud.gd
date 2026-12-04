@@ -107,6 +107,9 @@ var _syncing_ui := false
 func _ready() -> void:
 	layer = 10
 	game = get_parent()
+	var revive_overlay := preload("res://scripts/revive_overlay.gd").new()
+	revive_overlay.game = game
+	add_child(revive_overlay)
 	_portrait_mat = ShaderMaterial.new()
 	_portrait_mat.shader = PortraitPixelShader
 	_portrait_mat.set_shader_parameter("mode", Session.pixel_filter_mode)
@@ -243,6 +246,8 @@ func set_pause_visible(show: bool) -> void:
 func set_war_camp_visible(show: bool) -> void:
 	if _war_camp_root:
 		_war_camp_root.visible = show
+		if show:
+			game.campaign.refresh_party_controls()
 		if show:
 			_refresh_war_camp()
 	apply_settings()
@@ -411,7 +416,7 @@ func _refresh_cards(_delta: float) -> void:
 			else:
 				panel.modulate = Color(0.68, 0.64, 0.56, 0.85)
 				panel.add_theme_stylebox_override("panel", _card_style(Color(0.95, 0.82, 0.42, 0.55 + 0.35 * pulse), Color(0.05, 0.04, 0.06, 0.76), 1))
-				badge.text = "[E] REVIVE"
+				badge.text = "TIME EXPIRED" if hero.revive_remaining <= 0.0 else "%02d:%02d REVIVE" % [ceili(hero.revive_remaining) / 60, ceili(hero.revive_remaining) % 60]
 				badge.modulate = Color(1.0, 0.90, 0.48)
 			port_bg.color = Color(0.06, 0.05, 0.07, 0.6)
 			accent.visible = false
@@ -944,11 +949,13 @@ func _build_war_camp_ui() -> void:
 	dialog.set_anchors_preset(Control.PRESET_CENTER)
 	dialog.offset_left = -420
 	dialog.offset_right = 420
-	dialog.offset_top = -80
-	dialog.offset_bottom = 345
+	dialog.offset_top = -160
+	dialog.offset_bottom = 340
 	dialog.add_theme_stylebox_override("panel", _dialog_style(Color(0.36, 0.78, 1.0)))
 	var camp := TextureRect.new()
 	camp.texture = preload("res://art/sprites/camp/war_camp.png")
+	camp.material = _portrait_mat
+	camp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	camp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	camp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	camp.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -978,7 +985,7 @@ func _build_war_camp_ui() -> void:
 	hdr.add_child(_camp_gold_lbl)
 
 	var sub := Label.new()
-	sub.text = "12 soldiers stand ready. Recruit up to 30 and upgrade their ranks before marching to war."
+	sub.text = "Start with 5 soldiers. Early cap: 15. Later caps: 20 / 25 / 30. Spend gold on recruits, ranks or healing."
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_font_size_override("font_size", 14)
 	sub.add_theme_color_override("font_color", Color(0.88, 0.90, 0.94))
@@ -990,9 +997,9 @@ func _build_war_camp_ui() -> void:
 	col.add_child(tiers_row)
 
 	var tiers := [
-		{"lv": 1, "name": "Lv.1 Vardim Levy", "cost": 35, "stats": "HP: 85\nATK: 11\nSkill: Basic Footman", "col": Color(0.42, 0.74, 1.0)},
-		{"lv": 2, "name": "Lv.2 Silver Lancer", "cost": 65, "stats": "HP: 148\nATK: 17\nSkill: Female Spear Guard", "col": Color(0.32, 0.78, 1.0)},
-		{"lv": 3, "name": "Lv.3 Royal Oathguard", "cost": 110, "stats": "HP: 235\nATK: 25\nSkill: Elite Champion", "col": Color(0.45, 0.90, 1.0)},
+		{"lv": 1, "name": "Lv.1 Vardim Levy", "cost": 90, "stats": "HP: 85\nATK: 11\nSkill: Basic Footman", "col": Color(0.42, 0.74, 1.0)},
+		{"lv": 2, "name": "Lv.2 Silver Lancer", "cost": 160, "stats": "HP: 148\nATK: 17\nSkill: Female Spear Guard", "col": Color(0.32, 0.78, 1.0)},
+		{"lv": 3, "name": "Lv.3 Royal Oathguard", "cost": 260, "stats": "HP: 235\nATK: 25\nSkill: Elite Champion", "col": Color(0.45, 0.90, 1.0)},
 	]
 	_camp_tier_btns.clear()
 	for t in tiers:
@@ -1049,6 +1056,7 @@ func _build_war_camp_ui() -> void:
 		_refresh_war_camp()
 	)
 	col.add_child(_camp_upgrade_btn)
+	game.campaign.mount_party_controls(col)
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(foot)
@@ -1086,21 +1094,18 @@ func _refresh_war_camp() -> void:
 		else:
 			c3 += 1
 	var total_blue: int = game.recruited_army.size()
-	var effective_blue := maxi(total_blue, 12)
-	_camp_counts_lbl.text = "Recruited Blue Army:  Lv.1 Levy x%d   ·   Lv.2 Lancer x%d   ·   Lv.3 Oathguard x%d   (%d / %d)" % [c1, c2, c3, total_blue, int(game.MAX_BLUE_ARMY)]
-	var enemy_count := 16 if game.stage == 4 else 14
-	if game.stage not in [1, 4]:
-		var wave_sizes: Array = game._stage_wave_sizes()
-		enemy_count = int(wave_sizes[mini(2, wave_sizes.size() - 1)])
+	var effective_blue := total_blue
+	_camp_counts_lbl.text = "Recruited Blue Army:  Lv.1 Levy x%d   ·   Lv.2 Lancer x%d   ·   Lv.3 Oathguard x%d   (%d / %d)" % [c1, c2, c3, total_blue, game.army_capacity()]
+	var enemy_count: int = game.campaign.enemy_strength(13)
 	_camp_army_lbl.text = "%d heroes + %d soldiers vs %d enemies" % [game.living_heroes().size(), effective_blue, enemy_count]
 	var upgrade_index: int = game.army_upgrade_index()
 	var maximum := upgrade_index < 0
 	_camp_upgrade_btn.text = "ALL SOLDIERS ARE ELITE" if maximum else "UPGRADE ONE SOLDIER: LV.%d TO LV.%d (%dG)" % [game.recruited_army[upgrade_index], game.recruited_army[upgrade_index] + 1, game.army_upgrade_cost()]
 	_camp_upgrade_btn.disabled = maximum or g < game.army_upgrade_cost()
 
-	var costs := [35, 65, 110]
+	var costs := [90, 160, 260]
 	for i in _camp_tier_btns.size():
-		_camp_tier_btns[i].disabled = (g < costs[i]) or (total_blue >= int(game.MAX_BLUE_ARMY))
+		_camp_tier_btns[i].disabled = (g < costs[i]) or (total_blue >= game.army_capacity())
 
 
 func _labeled_bar(tag: String, fill_color: Color, back_color: Color, height: float) -> Dictionary:

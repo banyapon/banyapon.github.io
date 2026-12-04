@@ -8,22 +8,22 @@ const BLOOD_POOL = preload("res://art/sprites/blood/blood.png")
 # Head-to-heel lengths in source pixels: standing / lying, excluding weapons.
 # Malrec remains curled up, so preserve his deliberately shortened pose.
 const CORPSE_BODY_LENGTHS := {
-	"hero1": Vector2(288, 163), "hero2": Vector2(284, 167),
-	"hero3": Vector2(292, 171), "hero4": Vector2(270, 165),
-	"ally1": Vector2(274, 122),
+	"hero1": Vector2(288, 288), "hero2": Vector2(284, 284),
+	"hero3": Vector2(292, 292), "hero4": Vector2(270, 270),
+	"ally1": Vector2(274, 274),
 	"ally2": Vector2(292, 292),
-	"skel1": Vector2(227, 157),
-	"enemy1": Vector2(252, 151), "enemy2": Vector2(298, 236),
-	"boss1": Vector2(229, 165), "boss2": Vector2(306, 311),
+	"skel1": Vector2(227, 227),
+	"enemy1": Vector2(252, 252), "enemy2": Vector2(298, 298),
+	"boss1": Vector2(229, 229), "boss2": Vector2(306, 311),
 	"boss5": Vector2(259, 249),
 	"enemy3": Vector2(304, 304),
-	"boss3": Vector2(304, 180),
+	"boss3": Vector2(304, 304),
 	"enemy4": Vector2(287, 287),
-	"boss4": Vector2(304, 176),
-	"enemy5": Vector2(300, 180),
-	"boss6": Vector2(280, 200),
-	"enemy6": Vector2(250, 170),
-	"boss7": Vector2(320, 220),
+	"boss4": Vector2(304, 304),
+	"enemy5": Vector2(300, 300),
+	"boss6": Vector2(280, 280),
+	"enemy6": Vector2(250, 250),
+	"boss7": Vector2(320, 320),
 }
 
 const ANIMS := {
@@ -77,7 +77,7 @@ const HALF_BODY_RECTS := {
 	"enemy5": Rect2(90, 16, 110, 150),
 	"boss6": Rect2(70, 40, 160, 120),
 	"enemy6": Rect2(80, 20, 120, 140),
-	"boss7": Rect2(120, 20, 140, 120),
+	"boss7": Rect2(235, 22, 145, 160),
 }
 
 const STATS := {
@@ -205,6 +205,11 @@ const STATS := {
 
 enum State { IDLE, WALK, ATTACK, SPECIAL, HURT, DEAD }
 
+var revive_remaining := 120.0
+var pending_death := false
+var arrival_height := 0.0
+var arrival_velocity := 0.0
+var formation_slot := Vector2.ZERO
 var game: Node
 var char_id := "hero1"
 var team := 0
@@ -326,6 +331,7 @@ func _ready() -> void:
 		no_surrender = true
 
 	_spawn_serial += 1
+	formation_slot = Vector2(-100.0-float(_spawn_serial % 8)*60.0+randf_range(-22,22), (float(_spawn_serial % 5)-2)*0.14)
 	var slot_idx := hero_index if hero_index >= 0 else (_spawn_serial % 7)
 	var biases := [-0.11, 0.11, -0.06, 0.06, -0.025, 0.025, 0.0]
 	_lane_bias = float(biases[slot_idx % biases.size()])
@@ -428,8 +434,13 @@ func _process(delta: float) -> void:
 	if not _ready_done or game == null:
 		return
 	delta = minf(delta, 0.033)
-	if game.paused:
-		queue_redraw()
+	if game.paused or pending_death:
+		return
+	if arrival_height > 0.0:
+		arrival_velocity += 1000.0 * delta
+		arrival_height = maxf(0.0, arrival_height-arrival_velocity*delta)
+		_animate(delta)
+		_sync(delta)
 		return
 	if "in_cutscene" in game and bool(game.in_cutscene):
 		life_t += delta
@@ -480,6 +491,7 @@ func _process(delta: float) -> void:
 
 	if state != State.DEAD:
 		_separate(delta)
+		game.campaign.resolve_obstacles(self)
 		pos_x += knock_v * delta
 		knock_v = move_toward(knock_v, 0.0, delta * 460.0)
 		pos_x = clampf(pos_x, game.play_left, game.play_right)
@@ -499,7 +511,7 @@ func _process(delta: float) -> void:
 
 
 func take_damage(amount: float, from: Node) -> void:
-	if dead or iframe > 0.0 or not _ready_done:
+	if dead or pending_death or arrival_height > 0.0 or iframe > 0.0 or not _ready_done:
 		return
 	var shielded := shield_t > 0.0
 	var armored := shielded or (is_boss and (_boss_phase == "telegraph" or _boss_phase == "strike"))
@@ -561,7 +573,7 @@ func become_recruit() -> void:
 	game.fx.aura_burst(position, Color(0.55, 0.85, 1.0), 95.0)
 	game.fx.text(position + Vector2(-36, -20), "SURRENDERS", Color(0.62, 0.86, 1.0))
 	game.sfx.play("recruit")
-	game.banner("An Ashblade kneels — an ally joins")
+	game.banner("%s has defected to our side!" % display_name)
 	game.mark_recruit()
 
 
@@ -614,13 +626,14 @@ func configure_blue_soldier(level: int) -> void:
 
 
 func can_revive() -> bool:
-	return dead and not gibbed and not oath_abandoned and hero_index >= 0
+	return dead and not gibbed and not oath_abandoned and hero_index >= 0 and revive_remaining > 0.0
 
 
 func revive(hp_ratio: float = 0.65) -> bool:
 	if not can_revive():
 		return false
 	dead = false
+	revive_remaining = 120.0
 	hp = maxf(25.0, max_hp * hp_ratio)
 	meter = maxf(meter, 25.0)
 	state = State.IDLE
@@ -666,15 +679,23 @@ func promote_to_hero(slot_index: int, new_name: String, new_title: String) -> vo
 
 
 func die(shatter: Variant = null) -> void:
-	if dead:
+	if dead or pending_death:
 		return
 	gibbed = false if char_id == "hero1" else (bool(shatter) if shatter != null else randf() < 0.30)
+	if gibbed and hero_index >= 0 and game.campaign.begin_permanent_death(self):
+		return
 	if gibbed:
-		game.fx.shatter_body(_sprite.texture, position + _sprite.position, _sprite.offset, _sprite.scale)
+		var source_bounds := Rect2i()
+		for frame in _frames[_anim]:
+			if frame["tex"] == _sprite.texture:
+				source_bounds = frame["bounds"]
+				break
+		game.fx.shatter_body(_sprite.texture, position + _sprite.position, _sprite.offset, _sprite.scale, source_bounds)
 	game.fx.blood_hit(position + Vector2(0, -100.0 * base_scale), -facing, true)
 	_blood_pool.visible = true
 	_sprite.visible = not gibbed
 	dead = true
+	revive_remaining = 120.0
 	hp = 0.0
 	shield_t = 0.0
 	ranged_slash_t = 0.0
@@ -682,8 +703,10 @@ func die(shatter: Variant = null) -> void:
 	_set_anim("death")
 	game.fx.spark(position, Color(1.0, 0.4, 0.25) if team == 1 else Color(0.7, 0.82, 1.0), true)
 	if team == 1 and not is_recruit and not is_conscript and game.has_method("spawn_gold_drop"):
-		var drop_val := 200 if is_boss else randi_range(22, 34)
+		var drop_val := 60 if is_boss else randi_range(3, 7)
 		game.spawn_gold_drop(pos_x, depth, drop_val)
+		if is_boss or randf() < 0.20:
+			game.campaign.spawn_potion(pos_x, depth)
 	if is_boss:
 		game.fx.aura_burst(position, Color(1.0, 0.28, 0.14), 210.0)
 		game.sfx.play("boom")
@@ -711,6 +734,11 @@ func _player(delta: float) -> void:
 
 
 func _ai(delta: float) -> void:
+	if team == 0 and hero_index >= 0 and hp < max_hp * 0.65:
+		var potion: Node = game.campaign.nearest_potion(self)
+		if potion != null:
+			_move_smooth(clampf((potion.pos_x-pos_x)/35.0,-1,1), clampf((potion.depth-depth)*5,-1,1),delta,1.0)
+			return
 	_think -= delta
 	if _think <= 0.0:
 		_think = randf_range(0.16, 0.26)
@@ -776,7 +804,7 @@ func _ai(delta: float) -> void:
 	for ally in game.fighters:
 		if ally == self or ally.dead or ally.team != team:
 			continue
-		if ally.has_method("get_target") and ally.get_target() == foe and ally.get_instance_id() < get_instance_id():
+		if ally.has_method("get_target") and ally.get_target() == foe and ((ally.get_instance_id() + int(life_t / 2.5)) % 17) < ((get_instance_id() + int(life_t / 2.5)) % 17):
 			active_peers += 1
 	var max_peers := 3 if (foe.is_boss and (is_conscript or is_recruit)) else 4
 	var over_cap := active_peers >= max_peers
@@ -885,7 +913,12 @@ func _follow_player(delta: float) -> void:
 		Vector2(-210.0, -0.06),
 		Vector2(-145.0, 0.16),
 	]
-	var slot: Vector2 = offsets[clampi(hero_index, 0, 3)] if hero_index >= 0 else Vector2(-90.0 * _flank_pref, _lane_bias * 2.2)
+	var slot: Vector2 = offsets[clampi(hero_index, 0, 3)] if hero_index >= 0 else formation_slot
+	if hero_index < 0:
+		if game.formation == "line":
+			slot = Vector2(formation_slot.x, formation_slot.y * 0.4)
+		elif game.formation == "wedge":
+			slot = Vector2(formation_slot.x, signf(formation_slot.y) * absf(formation_slot.x) / 1600.0)
 	var f_dir := float(leader.facing)
 	var tx := clampf(float(leader.pos_x) + slot.x * f_dir, game.play_left + 40.0, game.play_right - 40.0)
 	var td := clampf(float(leader.depth) + slot.y, 0.08, 0.92)
@@ -1461,12 +1494,7 @@ func _pick_target() -> Node:
 	for other in game.fighters:
 		if other == self or other.dead or other.team == team:
 			continue
-		var crowd := 0
-		for ally in game.fighters:
-			if ally == self or ally.dead or ally.team != team:
-				continue
-			if ally.has_method("get_target") and ally.get_target() == other:
-				crowd += 1
+		var crowd: int = game.campaign.target_crowd(other, team)
 
 		var dx := absf(float(other.pos_x) - pos_x)
 		var dd := absf(float(other.depth) - depth) * (360.0 if is_war else 260.0)
@@ -1604,7 +1632,7 @@ func _sync(delta: float) -> void:
 	var target_anim_sc := float(char_scales.get(_anim, 1.0))
 	if dead:
 		var lengths: Vector2 = CORPSE_BODY_LENGTHS.get(char_id, Vector2(250.0, 200.0))
-		var final_death_sc := clampf(lengths.x / maxf(lengths.y, 1.0), 0.85, 1.90)
+		var final_death_sc := clampf(lengths.x / maxf(lengths.y, 1.0), 0.85, 1.08)
 		# Smoothly blend from standing 1.0x into exact lying corpse length across frames 1..4
 		var death_prog := clampf(_anim_t * 2.0, 0.0, 1.0)
 		target_anim_sc = lerpf(1.0, final_death_sc, death_prog)
@@ -1621,8 +1649,8 @@ func _sync(delta: float) -> void:
 
 	var pool_width: float = CORPSE_BODY_LENGTHS[char_id].x * base_scale * depth_scale * 1.12
 	_blood_pool.scale = Vector2(pool_width, pool_width * 0.40) / BLOOD_POOL.get_size()
-	_sprite.scale = Vector2(facing * sc, sc)
-	_sprite.position = Vector2(0.0, _vis_bob + _leap_y)
+	_sprite.scale = Vector2(facing * (-1.0 if char_id == "enemy5" and not dead else 1.0) * sc, sc)
+	_sprite.position = Vector2(0.0, _vis_bob + _leap_y - arrival_height)
 
 	if flash > 0.0:
 		_sprite.modulate = Color(1.55, 1.38, 1.38, 1.0)
@@ -1690,12 +1718,6 @@ func _draw() -> void:
 			draw_string(font, Vector2(-14, bar_y - 3), "Lv.%d" % unit_level, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.70, 0.92, 1.0, 0.92))
 	elif is_recruit and not dead:
 		_stroke_ellipse(Vector2(0, 4), rx + 4.0, 14.5, Color(0.45, 0.78, 1.0, 0.72), 1.8)
-	elif can_revive():
-		var pulse := 0.5 + 0.5 * sin(life_t * 5.0)
-		_stroke_ellipse(Vector2(0, 4), rx + 10.0, 18.0, Color(1.0, 0.88, 0.42, 0.45 + 0.40 * pulse), 2.2)
-		var font := ThemeDB.fallback_font
-		if font:
-			draw_string(font, Vector2(-46, -42.0 - pulse * 4.0), "[E] REVIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.92, 0.52, 0.96))
 
 	# Active Relic Skill Visuals: Alpha Circle Shield & Ranged Slash Aura
 	if shield_t > 0.0 and not dead:
@@ -1779,9 +1801,9 @@ func _stroke_ellipse(center: Vector2, rx: float, ry: float, color: Color, width:
 
 
 func _ensure_library() -> void:
-	if not _library.is_empty():
+	if _library.has(char_id):
 		return
-	for id in ANIMS.keys():
+	for id in [char_id]:
 		_library[id] = {}
 		for anim in ANIMS[id]:
 			var frames: Array = []

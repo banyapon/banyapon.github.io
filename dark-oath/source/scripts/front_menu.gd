@@ -17,6 +17,13 @@ func _ready() -> void:
 	background.color = Color("090909")
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
+	var embers := ColorRect.new()
+	embers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	embers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ember_mat := ShaderMaterial.new()
+	ember_mat.shader = preload("res://shaders/title_embers.gdshader")
+	embers.material = ember_mat
+	add_child(embers)
 	var logo := TextureRect.new()
 	logo.texture = LOGO
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -93,7 +100,7 @@ func _button(text: String, action: Callable) -> Button:
 		style.draw_center = false
 		style.bg_color = Color(0.78, 0.16, 0.16, 0.0)
 		style.border_color = Color("c62828")
-		style.set_border_width_all(0)
+		style.set_border_width_all(1 if state in ["hover", "hover_pressed"] else 0)
 		style.content_margin_top = 4
 		style.content_margin_bottom = 4
 		button.add_theme_stylebox_override(state, style)
@@ -167,7 +174,7 @@ func _build_options() -> void:
 	var pad_hint := Label.new()
 	var pads := Input.get_connected_joypads()
 	var pad_state := "CONNECTED (%s)" % Input.get_joy_name(pads[0]) if not pads.is_empty() else "READY (CONNECT CONTROLLER)"
-	pad_hint.text = "GAMEPAD: %s  ·  A/X ATK · B SKILL · Y REVIVE · LB/RB HERO · LT/RT RELICS" % pad_state
+	pad_hint.text = "GAMEPAD: %s  ·  A/X ATK · B SKILL · Y REVIVE · LB/RB HERO · LT/RT HEAL TARGET ? L3 HEAL ? START PAUSE" % pad_state
 	pad_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pad_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pad_hint.add_theme_font_size_override("font_size", 13)

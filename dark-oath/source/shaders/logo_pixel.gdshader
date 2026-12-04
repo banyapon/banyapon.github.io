@@ -1,7 +1,7 @@
 shader_type canvas_item;
 
 // Fine pixelation for the title logo only.
-uniform float columns = 220.0;
+uniform float columns = 960.0;
 
 void fragment() {
 	vec2 grid = vec2(columns, columns * 0.42);
