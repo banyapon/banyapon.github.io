@@ -56,6 +56,7 @@ var _boss_root: Control
 var _boss_fill: ColorRect
 var _boss_label: Label
 var _banner: Label
+var _banner_direction: TextureRect
 var _end_root: Control
 var _end_title: Label
 var _end_body: Label
@@ -280,7 +281,11 @@ func apply_settings() -> void:
 
 
 func show_banner(text: String) -> void:
-	_banner.text = text
+	_banner.text = text.replace("?", "").strip_edges()
+	_banner_direction.visible = "?" in text
+	var font := _banner.get_theme_font("font")
+	var width := font.get_string_size(_banner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _banner.get_theme_font_size("font_size")).x
+	_banner_direction.position.x = (_banner.size.x + width) * 0.5 + 8.0
 	_banner.modulate.a = 1.0
 
 
@@ -1307,6 +1312,7 @@ func _build_cutscene_ui() -> void:
 	_cut_next_lbl.add_theme_color_override("font_color", Color(0.88, 0.80, 0.56))
 	_cut_next_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text_col.add_child(_cut_next_lbl)
+	_add_direction_icon(_cut_next_lbl)
 
 
 func _bar(fill_color: Color, back_color: Color, height := 9.0) -> Dictionary:
@@ -1370,6 +1376,10 @@ func _build_banner() -> void:
 	_banner.add_theme_constant_override("shadow_offset_y", 2)
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_banner)
+	_banner_direction = _add_direction_icon(_banner)
+	_banner_direction.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_banner_direction.position.y = 20
+	_banner_direction.hide()
 
 
 func _build_pause_menu() -> void:
@@ -1919,3 +1929,16 @@ func _update_joy(pos: Vector2, rect: Rect2) -> void:
 	if d.length() > max_r:
 		d = d.normalized() * max_r
 	_joy_vec = Vector2.ZERO if max_r <= 1.0 else d / max_r
+
+
+func _add_direction_icon(parent: Control) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.texture = preload("res://art/ui/arrow_right.svg")
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(icon)
+	icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	icon.position = Vector2(parent.size.x - 20, (parent.size.y - 18) * 0.5)
+	icon.size = Vector2(18, 18)
+	return icon

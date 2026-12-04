@@ -7,6 +7,7 @@ var _crowds := {}
 var _crowd_frame := -1
 var _maintenance := 0.0
 var _notice: Label
+var _notice_direction: TextureRect
 var _selection: Label
 var _party_box: VBoxContainer
 var _slot_choice: OptionButton
@@ -38,6 +39,9 @@ func _build_ui() -> void:
 	_notice.add_theme_font_size_override("font_size", 19)
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	game.hud.add_child(_notice)
+	_notice_direction = game.hud._add_direction_icon(_notice)
+	_notice_direction.position.y = 2
+	_notice_direction.hide()
 	_selection = Label.new()
 	_selection.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_selection.position = Vector2(-490, -150)
