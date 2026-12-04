@@ -20,6 +20,8 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+PatchManager="*res://scripts/patch_manager.gd"
+
 Session="*res://scripts/session.gd"
 
 [display]

@@ -285,7 +285,7 @@ func read_save() -> Dictionary:
 		return {}
 	var valid_flows := [
 		"prologue_duel", "prologue_aftermath", "ambush_battle",
-		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp", "approach_camp", "village", "giant", "village_return"
+		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp", "approach_camp", "village", "giant", "village_return", "a2_ready", "a2_wave", "a2_boss", "a2_after", "a2_complete"
 	]
 	if not str(data.get("flow", "")) in valid_flows:
 		return {}
@@ -301,6 +301,7 @@ func read_save() -> Dictionary:
 		"boss1", "boss2", "boss5", "enemy3", "enemy4", "boss3", "boss4",
 		"enemy5", "boss6", "enemy6", "boss7"
 	]
+	valid_cids.append_array(["thorn_raider", "spore_acolyte", "root_stalker", "briar_archer", "elder_golem", "wendigo", "verdant_knight"])
 	var living_hero := false
 	for actor in data["actors"]:
 		if not actor is Dictionary or not str(actor.get("char_id", "")) in valid_cids:
@@ -350,6 +351,12 @@ func continue_game() -> void:
 	if busy:
 		return
 	pending_save = read_save()
+	if int(pending_save.get("act", 1)) == 2 and not PatchManager.installed:
+		PatchManager.status = "Install Act II with Update Patch to continue"
+		PatchManager.changed.emit()
+		return
+	if bool(pending_save.get("act_one_complete", false)) and int(pending_save.get("act", 1)) == 1 and PatchManager.installed:
+		pending_save["enter_act2"] = true
 	if not pending_save.is_empty() and not bool(pending_save.get("fresh", false)):
 		go(GAME)
 

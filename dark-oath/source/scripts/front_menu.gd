@@ -5,6 +5,9 @@ const LOGO = preload("res://art/logo/logo.png")
 var _audio: Node
 var _config := ConfigFile.new()
 var _panel: VBoxContainer
+var _resume: Button
+var _patch_button: Button
+var _patch_status: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -49,6 +52,7 @@ func _ready() -> void:
 	else:
 		_button("START GAME", Session.start_new).grab_focus()
 		var resume := _button("CONTINUE", Session.continue_game)
+		_resume = resume
 		resume.disabled = not Session.has_save()
 		resume.tooltip_text = "Resume the latest autosave" if not resume.disabled else "Start a game to create a checkpoint"
 		_button("OPTIONS", func(): Session.go(Session.OPTIONS))
@@ -58,6 +62,40 @@ func _ready() -> void:
 		hint.add_theme_font_size_override("font_size", 16)
 		hint.modulate = Color("8c8170")
 		_panel.add_child(hint)
+		_build_patch_menu()
+
+func _build_patch_menu() -> void:
+	_patch_button = _button("UPDATE PATCH", func(): PatchManager.update_patch(str(ProjectSettings.get_setting("patch/manifest_url", PatchManager.DEFAULT_URL))))
+	_panel.remove_child(_patch_button)
+	add_child(_patch_button)
+	_patch_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_patch_button.position = Vector2(size.x - 214, 20)
+	_patch_button.size = Vector2(194, 42)
+	_patch_status = Label.new()
+	_patch_status.anchor_left = 1.0
+	_patch_status.anchor_right = 1.0
+	_patch_status.offset_left = -490
+	_patch_status.offset_right = -20
+	_patch_status.offset_top = 70
+	_patch_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_patch_status.add_theme_font_size_override("font_size", 20)
+	_patch_status.add_theme_color_override("font_color", Color("bce2b0"))
+	add_child(_patch_status)
+	PatchManager.changed.connect(_refresh_patch)
+	_refresh_patch()
+
+func _refresh_patch() -> void:
+	_patch_button.disabled = PatchManager.busy
+	_patch_button.text = "DOWNLOADING PATCH" if PatchManager.busy else "UPDATE PATCH"
+	_patch_status.text = PatchManager.status
+	var save := Session.read_save()
+	if PatchManager.installed:
+		if bool(save.get("act_one_complete", false)) and int(save.get("act", 1)) == 1:
+			_resume.text = "CONTINUE - NEW MAP: CURSED FOREST"
+		elif int(save.get("act", 1)) == 2:
+			_resume.text = "CONTINUE - ACT II"
+		else:
+			_patch_status.text = "New map installed - complete Act I to continue"
 
 func _button(text: String, action: Callable) -> Button:
 	var button := Button.new()

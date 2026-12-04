@@ -1,5 +1,6 @@
 extends CanvasLayer
 var game: Node
+var subtitle_text := "ACT II - THE BELLS OF BLACKWATER"
 var ready_to_leave := false
 var fade: ColorRect
 var heading: Label
@@ -28,7 +29,7 @@ func _ready() -> void:
 	heading.add_theme_color_override("font_color", Color(0.94,0.87,0.7))
 	column.add_child(heading)
 	var subtitle := Label.new()
-	subtitle.text = "ACT II - THE BELLS OF BLACKWATER"
+	subtitle.text = subtitle_text
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 22)
 	subtitle.modulate = Color(0.6,0.64,0.7)

@@ -1,0 +1,202 @@
+{
+  "id": "dark-oath-act2",
+  "version": "1.0.0",
+  "title": "The Bells of Blackwater - The Cursed Forest",
+  "actors": {
+    "thorn_raider": {
+      "name": "Thorn Raider",
+      "title": "Blackwater Cursed",
+      "range_tag": "Melee",
+      "hp": 110,
+      "dmg": 13,
+      "speed": 165,
+      "reach": 145,
+      "engage_min": 79.75,
+      "engage_max": 123.25,
+      "depth_slop": 0.18,
+      "scale": 0.49,
+      "kind": "sword",
+      "combo": 1,
+      "aura": "84ba72"
+    },
+    "spore_acolyte": {
+      "name": "Spore Acolyte",
+      "title": "Blackwater Cursed",
+      "range_tag": "Ranged",
+      "hp": 85,
+      "dmg": 12,
+      "speed": 145,
+      "reach": 450,
+      "engage_min": 247.50000000000003,
+      "engage_max": 382.5,
+      "depth_slop": 0.18,
+      "scale": 0.48,
+      "kind": "magic",
+      "combo": 1,
+      "aura": "84ba72"
+    },
+    "root_stalker": {
+      "name": "Root Stalker",
+      "title": "Blackwater Cursed",
+      "range_tag": "Melee",
+      "hp": 100,
+      "dmg": 14,
+      "speed": 220,
+      "reach": 125,
+      "engage_min": 68.75,
+      "engage_max": 106.25,
+      "depth_slop": 0.18,
+      "scale": 0.5,
+      "kind": "axe",
+      "combo": 1,
+      "aura": "84ba72"
+    },
+    "briar_archer": {
+      "name": "Briar Archer",
+      "title": "Blackwater Cursed",
+      "range_tag": "Ranged",
+      "hp": 82,
+      "dmg": 11,
+      "speed": 180,
+      "reach": 460,
+      "engage_min": 253.00000000000003,
+      "engage_max": 391.0,
+      "depth_slop": 0.18,
+      "scale": 0.48,
+      "kind": "bow",
+      "combo": 1,
+      "aura": "84ba72"
+    },
+    "elder_golem": {
+      "name": "Hollowroot - Elder Golem",
+      "title": "Blackwater Cursed",
+      "range_tag": "Melee",
+      "hp": 950,
+      "dmg": 27,
+      "speed": 95,
+      "reach": 250,
+      "engage_min": 137.5,
+      "engage_max": 212.5,
+      "depth_slop": 0.18,
+      "scale": 0.9,
+      "kind": "hammer",
+      "combo": 1,
+      "aura": "84ba72"
+    },
+    "wendigo": {
+      "name": "Wendigo - The Borrowed Voice",
+      "title": "Blackwater Cursed",
+      "range_tag": "Melee",
+      "hp": 800,
+      "dmg": 22,
+      "speed": 250,
+      "reach": 210,
+      "engage_min": 115.50000000000001,
+      "engage_max": 178.5,
+      "depth_slop": 0.18,
+      "scale": 0.72,
+      "kind": "axe",
+      "combo": 1,
+      "aura": "84ba72"
+    },
+    "verdant_knight": {
+      "name": "Sir Viridian - Thornbound",
+      "title": "Blackwater Cursed",
+      "range_tag": "Melee",
+      "hp": 1100,
+      "dmg": 25,
+      "speed": 185,
+      "reach": 230,
+      "engage_min": 126.50000000000001,
+      "engage_max": 195.5,
+      "depth_slop": 0.18,
+      "scale": 0.6,
+      "kind": "sword",
+      "combo": 1,
+      "aura": "b66dff"
+    }
+  },
+  "chapters": [
+    {
+      "name": "THE ROOTBOUND ROAD",
+      "tint": "c4e0c5",
+      "boss_id": "elder_golem",
+      "enemies": [
+        "thorn_raider",
+        "root_stalker",
+        "enemy1",
+        "skel1"
+      ],
+      "intro": [
+        "Morv has fallen. Ashfen keeps its lanterns burning, but the silver seal still bears six living bells. The black-sun caravan took the children north, toward Saint Orra.",
+        "Beyond Blackwater, the road has disappeared beneath roots. These sword marks are fresh. Someone fought their way through before us.",
+        "The old Ashblade soldiers are here, marching beside things made of bark. Whatever commands this forest has inherited the war.",
+        "Keep the company together. Clear the road, then establish a camp before we reach the great tree."
+      ],
+      "boss": [
+        "The roots are moving toward that hollow trunk. It is not guarding the road. It IS the gate.",
+        "Its fists take time to rise. Spread out when it winds up, and strike when the wood splits open."
+      ],
+      "outro": [
+        "The golem has stopped. There is a wagon wheel beneath its roots, and a child has tied a red thread around it.",
+        "They were alive when they passed here. Follow the thread. Leave the fallen tree behind; we have broken enough seals without knowing their purpose."
+      ]
+    },
+    {
+      "name": "THE BORROWED VOICES",
+      "tint": "aeb9d4",
+      "boss_id": "wendigo",
+      "enemies": [
+        "spore_acolyte",
+        "briar_archer",
+        "root_stalker",
+        "enemy2",
+        "enemy6"
+      ],
+      "intro": [
+        "The red thread leads into cold mist. I can hear someone calling our names from between the trees.",
+        "Do not answer. The voices are repeating words spoken around our campfire. Nothing living was close enough to hear them.",
+        "Those spores are making the prisoners sleep. Cut down the acolytes and give the archers room to cover our advance.",
+        "Rebuild the camp at the clearing. We need a line of shields, not a crowd lost in the fog."
+      ],
+      "boss": [
+        "There. Antlers above the mist. Every voice came from the same mouth.",
+        "The Wendigo is fast, but it lowers its head before it rushes. Step aside and let the charge pass. Then close around it."
+      ],
+      "outro": [
+        "The voices have gone quiet. These empty wagons still hold blankets, but the tracks continue toward the green watchtower.",
+        "One prisoner scratched a warning into the door: THE KNIGHT KEEPS THEM ALIVE. Find him before we decide what that means."
+      ]
+    },
+    {
+      "name": "THE VIOLET OATH",
+      "tint": "dfc9e9",
+      "boss_id": "verdant_knight",
+      "enemies": [
+        "thorn_raider",
+        "spore_acolyte",
+        "briar_archer",
+        "root_stalker",
+        "enemy3",
+        "enemy4"
+      ],
+      "intro": [
+        "The watchtower is covered in living armor. Beneath it, I can see the monastery gate. This is the last road to Saint Orra.",
+        "The green knight has gathered the remnants of Vardim and the forest creatures into one army. That violet blade is keeping them in line.",
+        "We will not reach the wagons alone. Raise the camp, count every soldier, and choose who holds the center.",
+        "We came to bring the children home. Whatever oath that knight serves, ours does not end at this gate."
+      ],
+      "boss": [
+        "Sir Viridian waits beneath the bell. His armor is a tree growing around a man. The sword is cutting through the roots as well as the air.",
+        "Watch the purple edge. When it flashes, leave its path. Break his guard before the next wave reaches us."
+      ],
+      "outro": [
+        "The violet blade is broken. The roots have released the wagons. They are breathing. All of them are breathing.",
+        "The knight was holding the forest back from the prisoners, even while his oath forced him to fight us. His last word was not a curse. It was Orra.",
+        "Send the rescued children to Ashfen with an escort. Nessa promised a place by the fire; tonight we can keep that promise.",
+        "Inside the broken hilt is another silver strip. The bells are not calling an army. They are counting the hearts beneath the monastery.",
+        "We crossed the cursed forest to find who was ringing them. Now the gate is open, and someone on the other side has begun to answer."
+      ]
+    }
+  ]
+}

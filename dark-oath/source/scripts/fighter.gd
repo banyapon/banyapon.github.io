@@ -310,7 +310,7 @@ static var _spawn_serial := 0
 
 
 func _ready() -> void:
-	var stats: Dictionary = STATS[char_id]
+	var stats: Dictionary = STATS[char_id] if STATS.has(char_id) else PatchManager.actor_definition(char_id)
 	display_name = custom_name if not custom_name.is_empty() else stats["name"]
 	title = custom_title if not custom_title.is_empty() else stats["title"]
 	range_tag = stats["range_tag"]
@@ -362,7 +362,7 @@ func _ready() -> void:
 	var idle_frames: Array = _frames["idle"]
 	var atlas := AtlasTexture.new()
 	atlas.atlas = idle_frames[0]["tex"]
-	atlas.region = HALF_BODY_RECTS.get(char_id, Rect2(64, 16, 152, 168))
+	atlas.region = HALF_BODY_RECTS.get(char_id, Rect2(180, 20, 160, 170))
 	portrait = atlas
 	_ready_done = true
 	_animate(0.0)
@@ -375,10 +375,10 @@ func get_target() -> Node:
 
 static func make_half_portrait(cid: String) -> AtlasTexture:
 	var path := "res://art/sprites/%s/%s_idle_1.png" % [cid, cid]
-	var tex: Texture2D = load(path)
+	var tex: Texture2D = load(path) if STATS.has(cid) else Engine.get_main_loop().root.get_node("PatchManager").texture("res://dlc/act2/sprites/%s/%s_idle_1.png" % [cid,cid])
 	var atlas := AtlasTexture.new()
 	atlas.atlas = tex
-	atlas.region = HALF_BODY_RECTS.get(cid, Rect2(72, 20, 120, 136))
+	atlas.region = HALF_BODY_RECTS.get(cid, Rect2(180, 20, 160, 170))
 	return atlas
 
 
@@ -1012,7 +1012,15 @@ func _boss(delta: float) -> void:
 
 func _begin_telegraph(hero: Node) -> void:
 	_boss_pattern += 1
-	if char_id == "boss5":
+	if char_id in ["elder_golem", "wendigo", "verdant_knight"]:
+		_boss_kind = "slam" if _boss_pattern % 2 == 0 else "sweep"
+		if char_id == "wendigo":
+			_boss_kind = "charge" if _boss_pattern % 3 != 0 else "sweep"
+		elif char_id == "verdant_knight" and _boss_pattern % 3 == 0:
+			_boss_kind = "charge"
+		_boss_phase = "telegraph"
+		_boss_dur = 1.15 if char_id == "elder_golem" else (0.70 if char_id == "wendigo" else 0.85)
+	elif char_id == "boss5":
 		if _boss_pattern % 3 == 0:
 			_boss_kind = "charge"
 		elif _boss_pattern % 3 == 1:
@@ -1339,7 +1347,12 @@ func _tick_boss_strike(delta: float) -> void:
 		var reach_now := 262.0 if _boss_kind == "sweep" else 224.0
 		var slop := 0.28 if _boss_kind == "sweep" else 0.21
 		_deal(reach_now, dmg, slop, "front")
-		if char_id == "boss2" and _boss_kind == "sweep":
+		if char_id == "verdant_knight" and _boss_kind == "sweep":
+			game.spawn_slash_wave(self, dmg * 0.7, Color(0.72,0.25,1.0))
+		elif char_id == "elder_golem" and _boss_kind == "slam":
+			for spread in [-0.18,0.0,0.18]:
+				game.spawn_arrow(self,dmg*0.55,spread,0.48,0,true)
+		elif char_id == "boss2" and _boss_kind == "sweep":
 			for spread in [-0.12, 0.0, 0.12]:
 				game.spawn_arrow(self, dmg * 0.72, spread, 0.64, 0, true)
 		elif char_id == "boss3" and _boss_kind == "sweep":
@@ -1357,7 +1370,7 @@ func _tick_boss_strike(delta: float) -> void:
 		state = State.IDLE
 		_set_anim("idle")
 		_boss_phase = "recover"
-		_boss_t = 0.72
+		_boss_t = 1.35 if char_id == "elder_golem" else (0.95 if char_id == "verdant_knight" else 0.72)
 		_sprite.modulate = Color.WHITE
 
 
@@ -1658,7 +1671,7 @@ func _sync(delta: float) -> void:
 		target_bob = sin(life_t * 2.2) * -0.7
 	_vis_bob = lerpf(_vis_bob, target_bob, 1.0 - exp(-maxf(delta, 0.008) * 14.0))
 
-	var pool_width: float = CORPSE_BODY_LENGTHS[char_id].x * base_scale * depth_scale * 1.12
+	var pool_width: float = CORPSE_BODY_LENGTHS.get(char_id, Vector2(280,280)).x * base_scale * depth_scale * 1.12
 	_blood_pool.scale = Vector2(pool_width, pool_width * 0.40) / BLOOD_POOL.get_size()
 	_sprite.scale = Vector2(facing * (-1.0 if char_id == "enemy5" and not dead else 1.0) * sc, sc)
 	_sprite.position = Vector2(0.0, _vis_bob + _leap_y - arrival_height)
@@ -1813,12 +1826,15 @@ func _ensure_library() -> void:
 		return
 	for id in [char_id]:
 		_library[id] = {}
-		for anim in ANIMS[id]:
+		for anim in ANIMS.get(id, ["idle", "walk", "attack", "hurt", "death"]):
 			var frames: Array = []
 			for n in range(1, 5):
 				var path := "res://art/sprites/%s/%s_%s_%d.png" % [id, id, anim, n]
-				var tex: Texture2D = load(path)
+				var dlc := not STATS.has(id)
+				if dlc:
+					path = "res://dlc/act2/sprites/%s/%s_%s_%d.png" % [id,id,anim,n]
+				var tex: Texture2D = PatchManager.texture(path) if dlc else load(path)
 				var key := "%s/%s_%s_%d.png" % [id, id, anim, n]
-				var off: Vector2 = Anchors.DATA.get(key, Vector2.ZERO)
+				var off: Vector2 = Vector2(0,-146) if dlc else Anchors.DATA.get(key, Vector2.ZERO)
 				frames.append({"tex": tex, "off": off, "bounds": tex.get_image().get_used_rect()})
 			_library[id][anim] = frames

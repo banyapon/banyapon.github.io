@@ -172,6 +172,11 @@ var special_queued := false
 var switch_queued := false
 var touch_attack_held := false
 
+var act := 1
+var act2_chapter := 0
+var act2_complete := false
+var act_two: RefCounted
+
 var _inputs_ready := false
 
 
@@ -208,7 +213,16 @@ func _ready() -> void:
 	var checkpoint: Dictionary = Session.pending_save
 	Session.pending_save = {}
 	if checkpoint.has("actors"):
+		var entering := bool(checkpoint.get("enter_act2", false))
+		if entering or int(checkpoint.get("act", 1)) == 2:
+			act = 2
+			act_two = preload("res://scripts/act_two.gd").new()
+			act_two.game = self
+		if entering:
+			checkpoint["act"] = 2
 		_restore_checkpoint(checkpoint)
+		if act == 2:
+			act_two.setup(entering)
 	else:
 		_begin_intro_cutscene()
 	_apply_settings()
@@ -349,6 +363,10 @@ func _process(delta: float) -> void:
 		return
 
 	_keep_enemies_engaged(delta)
+
+	if act == 2:
+		act_two.tick(delta)
+		return
 
 	match flow:
 		"approach_camp":
@@ -758,6 +776,9 @@ func _finish_cutscene(skipped: bool) -> void:
 	attack_queued = false
 	special_queued = false
 
+	if act == 2 and _cut_id.begins_with("act2_"):
+		act_two.finish_cutscene(_cut_id)
+		return
 	if _cut_id == "intro":
 		flow = "prologue_duel"
 		hud.apply_settings()
@@ -1026,6 +1047,8 @@ func _keep_enemies_engaged(delta: float) -> void:
 
 
 func progress_text() -> String:
+	if act == 2:
+		return "GOLD %dG - BLACKWATER %d/3" % [gold,act2_chapter+1]
 	var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
 	var pct := int(round(clampf((px - STAGE_LEFT) / (STAGE_RIGHT - STAGE_LEFT), 0.0, 1.0) * 100.0))
 	return "GOLD %dG   -   Vardim %d%%" % [gold, pct]
@@ -1161,6 +1184,9 @@ func _stage_boss_x() -> float:
 
 
 func _begin_wave(from_camp := false) -> void:
+	if act == 2:
+		act_two.begin_wave(from_camp)
+		return
 	if wave == 2 and not from_camp:
 		_prepare_war_camp()
 		return
@@ -2558,6 +2584,9 @@ func _begin_dragon_victory() -> void:
 
 
 func on_boss_dead() -> void:
+	if act == 2:
+		act_two.boss_dead()
+		return
 	boss_warn = null
 	if stage == 4 and living_boss_count() > 0:
 		banner("ONE WARLORD FALLS  -  FINISH THE SECOND!")
@@ -2656,6 +2685,8 @@ func flash(color: Color) -> void:
 
 
 func wave_text() -> String:
+	if act == 2:
+		return "ACT II - CH.%d - WAVE %d/3" % [act2_chapter + 1, wave]
 	if flow == "approach_camp":
 		return "WAR CAMP - WALK TO THE ENTRANCE"
 	if boss_started and stage == 10:
@@ -2740,7 +2771,7 @@ func save_checkpoint() -> void:
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
-		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims", "act_one_complete"
+		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims", "act_one_complete", "act", "act2_chapter", "act2_complete"
 	]:
 		data[key] = get(key)
 	for fighter in fighters:
@@ -2766,7 +2797,7 @@ func _restore_checkpoint(data: Dictionary) -> void:
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
-		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims", "act_one_complete"
+		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims", "act_one_complete", "act", "act2_chapter", "act2_complete"
 	]:
 		if data.has(key):
 			set(key, data[key])
@@ -2846,7 +2877,7 @@ func _restore_checkpoint(data: Dictionary) -> void:
 				giant.set(key,float(state[key]))
 		giant._heal_threshold = float(state.get("heal_threshold", maxf(0.0, floorf(giant.hp / giant.max_hp * 4.0) * 0.25)))
 		giant._place()
-	if act_one_complete:
+	if act_one_complete and act == 1:
 		_finish_act_one.call_deferred()
 	banner("CHECKPOINT RESTORED")
 
