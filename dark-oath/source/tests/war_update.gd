@@ -44,11 +44,20 @@ func run() -> void:
 	game.player.pos_x = game.camp_x
 	game.player.depth = game.camp_depth
 	game._tick_camp_approach()
-	game.gold = 2000
-	check(game.recruited_army.size() == 12, "Twelve soldiers ready at camp")
+	game.gold = 5000
+	check(game.recruited_army.size() == 5, "Five soldiers ready at camp")
 	check(game.upgrade_army_soldier() and game.recruited_army[0] == 2, "Upgrade starting soldier")
-	for i in 18:
-		check(game.recruit_blue_soldier(1), "Recruit within cap")
+	for i in 10:
+		check(game.recruit_blue_soldier(1), "Early recruitment within cap")
+	var gold_at_cap: int = game.gold
+	check(not game.recruit_blue_soldier(1) and game.gold == gold_at_cap, "Early cap rejects sixteenth soldier without charging")
+	game.stage = 4
+	check(game.army_capacity() == 20, "Midgame capacity twenty")
+	game.stage = 7
+	check(game.army_capacity() == 25, "Late capacity twenty-five")
+	game.stage = 9
+	for i in 15:
+		check(game.recruit_blue_soldier(1), "Final recruitment within thirty cap")
 	check(game.recruited_army.size() == 30, "Thirty actual soldiers")
 	check(not game.recruit_blue_soldier(1), "Reject 31st soldier")
 	check(session.read_save().get("recruited_army", []).size() == 30, "Camp purchases saved")

@@ -96,17 +96,17 @@ func run() -> void:
 	game.player.pos_x = game.camp_x
 	game.player.depth = game.camp_depth
 	game._tick_camp_approach()
-	check(game.recruited_army.size() == 12, "First muster supplies twelve soldiers")
+	check(game.recruited_army.size() == 5, "First muster supplies five soldiers")
 	await capture("camp")
 	var expected: int = game.campaign.enemy_strength()
-	check(expected >= 16 and expected <= 20, "Enemy army matches party plus troops")
+	check(expected >= 9 and expected <= 13, "Enemy army matches party plus troops")
 	game.campaign._slot_choice.select(0)
 	game.campaign.reorder_party()
 	check(game.heroes[1] == first and first.hero_index == 1, "Party slots can reorder")
 	game.campaign.refresh_party_controls()
 	game.campaign._reserve_choice.select(game.campaign._reserves.size()-1)
 	game.campaign.swap_reserve()
-	check(game.heroes.size() == 4 and game.heroes[0].is_promoted and game.recruited_army.size() == 11, "Army soldier swaps into four-slot party")
+	check(game.heroes.size() == 4 and game.heroes[0].is_promoted and game.recruited_army.size() == 4, "Army soldier swaps into four-slot party")
 	game.launch_wave3_war()
 	check(game.pending >= game.campaign.allied_strength(), "Next wave matches deployed army")
 	var actor = game.heroes[0]

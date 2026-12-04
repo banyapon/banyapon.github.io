@@ -107,6 +107,9 @@ var _syncing_ui := false
 func _ready() -> void:
 	layer = 10
 	game = get_parent()
+	var revive_overlay := preload("res://scripts/revive_overlay.gd").new()
+	revive_overlay.game = game
+	add_child(revive_overlay)
 	_portrait_mat = ShaderMaterial.new()
 	_portrait_mat.shader = PortraitPixelShader
 	_portrait_mat.set_shader_parameter("mode", Session.pixel_filter_mode)
@@ -982,7 +985,7 @@ func _build_war_camp_ui() -> void:
 	hdr.add_child(_camp_gold_lbl)
 
 	var sub := Label.new()
-	sub.text = "First muster: 12 soldiers. Keep survivors, recruit up to 30, and arrange your party before marching."
+	sub.text = "Start with 5 soldiers. Early cap: 15. Later caps: 20 / 25 / 30. Spend gold on recruits, ranks or healing."
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_font_size_override("font_size", 14)
 	sub.add_theme_color_override("font_color", Color(0.88, 0.90, 0.94))
@@ -1092,7 +1095,7 @@ func _refresh_war_camp() -> void:
 			c3 += 1
 	var total_blue: int = game.recruited_army.size()
 	var effective_blue := total_blue
-	_camp_counts_lbl.text = "Recruited Blue Army:  Lv.1 Levy x%d   ·   Lv.2 Lancer x%d   ·   Lv.3 Oathguard x%d   (%d / %d)" % [c1, c2, c3, total_blue, int(game.MAX_BLUE_ARMY)]
+	_camp_counts_lbl.text = "Recruited Blue Army:  Lv.1 Levy x%d   ·   Lv.2 Lancer x%d   ·   Lv.3 Oathguard x%d   (%d / %d)" % [c1, c2, c3, total_blue, game.army_capacity()]
 	var enemy_count: int = game.campaign.enemy_strength(13)
 	_camp_army_lbl.text = "%d heroes + %d soldiers vs %d enemies" % [game.living_heroes().size(), effective_blue, enemy_count]
 	var upgrade_index: int = game.army_upgrade_index()
@@ -1102,7 +1105,7 @@ func _refresh_war_camp() -> void:
 
 	var costs := [90, 160, 260]
 	for i in _camp_tier_btns.size():
-		_camp_tier_btns[i].disabled = (g < costs[i]) or (total_blue >= int(game.MAX_BLUE_ARMY))
+		_camp_tier_btns[i].disabled = (g < costs[i]) or (total_blue >= game.army_capacity())
 
 
 func _labeled_bar(tag: String, fill_color: Color, back_color: Color, height: float) -> Dictionary:

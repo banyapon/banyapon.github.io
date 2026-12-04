@@ -1221,7 +1221,7 @@ func _open_wave3_war_camp() -> void:
 	if not army_initialized:
 		army_initialized = true
 		recruited_army.clear()
-		for i in 12:
+		for i in 5:
 			recruited_army.append(1)
 	else:
 		recruited_army.clear()
@@ -1239,6 +1239,16 @@ func _open_wave3_war_camp() -> void:
 	if hud and hud.has_method("set_war_camp_visible"):
 		hud.set_war_camp_visible(true)
 	save_checkpoint()
+
+
+func army_capacity() -> int:
+	if stage <= 3:
+		return 15
+	if stage <= 6:
+		return 20
+	if stage <= 8:
+		return 25
+	return MAX_BLUE_ARMY
 
 
 func army_upgrade_index() -> int:
@@ -1272,7 +1282,7 @@ static func blue_soldier_char_id(level: int) -> String:
 func recruit_blue_soldier(level: int) -> bool:
 	if not war_camp_open:
 		return false
-	if recruited_army.size() >= MAX_BLUE_ARMY:
+	if recruited_army.size() >= army_capacity():
 		return false
 	var idx := clampi(level - 1, 0, BLUE_SOLDIER_TIERS.size() - 1)
 	var tier: Dictionary = BLUE_SOLDIER_TIERS[idx]

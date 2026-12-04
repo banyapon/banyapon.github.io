@@ -1718,20 +1718,6 @@ func _draw() -> void:
 			draw_string(font, Vector2(-14, bar_y - 3), "Lv.%d" % unit_level, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.70, 0.92, 1.0, 0.92))
 	elif is_recruit and not dead:
 		_stroke_ellipse(Vector2(0, 4), rx + 4.0, 14.5, Color(0.45, 0.78, 1.0, 0.72), 1.8)
-	elif can_revive():
-		var arrow_y := -30.0 + sin(life_t * 5.0) * 5.0
-		draw_colored_polygon(PackedVector2Array([Vector2(-9, arrow_y-12), Vector2(9, arrow_y-12), Vector2(0, arrow_y)]), Color(1.0, 0.86, 0.15))
-		var pulse := 0.5 + 0.5 * sin(life_t * 5.0)
-		_stroke_ellipse(Vector2(0, 4), rx + 10.0, 18.0, Color(1.0, 0.88, 0.42, 0.45 + 0.40 * pulse), 2.2)
-		var font := ThemeDB.fallback_font
-		if font:
-			var clock_text := "%02d:%02d" % [ceili(revive_remaining) / 60, ceili(revive_remaining) % 60]
-			var clock_width := font.get_string_size(clock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
-			draw_rect(Rect2(-46, -103, 92, 60), Color(0.04, 0.03, 0.01, 0.88))
-			draw_string(font, Vector2(-clock_width * 0.5, -76), clock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1.0, 0.92, 0.35))
-			var hint := "[Y / E] REVIVE"
-			var hint_width := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-			draw_string(font, Vector2(-hint_width * 0.5, -52), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.92, 0.52))
 
 	# Active Relic Skill Visuals: Alpha Circle Shield & Ranged Slash Aura
 	if shield_t > 0.0 and not dead:

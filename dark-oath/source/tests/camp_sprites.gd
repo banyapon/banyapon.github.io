@@ -59,7 +59,7 @@ func run() -> void:
 	check(not game.war_camp_open, "Must reach entrance lane")
 	game.player.depth = game.camp_depth
 	game._tick_camp_approach()
-	check(game.war_camp_open and game.paused and game.recruited_army.size() == 12, "Contact opens recruitment")
+	check(game.war_camp_open and game.paused and game.recruited_army.size() == 5, "Contact opens recruitment")
 	var gold: int = game.gold
 	game._tick_camp_approach()
 	check(game.gold == gold, "Contact bonus awarded once")
