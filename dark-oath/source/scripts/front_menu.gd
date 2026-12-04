@@ -202,3 +202,6 @@ func _apply_audio() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if options and event.is_action_pressed("ui_cancel"):
 		Session.go(Session.TITLE)
+	elif not options and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		get_tree().quit()
