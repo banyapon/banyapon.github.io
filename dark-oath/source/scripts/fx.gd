@@ -147,9 +147,9 @@ func blood_hit(pos: Vector2, direction: float, heavy := false) -> void:
 		"r": 145.0 if heavy else 95.0, "life": 0.22, "max": 0.22})
 
 
-func shatter_body(tex: Texture2D, pos: Vector2, offset: Vector2, scale_vec: Vector2) -> void:
+func shatter_body(tex: Texture2D, pos: Vector2, offset: Vector2, scale_vec: Vector2, source_bounds: Rect2i = Rect2i()) -> void:
 	# Actual pieces of this fighter's sprite disperse, then leave only the blood pool.
-	var bounds := tex.get_image().get_used_rect()
+	var bounds := source_bounds if source_bounds.has_area() else tex.get_image().get_used_rect()
 	var tile := Vector2(bounds.size) / Vector2(3, 4)
 	for y in 4:
 		for x in 3:
@@ -166,6 +166,13 @@ func _process(delta: float) -> void:
 		_ground.queue_redraw()
 		_glow.queue_redraw()
 		return
+	# Bound overlapping effects during full-army clashes.
+	if _mix_items.size() > 600:
+		_mix_items.assign(_mix_items.slice(-600))
+	if _glow_items.size() > 160:
+		_glow_items.assign(_glow_items.slice(-160))
+	if _ground_items.size() > 96:
+		_ground_items.assign(_ground_items.slice(-96))
 	_ground_items = _tick_list(_ground_items, delta, false)
 	_mix_items = _tick_list(_mix_items, delta, true)
 	_glow_items = _tick_list(_glow_items, delta, false)

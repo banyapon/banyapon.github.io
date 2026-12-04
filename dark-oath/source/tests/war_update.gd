@@ -106,6 +106,7 @@ func run() -> void:
 	game.queue_free()
 	await process_frame
 	await process_frame
+	await create_timer(0.25).timeout
 	if save_backup == null:
 		DirAccess.remove_absolute(save_path)
 	else:

@@ -64,7 +64,7 @@ func run() -> void:
 	game._tick_camp_approach()
 	check(game.gold == gold, "Contact bonus awarded once")
 	game.launch_wave3_war()
-	check(game.wave == 3 and game.flow == "spawning" and game.pending == game.S2_WAVES[2], "Stage 2 camp launches correct Wave 3")
+	check(game.wave == 3 and game.flow == "spawning" and game.pending == game.campaign.enemy_strength(), "Stage 2 camp launches correct Wave 3")
 	check(not game._camp_sprite.visible, "Camp hidden during battle")
 	for f in game.fighters:
 		f.set_process(false)
@@ -127,6 +127,7 @@ func run() -> void:
 	game.queue_free()
 	await process_frame
 	await process_frame
+	await create_timer(0.25).timeout
 	if backup == null:
 		DirAccess.remove_absolute(session.SAVE_PATH)
 	else:
