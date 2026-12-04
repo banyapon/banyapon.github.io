@@ -2,3 +2,7 @@ build/
 
 # Local AR project; do not re-add the orphan Git submodule (breaks Pages checkout).
 /arsmartheritage/
+
+# Archived sites retained locally, no longer published through GitHub Pages.
+/ar/
+/studio/

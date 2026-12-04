@@ -1,0 +1,10 @@
+# Publish the website and playable game, not development assets or exports.
+# Source remains versioned so the Godot project can still be rebuilt.
+exclude:
+  - dark-oath/source
+  - dark-oath/build
+  - dark-oath/store
+  - build
+  - node_modules
+  - ar
+  - studio
