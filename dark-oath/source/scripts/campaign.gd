@@ -110,9 +110,9 @@ func _process(delta: float) -> void:
 	_selection.visible = not game.paused and not game.in_cutscene and not Input.get_connected_joypads().is_empty()
 	if is_instance_valid(selected):
 		_selection.text = "L2 / R2: HEAL %s   |   L3: +25%% HP (25G)" % str(selected.display_name).to_upper()
-	_notice_direction.visible = game.flow == "village" and warnings.is_empty()
+	_notice_direction.visible = game.flow in ["village", "village_return"] and warnings.is_empty()
 	if _notice_direction.visible:
-		_notice.text = "EAST GATE        " if game.village_quest else "FIND NESSA, THE ELDER        "
+		_notice.text = "TALK TO NESSA [E / Y]        " if game.flow == "village_return" else ("EAST GATE        " if game.village_quest else "FIND NESSA, THE ELDER        ")
 	if game.paused:
 		return
 	_maintenance += delta
@@ -210,7 +210,7 @@ func resolve_dialogue(source: Dictionary) -> Dictionary:
 			var alive: Array = game.living_heroes()
 			actor = alive[slot % alive.size()] if not alive.is_empty() else null
 		if is_instance_valid(actor):
-			if actor.char_id != cid or actor.is_promoted:
+			if (actor.char_id != cid or actor.is_promoted) and not bool(step.get("party_line", false)):
 				step["text"] = _successor_line(str(step.get("chapter","")))
 			step["speaker"] = "%s  -  %s" % [actor.display_name.to_upper(), actor.title]
 			step["cid"] = actor.char_id
@@ -359,7 +359,7 @@ func _tick_revive_timers(delta: float) -> void:
 func _update_music() -> void:
 	if not is_instance_valid(game.sfx):
 		return
-	var quiet: bool = game.war_camp_open or game.flow in ["approach_camp", "village", "village_talk", "village_return", "ending", "done"]
+	var quiet: bool = game.war_camp_open or game.flow in ["approach_camp", "village", "village_talk", "village_return", "village_epilogue", "s10_post", "ending", "done"]
 	var boss_fight: bool = game.flow in ["boss", "boss_dragon", "giant", "prologue_duel"]
 	var context := "quiet" if quiet else ("boss" if boss_fight else "stage%d" % game.stage)
 	if context != _music_context:

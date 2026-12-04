@@ -285,7 +285,7 @@ func read_save() -> Dictionary:
 		return {}
 	var valid_flows := [
 		"prologue_duel", "prologue_aftermath", "ambush_battle",
-		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp", "approach_camp", "village"
+		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp", "approach_camp", "village", "giant", "village_return"
 	]
 	if not str(data.get("flow", "")) in valid_flows:
 		return {}

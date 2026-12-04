@@ -394,12 +394,16 @@ func _draw_lance_poly(canvas: CanvasItem, item: Dictionary, t: float, am: float,
 
 
 func _draw_burst(canvas: CanvasItem, item: Dictionary, t: float, am: float) -> void:
+	if t < 0.04:
+		return
 	var c: Color = item["c"]
 	var origin: Vector2 = item["p"]
 	var heavy := bool(item.get("heavy", false))
 	var base_ang := float(item.get("seed", 0.0))
 	var count := 8 if heavy else 6
 	var grow := 1.0 - t
+	# Local coordinates avoid precision loss in distant campaign stages.
+	canvas.draw_set_transform(origin)
 	for i in count:
 		var angle := base_ang + TAU * float(i) / float(count)
 		var d0 := 6.0 + grow * 14.0
@@ -407,15 +411,16 @@ func _draw_burst(canvas: CanvasItem, item: Dictionary, t: float, am: float) -> v
 		var dir := Vector2(cos(angle), sin(angle) * 0.78)
 		var perp := Vector2(-dir.y, dir.x) * (3.2 if heavy else 2.2) * t
 		var shard := PackedVector2Array([
-			origin + dir * d0,
-			origin + dir * ((d0 + d1) * 0.5) + perp,
-			origin + dir * d1,
-			origin + dir * ((d0 + d1) * 0.5) - perp,
+			dir * d0,
+			dir * ((d0 + d1) * 0.5) + perp,
+			dir * d1,
+			dir * ((d0 + d1) * 0.5) - perp,
 		])
 		var sc := c.lightened(0.35)
 		sc.a = pow(t, 0.9) * 0.78 * am
 		canvas.draw_colored_polygon(shard, sc)
 
+	canvas.draw_set_transform(Vector2.ZERO)
 
 func _draw_warn(canvas: CanvasItem, warn: Dictionary) -> void:
 	var y: float = game.depth_to_y(float(warn["depth"]))

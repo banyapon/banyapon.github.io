@@ -139,6 +139,7 @@ var _s8_pre_boss := false
 var _s8_post_boss := false
 var _s9_post_boss := false
 var village_quest := false
+var act_one_complete := false
 var villagers: Array = []
 var giant: Node = null
 var boss_warn = null
@@ -239,6 +240,8 @@ func _build_portraits() -> void:
 
 
 func _process(delta: float) -> void:
+	if phase == "epilogue":
+		return
 	if campaign.cinematic_active():
 		return
 	delta = minf(delta, 0.05)
@@ -323,7 +326,13 @@ func _process(delta: float) -> void:
 		elif Input.is_action_just_pressed("item_9"):
 			try_revive_nearest()
 
-	if player and is_instance_valid(player) and not player.dead:
+	if flow == "boss_dragon" and bone_dragon != null and is_instance_valid(bone_dragon) and not bone_dragon.dead:
+		var view_w := get_viewport().get_visible_rect().size.x
+		var arena_cx := clampf(float(bone_dragon.anchor_x) - view_w * 0.5 + 36.0, _cam_min_x(), _cam_max_x())
+		cam_x = lerpf(cam_x, arena_cx, 1.0 - exp(-delta * 5.0))
+	elif flow == "giant" and is_instance_valid(giant) and not giant.dead:
+		cam_x = lerpf(cam_x, giant.arena_center, 1.0 - exp(-delta * 5.0))
+	elif player and is_instance_valid(player) and not player.dead:
 		var target_cx := clampf(float(player.pos_x) + float(player.facing) * 64.0, _cam_min_x(), _cam_max_x())
 		cam_x = lerpf(cam_x, target_cx, 1.0 - exp(-delta * 6.2))
 
@@ -346,6 +355,8 @@ func _process(delta: float) -> void:
 			_tick_camp_approach()
 		"village":
 			_tick_village()
+		"village_return":
+			_tick_village_return()
 		"prologue_duel":
 			if enemy_count() == 0:
 				flow = "prologue_aftermath"
@@ -796,8 +807,7 @@ func _finish_cutscene(skipped: bool) -> void:
 		_warp_to_village()
 	elif _cut_id == "village_oath":
 		hud.apply_settings()
-		banner("ASHFEN IS UNDER OUR PROTECTION")
-		_start_ending("win")
+		_finish_act_one()
 	elif _cut_id == "village_talk":
 		flow = "village"
 		stage_limit = VILLAGE_RIGHT + 120.0
@@ -2232,25 +2242,76 @@ func _warp_to_village() -> void:
 	stage = 9
 	stage_limit = VILLAGE_RIGHT
 	flow = "village_return"
+	in_cutscene = false
+	boss = null
+	if is_instance_valid(giant):
+		giant.queue_free()
+	giant = null
+	_spawn_villagers()
+	for npc in villagers:
+		npc.visible = true
+		npc.set_process(true)
+		npc._draw_frame(0.0)
+	cam_x = 35200.0
+	for hero in heroes:
+		if is_instance_valid(hero) and not hero.dead:
+			hero.pos_x = 35020.0 + float(hero.hero_index) * 38.0
+			hero.depth = 0.54 + float(hero.hero_index) * 0.04
+			hero.stop_cutscene_walk()
+			hero._sync(1.0)
+	if is_instance_valid(player):
+		player.pos_x = 35020.0
+	_update_bounds()
+	_set_arena_look()
+	_sync_camera(Vector2.ZERO)
+	banner("ASHFEN - SPEAK WITH NESSA [E / Y] OR ATTACK NEAR HER")
+	save_checkpoint()
+	print("VILLAGE_RETURN")
+
+
+func _tick_village_return() -> void:
+	var npc := _nearest_villager()
+	if npc and (Input.is_action_just_pressed("revive") or consume_attack()):
+		_begin_village_epilogue()
+
+
+func _begin_village_epilogue() -> void:
+	banner("")
+	flow = "village_epilogue"
 	_cut_id = "village_oath"
 	in_cutscene = true
-	if player:
-		player.pos_x = 35400.0
-		cam_x = 35500.0
-	for hero in heroes:
-		if hero and is_instance_valid(hero) and not hero.dead:
-			hero.pos_x = 35340.0 + float(hero.hero_index) * 36.0
 	_cut_cam_x = cam_x
-	_set_arena_look()
 	_cut_steps = [
-		{"chapter": "ASHFEN  -  RETURN", "speaker": "NESSA  -  Elder", "text": "You came back. The east is quiet.", "cid": "villager_nessa", "color": Color(0.86, 0.72, 0.48)},
-		{"chapter": "ASHFEN  -  RETURN", "speaker": "KAEL  -  Oathblade", "text": "From now on, we protect this lane. If something comes out of the east again, it meets us first.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "ASHFEN  -  RETURN", "speaker": "MERA", "text": "Then we will keep the rakes. And we will keep the doors open.", "cid": "villager_mera", "color": Color(0.7, 0.78, 0.62)},
-		{"chapter": "ASHFEN  -  RETURN", "speaker": "BRYNN  -  Warhammer", "text": "Tomorrow is unnamed. Tonight, Ashfen stands.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter":"ASHFEN - THE NIGHT AFTER", "speaker":"NESSA - ELDER", "cid":"villager_nessa", "text":"You brought our people home. Sit by the fire. For one night, let the road carry its own dead.", "color":Color(0.86,0.72,0.48)},
+		{"chapter":"ASHFEN - THE NIGHT AFTER", "speaker":"THE COMPANY", "cid":"hero1", "party_line":true, "text":"Morv will not return. But that gold mask was a seal, not a crown. Who put it on him?", "color":Color(0.48,0.82,1.0)},
+		{"chapter":"ASHFEN - THE BROKEN CROSS", "speaker":"BRAM", "cid":"villager_bram", "text":"His cross split when it struck the road. I found this inside: a strip of silver, marked with seven bells. One has gone dark.", "color":Color(0.82,0.72,0.5)},
+		{"chapter":"ASHFEN - THE BROKEN CROSS", "speaker":"EDRICK", "cid":"villager_edrick", "text":"The bells of Saint Orra. My father guarded that monastery, beyond Blackwater. They sealed something beneath it before Vardim had a king.", "color":Color(0.82,0.72,0.5)},
+		{"chapter":"ASHFEN - THE MISSING CARAVAN", "speaker":"MERA", "cid":"villager_mera", "text":"Three nights ago, a northern caravan stopped here. No merchants. No goods. Only locked wagons, and children calling through the boards.", "color":Color(0.7,0.78,0.62)},
+		{"chapter":"ASHFEN - THE MISSING CARAVAN", "speaker":"TORV", "cid":"villager_torv", "text":"Their riders wore no king's colors. A black sun was stitched over every heart. They took the old road to Blackwater.", "color":Color(0.7,0.78,0.62)},
+		{"chapter":"ASHFEN - THE SECOND BELL", "speaker":"LIRA", "cid":"villager_lira", "text":"And when the giant fell, the dry well began to ring. Listen. It is ringing again.", "color":Color(0.7,0.78,0.62)},
+		{"chapter":"ASHFEN - THE SECOND BELL", "speaker":"THE COMPANY", "cid":"hero3", "party_line":true, "text":"We thought we were breaking an army. We may have broken the first lock. Those children cannot wait for us to understand the rest.", "color":Color(0.42,0.95,0.88)},
+		{"chapter":"ASHFEN - AN OATH KEPT", "speaker":"NESSA - ELDER", "cid":"villager_nessa", "text":"Then take our lanterns. We will mend the gate and keep watch. You gave us tonight. Bring those children their tomorrow.", "color":Color(0.86,0.72,0.48)},
+		{"chapter":"ASHFEN - AN OATH KEPT", "speaker":"THE COMPANY", "cid":"hero2", "party_line":true, "text":"We leave at first light. Count the living, tend the wounded, and keep a place at the fire for everyone we bring back.", "color":Color(1.0,0.64,0.28)},
+		{"chapter":"ACT II - THE BELLS OF BLACKWATER", "speaker":"THE COMPANY", "cid":"hero4", "party_line":true, "text":"Six bells remain. This time, we find out who is ringing them.", "color":Color(0.60,1.0,0.72)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
-	print("VILLAGE_RETURN")
+
+
+func _finish_act_one() -> void:
+	if phase == "epilogue":
+		return
+	in_cutscene = false
+	act_one_complete = true
+	flow = "village_return"
+	save_checkpoint()
+	phase = "epilogue"
+	flow = "done"
+	attack_queued = false
+	special_queued = false
+	var end_card := preload("res://scripts/act_ending.gd").new()
+	end_card.game = self
+	add_child(end_card)
 
 
 func _begin_stage8_pre_boss() -> void:
@@ -2679,7 +2740,7 @@ func save_checkpoint() -> void:
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
-		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims"
+		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims", "act_one_complete"
 	]:
 		data[key] = get(key)
 	for fighter in fighters:
@@ -2694,6 +2755,8 @@ func save_checkpoint() -> void:
 		]:
 			actor[key] = fighter.get(key)
 		data["actors"].append(actor)
+	if is_instance_valid(giant) and not giant.dead:
+		data["giant_state"] = {"hp":giant.hp, "max_hp":giant.max_hp, "anchor_x":giant.anchor_x, "arena_center":giant.arena_center, "heal_threshold":giant._heal_threshold}
 	Session.write_save(data)
 
 
@@ -2703,7 +2766,7 @@ func _restore_checkpoint(data: Dictionary) -> void:
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
-		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims"
+		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims", "act_one_complete"
 	]:
 		if data.has(key):
 			set(key, data[key])
@@ -2772,6 +2835,19 @@ func _restore_checkpoint(data: Dictionary) -> void:
 		paused = true
 		hud.set_war_camp_visible(true)
 		save_checkpoint()
+	if flow == "giant":
+		giant = GiantScript.new()
+		giant.game = self
+		world.add_child(giant)
+		boss = giant
+		var state: Dictionary = data.get("giant_state", {})
+		for key in ["hp", "max_hp", "anchor_x", "arena_center"]:
+			if state.has(key):
+				giant.set(key,float(state[key]))
+		giant._heal_threshold = float(state.get("heal_threshold", maxf(0.0, floorf(giant.hp / giant.max_hp * 4.0) * 0.25)))
+		giant._place()
+	if act_one_complete:
+		_finish_act_one.call_deferred()
 	banner("CHECKPOINT RESTORED")
 
 
@@ -2779,6 +2855,9 @@ func _update_bounds() -> void:
 	var view := get_viewport().get_visible_rect()
 	play_left = STAGE_LEFT
 	play_right = stage_limit
+	if flow == "giant" and is_instance_valid(giant):
+		play_left = giant.arena_center - view.size.x * 0.5 + 35.0
+		play_right = giant.arena_center + view.size.x * 0.5 - 35.0
 	play_top = view.size.y * 0.45
 	play_bottom = view.size.y * 0.92
 
@@ -2962,3 +3041,9 @@ func _clear_bone_dragon() -> void:
 				head.queue_free()
 		bone_dragon.queue_free()
 	bone_dragon = null
+
+
+func combat_targets() -> Array:
+	if is_instance_valid(giant) and not giant.dead and flow == "giant":
+		return fighters + [giant]
+	return fighters

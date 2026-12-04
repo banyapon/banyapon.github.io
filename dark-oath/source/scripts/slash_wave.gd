@@ -25,14 +25,15 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 
-	for fighter in game.fighters:
+	for fighter in game.combat_targets():
 		if fighter.team == team or fighter.dead or fighter.iframe > 0.0:
 			continue
 		if fighter in _hit_ids:
 			continue
-		if absf(float(fighter.depth) - depth) > 0.19:
+		var is_dragon: bool = str(fighter.char_id) in ["dragon_head", "giant"]
+		if absf(float(fighter.depth) - depth) > (0.26 if is_dragon else 0.19):
 			continue
-		if absf(float(fighter.pos_x) - position.x) < 52.0:
+		if absf(float(fighter.pos_x) - position.x) < (108.0 if is_dragon else 52.0):
 			_hit_ids.append(fighter)
 			fighter.take_damage(dmg, shooter)
 			if shooter and is_instance_valid(shooter) and shooter.team == 0 and not shooter.is_recruit and not shooter.is_conscript:

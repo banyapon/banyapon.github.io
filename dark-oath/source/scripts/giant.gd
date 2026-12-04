@@ -12,8 +12,14 @@ const POSES := {
 var game: Node
 var display_name := "Morv"
 var title := "Goldmask"
-var max_hp := 3400.0
-var hp := 3400.0
+var char_id := "giant"
+var iframe := 0.0
+var anchor_x := 0.0
+var arena_center := 0.0
+var _hurt_flash := 0.0
+var _heal_threshold := 0.75
+var max_hp := 2000.0
+var hp := 2000.0
 var dead := false
 var is_boss := true
 var team := 1
@@ -21,7 +27,7 @@ var kind := "hammer"
 var depth := 0.65
 var pos_x: float:
 	get:
-		return position.x
+		return position.x - 120.0
 var _sprite: Sprite2D
 var _phase := "crawl"
 var _t := 2.0
@@ -35,6 +41,10 @@ var _crawl_x := 0.0
 var _crawl_target := 0.0
 
 func _ready() -> void:
+	arena_center = game.cam_x
+	anchor_x = arena_center + game.get_viewport().get_visible_rect().size.x * 0.5 - 250.0
+	max_hp = clampf(2550.0 + game.campaign.allied_strength() * 140.0, 2700.0, 6500.0) * [0.85, 1.0, 1.15][game.difficulty]
+	hp = max_hp
 	_sprite = Sprite2D.new()
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.material = ShaderMaterial.new()
@@ -45,8 +55,7 @@ func _ready() -> void:
 	_place()
 
 func _place() -> void:
-	var view: Vector2 = game.get_viewport().get_visible_rect().size
-	position = Vector2(game.cam_x + view.x * 0.5 - 250.0 + _crawl_x, game.depth_to_y(0.65))
+	position = Vector2(anchor_x + _crawl_x, game.depth_to_y(depth))
 	_sprite.position = Vector2(0, -146)
 
 func _process(delta: float) -> void:
@@ -58,7 +67,8 @@ func _process(delta: float) -> void:
 	_life += delta
 	_t -= delta
 	_sprite.material.set_shader_parameter("mode", Session.pixel_filter_mode)
-	_poke_from_heroes()
+	_hurt_flash = maxf(0.0, _hurt_flash - delta)
+	_sprite.modulate = Color(1.5, 0.8, 0.65) if _hurt_flash > 0.0 else Color.WHITE
 	if dead:
 		return
 	if _phase == "crawl":
@@ -85,16 +95,16 @@ func _process(delta: float) -> void:
 			_wave_progress = 1.0
 			_damage_rays()
 			_phase = "recover"
-			_t = 0.9
+			_t = 1.8
 		_:
 			_rays.clear()
 			_phase = "crawl"
-			_t = randf_range(2.0, 3.0)
+			_t = randf_range(1.8, 2.5) if hp < max_hp * 0.45 else randf_range(2.5, 3.2)
 			_crawl_target = randf_range(-90.0, 35.0)
 
 func _begin_slam() -> void:
 	_phase = "warn"
-	_t = 1.25
+	_t = 1.1 if hp < max_hp * 0.45 else 1.4
 	_sprite.texture = POSES["windup"]
 	_origin = position + Vector2(-150.0, 0)
 	_rays.clear()
@@ -117,26 +127,48 @@ func _damage_rays() -> void:
 			var tip := _origin.lerp(endpoint, _wave_progress)
 			if Geometry2D.get_closest_point_to_segment(foot, _origin, tip).distance_to(foot) <= 23.0:
 				_wave_hits[id] = true
-				actor.take_damage(48.0, self)
+				actor.take_damage((38.0 if hp < max_hp * 0.45 else 32.0) * [0.8, 1.0, 1.2][game.difficulty], self)
 				break
 
-func _poke_from_heroes() -> void:
-	for hero in game.fighters:
-		if not is_instance_valid(hero) or hero.team != 0 or hero.dead:
-			continue
-		var id: int = hero.get_instance_id()
-		if int(hero.state) != 2:
-			_hit_ids.erase(id)
-			continue
-		if _hit_ids.has(id):
-			continue
-		if absf(float(hero.pos_x) - (position.x - 120.0)) < maxf(150.0, hero.reach) and absf(hero.depth - 0.65) < 0.3 and float(hero._attack_t) > 0.22:
-			_hit_ids[id] = true
-			hp -= float(hero.dmg)
-			game.note_hit(self, true)
-			if hp <= 0.0:
-				_die()
-				return
+func take_damage(amount: float, attacker: Node) -> void:
+	if dead or game.paused or game.in_cutscene:
+		return
+	var damage := amount
+	if is_instance_valid(attacker) and attacker.is_conscript:
+		damage *= 0.65
+	if _phase == "recover":
+		damage *= 1.35
+	hp = maxf(0.0, hp - damage)
+	_hurt_flash = 0.12
+	game.fx.text(position + Vector2(-120, -35), str(roundi(damage)), Color(1.0,0.85,0.4))
+	if hp / max_hp <= _heal_threshold and _heal_threshold > 0.0:
+		game.campaign.spawn_potion(pos_x - 260.0, 0.35)
+		_heal_threshold -= 0.25
+	if hp <= 0.0:
+		_die()
+
+func dodge_direction(actor: Node) -> float:
+	if _phase != "warn":
+		return 0.0
+	var foot := Vector2(actor.pos_x, game.depth_to_y(actor.depth))
+	var danger := false
+	for endpoint in _rays:
+		if Geometry2D.get_closest_point_to_segment(foot,_origin,endpoint).distance_to(foot) < 48.0:
+			danger = true
+	if not danger:
+		return 0.0
+	var best_depth: float = actor.depth
+	var best_clearance := -1.0
+	for candidate in [0.12,0.28,0.46,0.64,0.82,0.93]:
+		var point := Vector2(actor.pos_x,game.depth_to_y(candidate))
+		var clearance := 10000.0
+		for endpoint in _rays:
+			clearance = minf(clearance,Geometry2D.get_closest_point_to_segment(point,_origin,endpoint).distance_to(point))
+		var score := clearance - absf(candidate-actor.depth) * 40.0
+		if score > best_clearance:
+			best_clearance = score
+			best_depth = candidate
+	return signf(best_depth-actor.depth)
 
 func _die() -> void:
 	if dead:

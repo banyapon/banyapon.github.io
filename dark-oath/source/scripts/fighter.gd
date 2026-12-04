@@ -734,6 +734,11 @@ func _player(delta: float) -> void:
 
 
 func _ai(delta: float) -> void:
+	if team == 0 and game.flow == "giant" and is_instance_valid(game.giant):
+		var dodge: float = game.giant.dodge_direction(self)
+		if dodge != 0.0:
+			_move_smooth(0.0, dodge, delta, 1.0)
+			return
 	if team == 0 and hero_index >= 0 and hp < max_hp * 0.65:
 		var potion: Node = game.campaign.nearest_potion(self)
 		if potion != null:
@@ -759,6 +764,7 @@ func _ai(delta: float) -> void:
 	var target_d := clampf(foe_d + _lane_bias, 0.07, 0.93)
 	var dd := target_d - depth
 	var raw_dd := absf(foe_d - depth)
+	var strike_slop := maxf(depth_slop, 0.24) if foe.char_id == "giant" else depth_slop
 
 	# Ranged archer kiting & firing lane logic (stays inside visible camera window)
 	if kind == "bow":
@@ -789,7 +795,7 @@ func _ai(delta: float) -> void:
 			_set_ai_facing(signf(dir_x))
 		elif abs_dx > 18.0 and dir_x == 0.0:
 			_set_ai_facing(signf(dx))
-		if abs_dx <= reach and abs_dx >= 110.0 and raw_dd < depth_slop and attack_cd <= 0.0:
+		if abs_dx <= reach and abs_dx >= 110.0 and raw_dd < strike_slop and attack_cd <= 0.0:
 			facing = signf(dx) if abs_dx > 8.0 else facing
 			if meter >= 100.0 and randf() < 0.55:
 				start_special()
@@ -816,7 +822,7 @@ func _ai(delta: float) -> void:
 	var to_goal_x := goal_x - pos_x
 
 	var in_strike_x := (not over_cap) and abs_dx >= engage_min * 0.72 and abs_dx <= engage_max * 1.04
-	var in_strike_d := raw_dd < depth_slop * 0.82
+	var in_strike_d := raw_dd < strike_slop * 0.82
 	if in_strike_x and in_strike_d and attack_cd <= 0.0 and state != State.ATTACK:
 		if abs_dx > 8.0:
 			facing = signf(dx)
@@ -847,7 +853,7 @@ func _ai(delta: float) -> void:
 func _nearest_enemy_dist() -> Vector2:
 	var best_d := 1.0e9
 	var best_dx := 0.0
-	for other in game.fighters:
+	for other in game.combat_targets():
 		if other == self or other.dead or other.team == team:
 			continue
 		var dx := float(other.pos_x) - pos_x
@@ -859,6 +865,8 @@ func _nearest_enemy_dist() -> Vector2:
 
 
 func _desired_side(foe: Node) -> float:
+	if foe.char_id == "giant":
+		return -1.0
 	var foe_x := float(foe.pos_x)
 	# Long-range spear prefers staying on the party side rather than running past enemies
 	if kind == "spear":
@@ -1461,17 +1469,20 @@ func _move_smooth(dir_x: float, dir_d: float, delta: float, rate: float) -> void
 
 func _deal(reach_px: float, amount: float, slop: float, mode: String) -> void:
 	var connected := false
-	for other in game.fighters:
+	for other in game.combat_targets():
 		if other == self or other.dead or other.team == team or other.iframe > 0.0:
 			continue
 		var dx := float(other.pos_x) - pos_x
 		var along := dx * facing
 		var ad := absf(float(other.depth) - depth)
+		var is_dragon: bool = str(other.char_id) in ["dragon_head", "giant"]
+		var eff_reach := reach_px + (92.0 if is_dragon else 0.0)
+		var eff_slop := maxf(slop, 0.24) if is_dragon else slop
 		var in_range := false
 		if mode == "around":
-			in_range = absf(dx) < reach_px and ad < slop
+			in_range = absf(dx) < eff_reach and ad < eff_slop
 		else:
-			in_range = along > -12.0 and along < reach_px and ad < slop
+			in_range = along > (-52.0 if is_dragon else -12.0) and along < eff_reach and ad < eff_slop
 		if not in_range:
 			continue
 		if other in _hit_this:
@@ -1491,7 +1502,7 @@ func _pick_target() -> Node:
 	var fallback_score := 1.0e12
 	var is_war: bool = game.fighters.size() > 14
 
-	for other in game.fighters:
+	for other in game.combat_targets():
 		if other == self or other.dead or other.team == team:
 			continue
 		var crowd: int = game.campaign.target_crowd(other, team)

@@ -101,9 +101,13 @@ func _ready() -> void:
 	for i in range(1, 26):
 		_fire_frames.append(load("res://art/sprites/fire/fireB%04d.png" % i))
 	var names := ["Upper Skull", "Center Skull", "Lower Skull"]
-	var depths := [0.22, 0.52, 0.82]
+	var depths := [0.24, 0.52, 0.80]
 	var sockets := [Vector2(65, -135), Vector2(45, -15), Vector2(65, 95)]
 	var diff_mul := 0.85 if (game and int(game.difficulty) == 0) else (1.20 if (game and int(game.difficulty) == 2) else 1.0)
+
+	# Lock the dragon torso firmly at the right edge of the Stage 3 arena (never runs away from player!)
+	if game:
+		anchor_x = clampf(anchor_x, game.STAGE_LEFT + 760.0, game.stage_limit - 36.0)
 
 	for i in 3:
 		var h := DragonHeadProxy.new()
@@ -115,10 +119,10 @@ func _ready() -> void:
 		h.depth = depths[i]
 		h.socket_offset = sockets[i]
 		h.sway_phase = float(i) * 2.1
-		h.max_hp = roundf(320.0 * diff_mul)
+		h.max_hp = roundf(280.0 * diff_mul)
 		h.hp = h.max_hp
-		h.dmg = 22.0 * diff_mul
-		h.home_x = anchor_x - 210.0 - (24.0 if i == 1 else 0.0)
+		h.dmg = 18.0 * diff_mul
+		h.home_x = anchor_x - 295.0 - (30.0 if i == 1 else 0.0)
 		h.pos_x = h.home_x
 		h.position = Vector2(h.pos_x, game.depth_to_y(h.depth))
 		game.world.add_child(h)
@@ -170,11 +174,6 @@ func _process(delta: float) -> void:
 		return
 	_life_t += delta
 
-	# Keep torso anchored cleanly near the right edge of the Stage 3 boss arena
-	var view_w := get_viewport().get_visible_rect().size.x
-	var right_edge: float = float(game.cam_x) + view_w * 0.5 - 32.0
-	anchor_x = lerpf(anchor_x, right_edge, clampf(delta * 4.0, 0.0, 1.0))
-
 	if not dead:
 		_tick_coordinator(delta)
 	for h in heads:
@@ -195,24 +194,24 @@ func _tick_coordinator(delta: float) -> void:
 		_attack_cd = 0.45
 		return
 	var chosen: DragonHeadProxy = idle_heads[randi() % idle_heads.size()]
-	var do_lunge := randf() < 0.52
+	var do_lunge := randf() < 0.50
 	if do_lunge:
 		chosen.phase = "warn_lunge"
 		chosen.phase_t = 0.0
-		chosen.phase_dur = 0.92
+		chosen.phase_dur = 0.96
 		chosen.lunge_start_x = chosen.home_x
-		chosen.lunge_target_x = maxf(game.STAGE_LEFT + 60.0, anchor_x - 980.0)
+		chosen.lunge_target_x = maxf(game.STAGE_LEFT + 80.0, anchor_x - 860.0)
 		chosen.hit_this = []
 		game.sfx.play("boom")
 	else:
 		chosen.phase = "warn_fire"
 		chosen.phase_t = 0.0
-		chosen.phase_dur = 0.76
+		chosen.phase_dur = 0.80
 		chosen.fire_tick = 0.0
 		game.sfx.play("boom")
-	# Faster cadence as fewer heads remain
+	# Balanced cadence: intense yet readable, speeds up slightly as skulls are shattered
 	var rem := living_head_count()
-	_attack_cd = 1.65 if rem == 3 else (1.20 if rem == 2 else 0.90)
+	_attack_cd = 1.90 if rem == 3 else (1.45 if rem == 2 else 1.10)
 
 
 func _tick_head(h: DragonHeadProxy, delta: float) -> void:
@@ -223,21 +222,21 @@ func _tick_head(h: DragonHeadProxy, delta: float) -> void:
 	if h.dead:
 		return
 
-	h.home_x = anchor_x - 210.0 - (24.0 if h.head_index == 1 else 0.0)
+	h.home_x = anchor_x - 295.0 - (30.0 if h.head_index == 1 else 0.0)
 	h.phase_t += delta
 
 	match h.phase:
 		"idle":
-			var sway_x := sin(_life_t * 2.1 + h.sway_phase) * 26.0
-			var sway_d := cos(_life_t * 1.6 + h.sway_phase) * 0.035
+			var sway_x := sin(_life_t * 2.0 + h.sway_phase) * 24.0
+			var sway_d := cos(_life_t * 1.5 + h.sway_phase) * 0.032
 			h.pos_x = lerpf(h.pos_x, h.home_x + sway_x, clampf(delta * 5.0, 0.0, 1.0))
 			h.depth = clampf(lerpf(h.depth, h.home_depth + sway_d, clampf(delta * 5.0, 0.0, 1.0)), 0.12, 0.90)
-			h.skull_angle = sin(_life_t * 2.1 + h.sway_phase) * 0.08
+			h.skull_angle = sin(_life_t * 2.0 + h.sway_phase) * 0.08
 		"warn_lunge":
 			# Coil backward and rattle before rocketing straight across
 			var p := clampf(h.phase_t / h.phase_dur, 0.0, 1.0)
 			var rattle := sin(_life_t * 46.0) * 6.0 * p
-			h.pos_x = lerpf(h.home_x, h.home_x + 75.0, p) + rattle
+			h.pos_x = lerpf(h.home_x, h.home_x + 65.0, p) + rattle
 			h.depth = lerpf(h.depth, h.home_depth, clampf(delta * 8.0, 0.0, 1.0))
 			h.skull_angle = lerpf(0.0, 0.14, p)
 			if h.phase_t >= h.phase_dur:
@@ -250,13 +249,22 @@ func _tick_head(h: DragonHeadProxy, delta: float) -> void:
 		"lunge_out":
 			var p := clampf(h.phase_t / h.phase_dur, 0.0, 1.0)
 			var ease_p := 1.0 - pow(1.0 - p, 2.2)
-			h.pos_x = lerpf(h.home_x + 70.0, h.lunge_target_x, ease_p)
+			h.pos_x = lerpf(h.home_x + 60.0, h.lunge_target_x, ease_p)
 			h.skull_angle = -0.06
-			_hit_heroes_at(h, 96.0, 0.14, h.dmg * 1.25)
+			_hit_heroes_at(h, 88.0, 0.13, h.dmg * 1.15)
+			if h.phase_t >= h.phase_dur:
+				# Punish window: jaw slams into the ash for 0.85s so melee heroes can strike it!
+				h.phase = "lunge_stun"
+				h.phase_t = 0.0
+				h.phase_dur = 0.85
+				game.add_shake(5.0)
+		"lunge_stun":
+			h.pos_x = h.lunge_target_x + sin(_life_t * 22.0) * 3.0
+			h.skull_angle = -0.14
 			if h.phase_t >= h.phase_dur:
 				h.phase = "lunge_back"
 				h.phase_t = 0.0
-				h.phase_dur = 0.52
+				h.phase_dur = 0.56
 		"lunge_back":
 			var p := clampf(h.phase_t / h.phase_dur, 0.0, 1.0)
 			h.pos_x = lerpf(h.lunge_target_x, h.home_x, p * p)
