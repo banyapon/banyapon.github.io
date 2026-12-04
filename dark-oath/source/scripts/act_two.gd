@@ -8,6 +8,7 @@ func setup(entering: bool) -> void:
 	game.stage = 11 + game.act2_chapter
 	game.stage_limit = 4800.0
 	game.act_one_complete = true
+	game.skill_mode_unlocked = true
 	game.campaign.obstacles.clear()
 	for npc in game.villagers:
 		if is_instance_valid(npc):
