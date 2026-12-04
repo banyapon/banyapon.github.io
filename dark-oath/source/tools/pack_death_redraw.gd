@@ -1,5 +1,5 @@
 extends "res://tools/pack_repaired_sprites.gd"
-const LENGTHS := {"boss1":229,"hero1":288,"hero2":284,"hero3":292,"hero4":270,"ally1":274,"skel1":227,"enemy1":252,"enemy2":298,"boss3":304,"boss4":304,"enemy5":300,"enemy6":250,"boss6":280,"boss7":320}
+const LENGTHS := {"boss1":229,"hero1":288,"hero2":284,"hero3":292,"hero4":270,"ally1":274,"skel1":227,"enemy1":252,"enemy2":298,"boss3":304,"boss4":304,"enemy5":300,"boss6":280,"boss7":320}
 func _initialize() -> void:
 	for id in LENGTHS:
 		var sheet := Image.load_from_file("res://art/sprites/sheets/%s_death_redraw.png" % id)

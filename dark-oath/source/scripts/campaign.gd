@@ -110,8 +110,9 @@ func _process(delta: float) -> void:
 	_selection.visible = not game.paused and not game.in_cutscene and not Input.get_connected_joypads().is_empty()
 	if is_instance_valid(selected):
 		_selection.text = "L2 / R2: HEAL %s   |   L3: +25%% HP (25G)" % str(selected.display_name).to_upper()
-	if game.flow == "village" and warnings.is_empty():
-		_notice.text = "EAST GATE →" if game.village_quest else "FIND NESSA, THE ELDER →"
+	_notice_direction.visible = game.flow == "village" and warnings.is_empty()
+	if _notice_direction.visible:
+		_notice.text = "EAST GATE        " if game.village_quest else "FIND NESSA, THE ELDER        "
 	if game.paused:
 		return
 	_maintenance += delta
@@ -211,7 +212,7 @@ func resolve_dialogue(source: Dictionary) -> Dictionary:
 		if is_instance_valid(actor):
 			if actor.char_id != cid or actor.is_promoted:
 				step["text"] = _successor_line(str(step.get("chapter","")))
-			step["speaker"] = "%s  ·  %s" % [actor.display_name.to_upper(), actor.title]
+			step["speaker"] = "%s  -  %s" % [actor.display_name.to_upper(), actor.title]
 			step["cid"] = actor.char_id
 			step["color"] = actor.aura_color
 			if not game._portraits.has(actor.char_id):

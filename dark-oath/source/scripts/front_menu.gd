@@ -144,7 +144,7 @@ func _build_options() -> void:
 	var pad_hint := Label.new()
 	var pads := Input.get_connected_joypads()
 	var pad_state := "CONNECTED (%s)" % Input.get_joy_name(pads[0]) if not pads.is_empty() else "READY (CONNECT CONTROLLER)"
-	pad_hint.text = "GAMEPAD: %s  ·  A/X ATK · B SKILL · Y REVIVE · LB/RB HERO · LT/RT HEAL TARGET ? L3 HEAL ? START PAUSE" % pad_state
+	pad_hint.text = "GAMEPAD: %s  -  A/X ATK - B SKILL - Y REVIVE - LB/RB HERO - LT/RT HEAL TARGET ? L3 HEAL ? START PAUSE" % pad_state
 	pad_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pad_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pad_hint.add_theme_font_size_override("font_size", 13)
@@ -158,7 +158,7 @@ func _build_options() -> void:
 	reset_status.modulate = Color(0.95, 0.56, 0.44)
 	_button("RESET SAVE DATA", func():
 		Session.reset_save()
-		reset_status.text = "SAVE DATA CLEARED — READY FOR A NEW OATH"
+		reset_status.text = "SAVE DATA CLEARED  -  READY FOR A NEW OATH"
 	)
 	_panel.add_child(reset_status)
 	_button("BACK", func(): Session.go(Session.TITLE))

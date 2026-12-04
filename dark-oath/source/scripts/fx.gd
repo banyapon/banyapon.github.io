@@ -266,15 +266,7 @@ func _draw() -> void:
 				_draw_lance_poly(self, item, t, am, false)
 			"burst":
 				_draw_burst(self, item, t, am)
-			"text":
-				if font:
-					var pos: Vector2 = item["p"]
-					var message: String = item["t"]
-					var shadow := Color(0, 0, 0, t * 0.75)
-					draw_string(font, pos + Vector2(1.5, 1.5), message, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, shadow)
-					var color: Color = item["c"]
-					color.a = t
-					draw_string(font, pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, color)
+
 
 
 func _draw_glow() -> void:

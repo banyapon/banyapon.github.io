@@ -13,6 +13,8 @@ func _draw() -> void:
 	if not is_instance_valid(game) or game.paused or game.in_cutscene:
 		return
 	var font := ThemeDB.fallback_font
+	_draw_combat_text(font)
+	_draw_unit_levels(font)
 	for hero in game.heroes:
 		if not is_instance_valid(hero) or not hero.can_revive():
 			continue
@@ -33,3 +35,28 @@ func _draw() -> void:
 		var hint := "[Y / E] REVIVE"
 		width = font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		draw_string(font, foot + Vector2(-width * 0.5,-52), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0,0.92,0.52))
+
+
+func _draw_combat_text(font: Font) -> void:
+	if not is_instance_valid(game.fx):
+		return
+	var world_to_screen: Transform2D = game.fx.get_global_transform_with_canvas()
+	for item in game.fx._mix_items:
+		if item["k"] != "text":
+			continue
+		var screen_pos: Vector2 = (world_to_screen * Vector2(item["p"])).round()
+		var opacity := clampf(float(item["life"]) / float(item["max"]), 0.0, 1.0)
+		var color: Color = item["c"]
+		color.a = opacity
+		var message: String = item["t"]
+		draw_string_outline(font, screen_pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 3, Color(0,0,0,opacity))
+		draw_string(font, screen_pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, color)
+
+func _draw_unit_levels(font: Font) -> void:
+	for actor in game.fighters:
+		if not is_instance_valid(actor) or actor.dead or not actor.is_conscript:
+			continue
+		var label_pos: Vector2 = (actor.get_global_transform_with_canvas() * Vector2(-14, -actor.base_scale * 318.0 - 5.0)).round()
+		var message := "Lv.%d" % actor.unit_level
+		draw_string_outline(font, label_pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 2, Color(0,0,0,0.9))
+		draw_string(font, label_pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.70,0.92,1.0))

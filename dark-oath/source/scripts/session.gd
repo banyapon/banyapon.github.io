@@ -154,7 +154,7 @@ func _unlock_hires_cheat() -> void:
 	_cheat_status.add_theme_color_override("font_color", Color(0.52, 0.96, 0.72))
 	var cur := get_tree().current_scene
 	if cur and cur.has_method("banner"):
-		cur.banner("HI-RES MODE UNLOCKED  ·  PIXEL FILTER DISABLED")
+		cur.banner("HI-RES MODE UNLOCKED  -  PIXEL FILTER DISABLED")
 	await get_tree().create_timer(0.85).timeout
 	if _cheat_panel:
 		_cheat_panel.visible = false

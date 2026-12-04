@@ -85,7 +85,7 @@ class DragonHeadProxy extends Node2D:
 			game.add_shake(14.0)
 			var rem: int = dragon.living_head_count()
 			if rem > 0:
-				game.banner("%s SHATTERED  ·  %d HEADS REMAIN" % [display_name.to_upper(), rem])
+				game.banner("%s SHATTERED  -  %d HEADS REMAIN" % [display_name.to_upper(), rem])
 			else:
 				dragon.on_all_heads_destroyed()
 

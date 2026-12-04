@@ -22,7 +22,7 @@ const CORPSE_BODY_LENGTHS := {
 	"boss4": Vector2(304, 304),
 	"enemy5": Vector2(300, 300),
 	"boss6": Vector2(280, 280),
-	"enemy6": Vector2(250, 250),
+	"enemy6": Vector2(285, 285),
 	"boss7": Vector2(320, 320),
 }
 
@@ -76,7 +76,7 @@ const HALF_BODY_RECTS := {
 	"boss4": Rect2(72, 12, 136, 156),
 	"enemy5": Rect2(90, 16, 110, 150),
 	"boss6": Rect2(70, 40, 160, 120),
-	"enemy6": Rect2(80, 20, 120, 140),
+	"enemy6": Rect2(185, 20, 140, 155),
 	"boss7": Rect2(235, 22, 145, 160),
 }
 
@@ -88,115 +88,115 @@ const STATS := {
 		"scale": 0.48, "kind": "spear", "combo": 1, "aura": Color(0.36, 0.78, 1.0),
 	},
 	"hero1": {
-		"name": "Kael", "title": "Oathblade", "range_tag": "Mid · 162",
+		"name": "Kael", "title": "Oathblade", "range_tag": "Mid - 162",
 		"hp": 155.0, "dmg": 15.5, "speed": 250.0,
 		"reach": 162.0, "engage_min": 102.0, "engage_max": 144.0, "depth_slop": 0.16,
 		"scale": 0.50, "kind": "sword", "combo": 3, "aura": Color(0.48, 0.82, 1.0),
 	},
 	"hero2": {
-		"name": "Brynn", "title": "Warhammer", "range_tag": "Close AoE · 114",
+		"name": "Brynn", "title": "Warhammer", "range_tag": "Close AoE - 114",
 		"hp": 205.0, "dmg": 26.0, "speed": 202.0,
 		"reach": 114.0, "engage_min": 64.0, "engage_max": 98.0, "depth_slop": 0.23,
 		"scale": 0.52, "kind": "hammer", "combo": 2, "aura": Color(1.0, 0.64, 0.28),
 	},
 	"hero3": {
-		"name": "Sera", "title": "Ashbow", "range_tag": "Ranged · 480",
+		"name": "Sera", "title": "Ashbow", "range_tag": "Ranged - 480",
 		"hp": 122.0, "dmg": 13.5, "speed": 240.0,
 		"reach": 480.0, "engage_min": 255.0, "engage_max": 430.0, "depth_slop": 0.13,
 		"scale": 0.50, "kind": "bow", "combo": 1, "aura": Color(0.42, 0.95, 0.88),
 	},
 	"hero4": {
-		"name": "Doran", "title": "Spear", "range_tag": "Long · 252",
+		"name": "Doran", "title": "Spear", "range_tag": "Long - 252",
 		"hp": 145.0, "dmg": 17.5, "speed": 232.0,
 		"reach": 252.0, "engage_min": 168.0, "engage_max": 228.0, "depth_slop": 0.14,
 		"scale": 0.50, "kind": "spear", "combo": 3, "aura": Color(0.60, 1.0, 0.72),
 	},
 	"ally1": {
-		"name": "Vardim Guard", "title": "Infantry", "range_tag": "Melee · 134",
+		"name": "Vardim Guard", "title": "Infantry", "range_tag": "Melee - 134",
 		"hp": 85.0, "dmg": 11.5, "speed": 172.0,
 		"reach": 134.0, "engage_min": 78.0, "engage_max": 116.0, "depth_slop": 0.16,
 		"scale": 0.47, "kind": "sword", "combo": 1, "aura": Color(0.36, 0.78, 1.0),
 	},
 	"skel1": {
-		"name": "Bone Raider", "title": "Undead", "range_tag": "Melee · 130",
+		"name": "Bone Raider", "title": "Undead", "range_tag": "Melee - 130",
 		"hp": 92.0, "dmg": 14.5, "speed": 168.0,
 		"reach": 130.0, "engage_min": 78.0, "engage_max": 112.0, "depth_slop": 0.15,
 		"scale": 0.48, "kind": "axe", "combo": 1, "aura": Color(0.84, 0.78, 0.62),
 	},
 	"enemy1": {
-		"name": "Ashblade", "title": "Soldier", "range_tag": "Melee · 124",
+		"name": "Ashblade", "title": "Soldier", "range_tag": "Melee - 124",
 		"hp": 58.0, "dmg": 9.0, "speed": 156.0,
 		"reach": 124.0, "engage_min": 78.0, "engage_max": 108.0, "depth_slop": 0.15,
 		"scale": 0.47, "kind": "axe", "combo": 1, "aura": Color(1.0, 0.36, 0.22),
 	},
 	"boss1": {
-		"name": "Malrec", "title": "Warlord", "range_tag": "Colossal · 236",
+		"name": "Malrec", "title": "Warlord", "range_tag": "Colossal - 236",
 		"hp": 880.0, "dmg": 28.0, "speed": 128.0,
 		"reach": 236.0, "engage_min": 128.0, "engage_max": 196.0, "depth_slop": 0.22,
 		"scale": 0.68, "kind": "boss", "combo": 1, "aura": Color(1.0, 0.24, 0.16),
 	},
 	"enemy2": {
-		"name": "Veyra", "title": "Ashwitch", "range_tag": "Hex · 240",
+		"name": "Veyra", "title": "Ashwitch", "range_tag": "Hex - 240",
 		"hp": 96.0, "dmg": 14.0, "speed": 150.0,
 		"reach": 230.0, "engage_min": 160.0, "engage_max": 230.0, "depth_slop": 0.16,
 		"scale": 0.50, "kind": "magic", "combo": 1, "aura": Color(0.62, 0.28, 1.0),
 	},
 	"boss2": {
-		"name": "Halven", "title": "Oathbreaker", "range_tag": "Runeblade · 260",
+		"name": "Halven", "title": "Oathbreaker", "range_tag": "Runeblade - 260",
 		"hp": 1260.0, "dmg": 34.0, "speed": 138.0,
 		"reach": 250.0, "engage_min": 120.0, "engage_max": 210.0, "depth_slop": 0.22,
 		"scale": 0.70, "kind": "boss", "combo": 1, "aura": Color(0.72, 0.45, 1.0),
 	},
 	"boss5": {
-		"name": "Veyron", "title": "Crimson Visor", "range_tag": "Cavalry · 275",
+		"name": "Veyron", "title": "Crimson Visor", "range_tag": "Cavalry - 275",
 		"hp": 1620.0, "dmg": 36.0, "speed": 225.0,
 		"reach": 275.0, "engage_min": 130.0, "engage_max": 235.0, "depth_slop": 0.22,
 		"scale": 0.74, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.22, 0.24),
 	},
 	"enemy3": {
-		"name": "Hestra", "title": "Bell-Maul", "range_tag": "Close AoE · 128",
+		"name": "Hestra", "title": "Bell-Maul", "range_tag": "Close AoE - 128",
 		"hp": 140.0, "dmg": 18.0, "speed": 146.0,
 		"reach": 128.0, "engage_min": 70.0, "engage_max": 108.0, "depth_slop": 0.20,
 		"scale": 0.52, "kind": "hammer", "combo": 1, "aura": Color(0.92, 0.42, 0.22),
 	},
 	"boss3": {
-		"name": "Ysold", "title": "Bell-Warden", "range_tag": "Bellbow · 320",
+		"name": "Ysold", "title": "Bell-Warden", "range_tag": "Bellbow - 320",
 		"hp": 1980.0, "dmg": 40.0, "speed": 310.0,
 		"reach": 320.0, "engage_min": 160.0, "engage_max": 280.0, "depth_slop": 0.20,
 		"scale": 0.50, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.55, 0.22),
 	},
 	"enemy4": {
-		"name": "Orren", "title": "Pike-Saint", "range_tag": "Long · 248",
+		"name": "Orren", "title": "Pike-Saint", "range_tag": "Long - 248",
 		"hp": 168.0, "dmg": 20.0, "speed": 158.0,
 		"reach": 248.0, "engage_min": 160.0, "engage_max": 220.0, "depth_slop": 0.14,
 		"scale": 0.50, "kind": "spear", "combo": 1, "aura": Color(0.86, 0.82, 0.62),
 	},
 	"boss4": {
-		"name": "Solun", "title": "Choir-Mage", "range_tag": "Canticle · 280",
+		"name": "Solun", "title": "Choir-Mage", "range_tag": "Canticle - 280",
 		"hp": 2400.0, "dmg": 46.0, "speed": 126.0,
 		"reach": 280.0, "engage_min": 140.0, "engage_max": 240.0, "depth_slop": 0.22,
 		"scale": 0.74, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.78, 0.34),
 	},
 	"enemy5": {
-		"name": "Hask", "title": "Coin-Warden", "range_tag": "Flail · 150",
+		"name": "Hask", "title": "Coin-Warden", "range_tag": "Flail - 150",
 		"hp": 190.0, "dmg": 22.0, "speed": 150.0,
 		"reach": 150.0, "engage_min": 80.0, "engage_max": 128.0, "depth_slop": 0.18,
 		"scale": 0.50, "kind": "axe", "combo": 1, "aura": Color(0.95, 0.72, 0.28),
 	},
 	"boss6": {
-		"name": "Mintwyrm", "title": "Die-Beast", "range_tag": "Beast · 280",
+		"name": "Mintwyrm", "title": "Die-Beast", "range_tag": "Beast - 280",
 		"hp": 3100.0, "dmg": 52.0, "speed": 280.0,
 		"reach": 280.0, "engage_min": 80.0, "engage_max": 220.0, "depth_slop": 0.28,
 		"scale": 0.78, "kind": "boss", "combo": 1, "aura": Color(1.0, 0.72, 0.18),
 	},
 	"enemy6": {
-		"name": "Ash Hand", "title": "Vael's Levy", "range_tag": "Spear · 140",
+		"name": "Ash Hand", "title": "Vael's Levy", "range_tag": "Spear - 140",
 		"hp": 72.0, "dmg": 9.0, "speed": 150.0,
 		"reach": 140.0, "engage_min": 80.0, "engage_max": 120.0, "depth_slop": 0.16,
 		"scale": 0.46, "kind": "spear", "combo": 1, "aura": Color(0.85, 0.2, 0.16),
 	},
 	"boss7": {
-		"name": "Vael", "title": "Wyrmlance", "range_tag": "Dragon · 300",
+		"name": "Vael", "title": "Wyrmlance", "range_tag": "Dragon - 300",
 		"hp": 2600.0, "dmg": 44.0, "speed": 210.0,
 		"reach": 300.0, "engage_min": 120.0, "engage_max": 240.0, "depth_slop": 0.24,
 		"scale": 0.62, "kind": "boss", "combo": 1, "aura": Color(0.95, 0.45, 0.12),
@@ -1106,7 +1106,7 @@ func start_special() -> void:
 	game.fx.aura_burst(position, aura_color, 135.0)
 	_emit_afterimage(0.45, 0.30)
 	if is_player:
-		game.banner(display_name + "  ·  " + title)
+		game.banner(display_name + "  -  " + title)
 		game.flash(Color(aura_color.r, aura_color.g, aura_color.b, 0.24))
 		game.add_shake(5.0)
 
@@ -1713,9 +1713,6 @@ func _draw() -> void:
 		var ratio := clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
 		draw_rect(Rect2(-20, bar_y, 40, 4), Color(0.06, 0.08, 0.14, 0.78), true)
 		draw_rect(Rect2(-20, bar_y, 40.0 * ratio, 4), Color(0.34, 0.80, 1.0, 0.94), true)
-		var font := ThemeDB.fallback_font
-		if font:
-			draw_string(font, Vector2(-14, bar_y - 3), "Lv.%d" % unit_level, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.70, 0.92, 1.0, 0.92))
 	elif is_recruit and not dead:
 		_stroke_ellipse(Vector2(0, 4), rx + 4.0, 14.5, Color(0.45, 0.78, 1.0, 0.72), 1.8)
 

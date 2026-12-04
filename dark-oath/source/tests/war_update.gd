@@ -47,17 +47,23 @@ func run() -> void:
 	game.gold = 5000
 	check(game.recruited_army.size() == 5, "Five soldiers ready at camp")
 	check(game.upgrade_army_soldier() and game.recruited_army[0] == 2, "Upgrade starting soldier")
-	for i in 10:
-		check(game.recruit_blue_soldier(1), "Early recruitment within cap")
+	check(game.camp_recruit_budget() == 1350, "Early funding buys fifteen Levy")
+	var funded_gold: int = game.gold
+	game._claim_camp_funding()
+	check(game.gold == funded_gold, "Cannot claim same camp round twice")
+	for i in 25:
+		check(game.recruit_blue_soldier(1), "Recruit within thirty cap from early game")
 	var gold_at_cap: int = game.gold
-	check(not game.recruit_blue_soldier(1) and game.gold == gold_at_cap, "Early cap rejects sixteenth soldier without charging")
+	check(not game.recruit_blue_soldier(1) and game.gold == gold_at_cap, "No charge when full")
 	game.stage = 4
-	check(game.army_capacity() == 20, "Midgame capacity twenty")
+	check(game.camp_recruit_budget() == 1800, "Middle funding buys twenty Levy")
 	game.stage = 7
-	check(game.army_capacity() == 25, "Late capacity twenty-five")
+	check(game.camp_recruit_budget() == 2250, "Late funding buys twenty-five Levy")
 	game.stage = 9
-	for i in 15:
-		check(game.recruit_blue_soldier(1), "Final recruitment within thirty cap")
+	check(game.camp_recruit_budget() == 2700, "Final funding buys thirty Levy")
+	game._claim_camp_funding()
+	check(game.gold == gold_at_cap + 2700, "New round supplies its recruitment budget")
+	game.save_checkpoint()
 	check(game.recruited_army.size() == 30, "Thirty actual soldiers")
 	check(not game.recruit_blue_soldier(1), "Reject 31st soldier")
 	check(session.read_save().get("recruited_army", []).size() == 30, "Camp purchases saved")
@@ -68,6 +74,9 @@ func run() -> void:
 	root.add_child(restored)
 	check(restored.war_camp_open and restored.paused and restored.recruited_army.size() == 30, "Restore paused camp and purchased troops")
 	check(restored.heroes[0].oath_abandoned, "Restore Kael decision")
+	var saved_gold: int = restored.gold
+	restored._claim_camp_funding()
+	check(restored.gold == saved_gold and saved_gold == game.gold, "Reload cannot duplicate recruitment funds")
 	restored.queue_free()
 	await process_frame
 	game.cam.make_current()

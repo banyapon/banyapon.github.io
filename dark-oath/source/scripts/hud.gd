@@ -280,9 +280,9 @@ func apply_settings() -> void:
 	_refresh_settings_labels()
 
 
-func show_banner(text: String) -> void:
-	_banner.text = text.replace("?", "").strip_edges()
-	_banner_direction.visible = "?" in text
+func show_banner(text: String, direction := false) -> void:
+	_banner.text = text
+	_banner_direction.visible = direction
 	var font := _banner.get_theme_font("font")
 	var width := font.get_string_size(_banner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _banner.get_theme_font_size("font_size")).x
 	_banner_direction.position.x = (_banner.size.x + width) * 0.5 + 8.0
@@ -350,7 +350,7 @@ func bind_heroes() -> void:
 			var hero = game.heroes[i]
 			pcard["hero"] = hero
 			pcard["portrait"].texture = hero.portrait
-			pcard["name"].text = hero.display_name + " · " + hero.title
+			pcard["name"].text = hero.display_name + " - " + hero.title
 			pcard["range"].text = hero.range_tag
 			pcard["panel"].visible = true
 		else:
@@ -378,12 +378,12 @@ func _refresh_skill_emblem() -> void:
 	if mp >= 1.0:
 		var glow_border := aura.lerp(Color(1.0, 0.90, 0.52), 0.35 + 0.25 * pulse)
 		_skill_panel.add_theme_stylebox_override("panel", _card_style(glow_border, Color(0.08, 0.07, 0.13, 0.94), 2))
-		_skill_btn.text = "[K]  %s'S OATH SKILL  ·  READY!" % hero.display_name.to_upper()
+		_skill_btn.text = "[K]  %s'S OATH SKILL  -  READY!" % hero.display_name.to_upper()
 		_skill_btn.modulate = Color(1.05, 1.04, 1.0, 1.0)
 		_skill_bar.color = Color(aura.r * 0.32, aura.g * 0.36, aura.b * 0.48, 0.85)
 	else:
 		_skill_panel.add_theme_stylebox_override("panel", _card_style(Color(1, 1, 1, 0.16), Color(0.04, 0.038, 0.065, 0.76), 1))
-		_skill_btn.text = "[K]  OATH SKILL  ·  %d%%" % int(round(mp * 100.0))
+		_skill_btn.text = "[K]  OATH SKILL  -  %d%%" % int(round(mp * 100.0))
 		_skill_btn.modulate = Color(0.75, 0.78, 0.85, 0.88)
 		_skill_bar.color = Color(0.26, 0.58, 0.92, 0.65)
 
@@ -437,7 +437,7 @@ func _refresh_cards(_delta: float) -> void:
 			port_bg.color = Color(aura.r * 0.35, aura.g * 0.35, aura.b * 0.42, 0.52 + 0.14 * pulse)
 			accent.visible = true
 			accent.color = border_col
-			badge.text = "◆ LEAD"
+			badge.text = " LEAD"
 			badge.modulate = Color(1.0, 0.90, 0.55)
 			card["name"].modulate = Color(1.0, 0.97, 0.90)
 			card["portrait"].modulate = Color.WHITE
@@ -460,7 +460,7 @@ func _refresh_boss() -> void:
 		_boss_root.visible = true
 		var ratio := clampf(float(dragon.total_hp()) / float(dragon.total_max_hp()), 0.0, 1.0)
 		_boss_fill.anchor_right = ratio
-		_boss_label.text = "THREE-HEADED BONE HYDRA  ·  %d/3 SKULLS REMAINING" % int(dragon.living_head_count())
+		_boss_label.text = "THREE-HEADED BONE HYDRA  -  %d/3 SKULLS REMAINING" % int(dragon.living_head_count())
 		return
 	if int(game.stage) == 4 and game.boss_started and not _pause_root.visible and not in_cut and game.hud_mode != "hidden":
 		var cur_hp := 0.0
@@ -475,7 +475,7 @@ func _refresh_boss() -> void:
 		if max_h > 0.0:
 			_boss_root.visible = true
 			_boss_fill.anchor_right = clampf(cur_hp / max_h, 0.0, 1.0)
-			_boss_label.text = "TWIN WARLORDS  ·  %d/2 COMMANDERS REMAINING" % alive_b
+			_boss_label.text = "TWIN WARLORDS  -  %d/2 COMMANDERS REMAINING" % alive_b
 			return
 	var boss = game.boss
 	var show: bool = boss != null and game.boss_started and not _pause_root.visible and not in_cut and game.hud_mode != "hidden"
@@ -486,11 +486,11 @@ func _refresh_boss() -> void:
 	_boss_fill.anchor_right = ratio
 	var boss_name := str(boss.display_name).to_upper()
 	var boss_title := str(boss.title).to_upper()
-	_boss_label.text = "%s  ·  %s" % [boss_name, boss_title]
+	_boss_label.text = "%s  -  %s" % [boss_name, boss_title]
 
 
 func _refresh_pause_party() -> void:
-	_pause_status_label.text = "%s   ·   Allies %d / 3" % [game.wave_text(), game.recruit_count()]
+	_pause_status_label.text = "%s   -   Allies %d / 3" % [game.wave_text(), game.recruit_count()]
 	for pcard in _pause_cards:
 		var hero = pcard["hero"]
 		if hero == null:
@@ -502,7 +502,7 @@ func _refresh_pause_party() -> void:
 		var border: Color = Color(hero.aura_color).lerp(Color(0.96, 0.82, 0.42), 0.45) if active else Color(1, 1, 1, 0.16)
 		pcard["panel"].add_theme_stylebox_override("panel", _panel_style(border, 0.90))
 		var status_suffix := "  [FALLEN]" if hero.dead else ("  [ACTIVE]" if active else "")
-		pcard["name"].text = hero.display_name + " · " + hero.title + status_suffix
+		pcard["name"].text = hero.display_name + " - " + hero.title + status_suffix
 		pcard["portrait"].modulate = Color(0.35, 0.35, 0.4) if hero.dead else Color.WHITE
 		pcard["range"].modulate = hero.aura_color.lightened(0.25)
 
@@ -977,7 +977,7 @@ func _build_war_camp_ui() -> void:
 	col.add_child(hdr)
 
 	var title := Label.new()
-	title.text = "WAVE 3  ·  VARDIM WAR CAMP"
+	title.text = "WAVE 3  -  VARDIM WAR CAMP"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", Color(0.74, 0.92, 1.0))
@@ -990,7 +990,7 @@ func _build_war_camp_ui() -> void:
 	hdr.add_child(_camp_gold_lbl)
 
 	var sub := Label.new()
-	sub.text = "Start with 5 soldiers. Early cap: 15. Later caps: 20 / 25 / 30. Spend gold on recruits, ranks or healing."
+	sub.text = "Round funding buys 15-30 Levy soldiers by stage. Army limit: 30. Keep survivors and allocate your gold."
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_font_size_override("font_size", 14)
 	sub.add_theme_color_override("font_color", Color(0.88, 0.90, 0.94))
@@ -1081,13 +1081,15 @@ func _build_war_camp_ui() -> void:
 	grade_mat.shader = preload("res://shaders/camp_grade.gdshader")
 	grade.material = grade_mat
 	_war_camp_root.add_child(grade)
+	# Grade the battlefield behind the menu, never the UI numbers or text.
+	_war_camp_root.move_child(grade, 0)
 
 
 func _refresh_war_camp() -> void:
 	if game == null or _camp_gold_lbl == null:
 		return
 	var g: int = int(game.gold)
-	_camp_gold_lbl.text = "GOLD: %dG" % g
+	_camp_gold_lbl.text = "GOLD: %dG | ROUND FUND: %dG" % [g, game.camp_recruit_budget()]
 	var c1 := 0
 	var c2 := 0
 	var c3 := 0
@@ -1100,7 +1102,7 @@ func _refresh_war_camp() -> void:
 			c3 += 1
 	var total_blue: int = game.recruited_army.size()
 	var effective_blue := total_blue
-	_camp_counts_lbl.text = "Recruited Blue Army:  Lv.1 Levy x%d   ·   Lv.2 Lancer x%d   ·   Lv.3 Oathguard x%d   (%d / %d)" % [c1, c2, c3, total_blue, game.army_capacity()]
+	_camp_counts_lbl.text = "Recruited Blue Army:  Lv.1 Levy x%d   -   Lv.2 Lancer x%d   -   Lv.3 Oathguard x%d   (%d / %d)" % [c1, c2, c3, total_blue, game.army_capacity()]
 	var enemy_count: int = game.campaign.enemy_strength(13)
 	_camp_army_lbl.text = "%d heroes + %d soldiers vs %d enemies" % [game.living_heroes().size(), effective_blue, enemy_count]
 	var upgrade_index: int = game.army_upgrade_index()
@@ -1186,7 +1188,7 @@ func _build_corner() -> void:
 	_wave_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_corner_box.add_child(_wave_label)
 
-	_esc_btn = _small_button("ESC · Pause", 96)
+	_esc_btn = _small_button("ESC - Pause", 96)
 	_esc_btn.pressed.connect(func(): game.toggle_pause())
 	_corner_box.add_child(_esc_btn)
 
@@ -1226,7 +1228,10 @@ func _build_cutscene_ui() -> void:
 	_cut_chapter_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cut_root.add_child(_cut_chapter_lbl)
 
-	_cut_skip_btn = _small_button("Skip Cutscene  ▸▸", 142)
+	_cut_skip_btn = _small_button("Skip Cutscene", 142)
+	_cut_skip_btn.icon = preload("res://art/ui/skip_forward.svg")
+	_cut_skip_btn.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cut_skip_btn.add_theme_constant_override("icon_max_width", 22)
 	_cut_skip_btn.anchor_left = 1.0
 	_cut_skip_btn.anchor_right = 1.0
 	_cut_skip_btn.offset_left = -164
@@ -1306,7 +1311,7 @@ func _build_cutscene_ui() -> void:
 	text_col.add_child(_cut_text_lbl)
 
 	_cut_next_lbl = Label.new()
-	_cut_next_lbl.text = "Space / J / Click to Continue  ▸"
+	_cut_next_lbl.text = "Space / J / Click to Continue        "
 	_cut_next_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_cut_next_lbl.add_theme_font_size_override("font_size", 12)
 	_cut_next_lbl.add_theme_color_override("font_color", Color(0.88, 0.80, 0.56))
@@ -1405,7 +1410,7 @@ func _build_pause_menu() -> void:
 	var header := HBoxContainer.new()
 	main_col.add_child(header)
 	var title_lbl := Label.new()
-	title_lbl.text = "PAUSED  ·  DARK OATH"
+	title_lbl.text = "PAUSED  -  DARK OATH"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.add_theme_font_size_override("font_size", 24)
 	title_lbl.add_theme_color_override("font_color", Color(0.97, 0.90, 0.72))
@@ -1428,7 +1433,7 @@ func _build_pause_menu() -> void:
 	body.add_child(left_col)
 
 	var party_hdr := Label.new()
-	party_hdr.text = "SWORN COMPANY & RANGES  (Click or press 1–4)"
+	party_hdr.text = "SWORN COMPANY & RANGES  (Click or press 1-4)"
 	party_hdr.add_theme_font_size_override("font_size", 13)
 	party_hdr.add_theme_color_override("font_color", Color(0.86, 0.78, 0.58))
 	left_col.add_child(party_hdr)
@@ -1440,7 +1445,7 @@ func _build_pause_menu() -> void:
 	ctrl_panel.add_theme_stylebox_override("panel", _panel_style(Color(1, 1, 1, 0.12), 0.55))
 	left_col.add_child(ctrl_panel)
 	var ctrl_lbl := Label.new()
-	ctrl_lbl.text = "Controls:  WASD / Arrows Move  ·  J Attack  ·  K Oath Skill  ·  1–4 / Q / Tab Switch\nGamepad:  Left Stick  ·  A / X Attack  ·  B / Y Oath Skill  ·  LB / RB Switch"
+	ctrl_lbl.text = "Controls:  WASD / Arrows Move  -  J Attack  -  K Oath Skill  -  1-4 / Q / Tab Switch\nGamepad:  Left Stick  -  A / X Attack  -  B / Y Oath Skill  -  LB / RB Switch"
 	ctrl_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ctrl_lbl.add_theme_font_size_override("font_size", 12)
 	ctrl_lbl.add_theme_color_override("font_color", Color(0.82, 0.82, 0.80))

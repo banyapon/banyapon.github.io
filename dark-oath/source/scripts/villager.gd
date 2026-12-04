@@ -1,5 +1,5 @@
 extends Node2D
-## A back-lane villager. Walks a short beat. Very weak if struck.
+## Villagers patrol the open lane in front of houses and scenery.
 
 var game: Node
 var who := "nessa"
@@ -9,7 +9,8 @@ var is_elder := false
 var left_x := 0.0
 var right_x := 0.0
 var pos_x := 0.0
-var depth := 0.1
+var depth := 0.42
+var kind := "villager"
 var facing := 1.0
 var dir := 1.0
 var hp := 28.0
@@ -23,6 +24,9 @@ var _poke_cd := 0.0
 
 
 func _ready() -> void:
+	z_as_relative = false
+	z_index = 9 # Above the scenery foreground (8), below screen-space UI.
+	depth = clampf(depth, 0.38, 0.52)
 	for anim in ["idle", "walk"]:
 		var frames: Array = []
 		for n in range(1, 5):
@@ -71,7 +75,6 @@ func _draw_frame(delta: float) -> void:
 	_sprite.offset = Vector2(0, tex.get_height() * 0.5 - foot_y)
 	_sprite.scale = Vector2(facing * 0.42, 0.42)
 	position = Vector2(pos_x, game.depth_to_y(depth))
-	z_index = 0
 	if _hurt > 0.0:
 		_hurt -= delta
 		_sprite.modulate = Color(1.4, 0.7, 0.7)

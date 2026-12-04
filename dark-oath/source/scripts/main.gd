@@ -1,5 +1,5 @@
 extends Node2D
-## Dark Oath — Gothic belt-scroller:
+## Dark Oath  -  Gothic belt-scroller:
 ## Prologue Cutscene (Kael solo) -> Solo Duel (vs 2 Sentries) ->
 ## 10-Soldier Ambush & 3-Hero Reinforcement Cutscene -> Skill Mode & Stage 1: Road to Vardim -> Warlord Malrec.
 
@@ -71,6 +71,7 @@ const S8_BOSS_X := 33600.0
 
 var campaign: Node
 var army_initialized := false
+var camp_funding_claims: Array = []
 var formation := "spread"
 var heal_target: Node
 var fighters: Array = []
@@ -357,7 +358,7 @@ func _process(delta: float) -> void:
 			if enemy_count() == 0:
 				flow = "clearing"
 				clear_timer = 1.0
-				banner("AMBUSH BROKEN  ·  ONWARD TO VARDIM")
+				banner("AMBUSH BROKEN  -  ONWARD TO VARDIM")
 		"spawning":
 			var cap := 5
 			if stage == 8 or stage == 7:
@@ -395,21 +396,21 @@ func _process(delta: float) -> void:
 				march_timer = 6.5
 				var wave_count := _stage_wave_sizes().size()
 				if wave < wave_count:
-					banner("STAGE %d · ADVANCE  →" % stage)
+					banner("STAGE %d - ADVANCE" % stage, true)
 				elif stage == 8:
-					banner("THE DIE-BEAST WAKES  →")
+					banner("THE DIE-BEAST WAKES", true)
 				elif stage == 7:
-					banner("THE CHOIR-MAGE WAITS  →")
+					banner("THE CHOIR-MAGE WAITS", true)
 				elif stage == 6:
-					banner("THE BELL-WARDEN WAITS  →")
+					banner("THE BELL-WARDEN WAITS", true)
 				elif stage == 5:
-					banner("THE CRIMSON VISOR APPROACHES  →")
+					banner("THE CRIMSON VISOR APPROACHES", true)
 				elif stage == 3:
-					banner("THE BONE HYDRA AWAKENS  →")
+					banner("THE BONE HYDRA AWAKENS", true)
 				elif stage == 2:
-					banner("THE OATHBREAKER WAITS  →")
+					banner("THE OATHBREAKER WAITS", true)
 				else:
-					banner("APPROACH VARDIM'S ASH GATE  →")
+					banner("APPROACH VARDIM'S ASH GATE", true)
 		"marching":
 			march_timer -= delta
 			var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
@@ -483,7 +484,7 @@ func _begin_intro_cutscene() -> void:
 
 	_cut_steps = [
 		{
-			"chapter": "PROLOGUE  ·  ASH ON THE ROAD TO VARDIM",
+			"chapter": "PROLOGUE  -  ASH ON THE ROAD TO VARDIM",
 			"speaker": "",
 			"text": "",
 			"cid": "hero1",
@@ -492,33 +493,33 @@ func _begin_intro_cutscene() -> void:
 			"auto_wait": 1.45,
 		},
 		{
-			"chapter": "PROLOGUE  ·  ASH ON THE ROAD TO VARDIM",
-			"speaker": "ASHBLADE SENTRY  ·  Malrec's Vanguard",
+			"chapter": "PROLOGUE  -  ASH ON THE ROAD TO VARDIM",
+			"speaker": "ASHBLADE SENTRY  -  Malrec's Vanguard",
 			"text": "Halt, wanderer! Beyond these dead woods lies the conquered citadel of Vardim. By Warlord Malrec's decree, any knight bearing the old crest dies on this road.",
 			"cid": "enemy1",
 			"color": Color(1.0, 0.42, 0.28),
 			"flip": true,
 		},
 		{
-			"chapter": "PROLOGUE  ·  ASH ON THE ROAD TO VARDIM",
-			"speaker": "KAEL  ·  Oathblade of Vardim",
+			"chapter": "PROLOGUE  -  ASH ON THE ROAD TO VARDIM",
+			"speaker": "KAEL  -  Oathblade of Vardim",
 			"text": "Vardim did not fall to your master's valor. Its gates were sold by traitors in the dark while the Watch bled upon the outer wall.",
 			"cid": "hero1",
 			"color": Color(0.48, 0.82, 1.0),
 			"flip": false,
 		},
 		{
-			"chapter": "PROLOGUE  ·  ASH ON THE ROAD TO VARDIM",
-			"speaker": "ASHBLADE SENTRY  ·  Malrec's Vanguard",
+			"chapter": "PROLOGUE  -  ASH ON THE ROAD TO VARDIM",
+			"speaker": "ASHBLADE SENTRY  -  Malrec's Vanguard",
 			"text": "Words will not mend burned banners, stray knight! One lone swordsman, come to reclaim a ruined city's honor? Take his head, brother!",
 			"cid": "enemy1",
 			"color": Color(1.0, 0.42, 0.28),
 			"flip": true,
 		},
 		{
-			"chapter": "PROLOGUE  ·  ASH ON THE ROAD TO VARDIM",
-			"speaker": "KAEL  ·  Oathblade of Vardim",
-			"text": "So long as a single blade remembers its vow, the honor of Vardim endures. Stand aside—or taste steel!",
+			"chapter": "PROLOGUE  -  ASH ON THE ROAD TO VARDIM",
+			"speaker": "KAEL  -  Oathblade of Vardim",
+			"text": "So long as a single blade remembers its vow, the honor of Vardim endures. Stand aside - or taste steel!",
 			"cid": "hero1",
 			"color": Color(0.48, 0.82, 1.0),
 			"flip": false,
@@ -545,7 +546,7 @@ func _begin_ambush_cutscene() -> void:
 
 	_cut_steps = [
 		{
-			"chapter": "THE AMBUSH  ·  TEN AGAINST ONE",
+			"chapter": "THE AMBUSH  -  TEN AGAINST ONE",
 			"speaker": "",
 			"text": "",
 			"cid": "enemy1",
@@ -554,33 +555,33 @@ func _begin_ambush_cutscene() -> void:
 			"auto_wait": 1.25,
 		},
 		{
-			"chapter": "THE AMBUSH  ·  TEN AGAINST ONE",
-			"speaker": "ASHBLADE CAPTAIN  ·  Iron Legion",
-			"text": "Sound the war-horn—close the ring! Ten blades against one knight! Carve the last pride of Vardim into the mud!",
+			"chapter": "THE AMBUSH  -  TEN AGAINST ONE",
+			"speaker": "ASHBLADE CAPTAIN  -  Iron Legion",
+			"text": "Sound the war-horn - close the ring! Ten blades against one knight! Carve the last pride of Vardim into the mud!",
 			"cid": "enemy1",
 			"color": Color(1.0, 0.42, 0.28),
 			"flip": true,
 		},
 		{
-			"chapter": "THE AMBUSH  ·  TEN AGAINST ONE",
-			"speaker": "KAEL  ·  Oathblade of Vardim",
+			"chapter": "THE AMBUSH  -  TEN AGAINST ONE",
+			"speaker": "KAEL  -  Oathblade of Vardim",
 			"text": "Ten blades or a hundred... I will not yield a single step upon this road.",
 			"cid": "hero1",
 			"color": Color(0.48, 0.82, 1.0),
 			"flip": false,
 		},
 		{
-			"chapter": "THE OATH REUNITED  ·  CHAMPIONS OF VARDIM",
-			"speaker": "SERA  ·  Silver Ashbow",
-			"text": "Ten to one? Careless as ever, Kael! Keep your eyes forward—my bow still watches your back!",
+			"chapter": "THE OATH REUNITED  -  CHAMPIONS OF VARDIM",
+			"speaker": "SERA  -  Silver Ashbow",
+			"text": "Ten to one? Careless as ever, Kael! Keep your eyes forward - my bow still watches your back!",
 			"cid": "hero3",
 			"color": Color(0.42, 0.95, 0.88),
 			"flip": false,
 			"event": "spawn_allies",
 		},
 		{
-			"chapter": "THE OATH REUNITED  ·  CHAMPIONS OF VARDIM",
-			"speaker": "BRYNN  ·  Iron Warhammer",
+			"chapter": "THE OATH REUNITED  -  CHAMPIONS OF VARDIM",
+			"speaker": "BRYNN  -  Iron Warhammer",
 			"text": "Ha! Did you truly think we would let you march on Vardim alone without my warhammer shattering their shields?!",
 			"cid": "hero2",
 			"color": Color(1.0, 0.64, 0.28),
@@ -588,17 +589,17 @@ func _begin_ambush_cutscene() -> void:
 			"event": "brynn_slam",
 		},
 		{
-			"chapter": "THE OATH REUNITED  ·  CHAMPIONS OF VARDIM",
-			"speaker": "DORAN  ·  Watch Spearman",
+			"chapter": "THE OATH REUNITED  -  CHAMPIONS OF VARDIM",
+			"speaker": "DORAN  -  Watch Spearman",
 			"text": "Four sworn guardians remain beneath the pale moon. Tonight, we relight the beacons and reclaim the honor of Vardim!",
 			"cid": "hero4",
 			"color": Color(0.60, 1.0, 0.72),
 			"flip": false,
 		},
 		{
-			"chapter": "STAGE 1  ·  RECLAIM THE HONOR OF VARDIM",
-			"speaker": "KAEL  ·  Oathblade of Vardim",
-			"text": "Brynn, Sera, Doran... Our Oath burns whole once more! Unleash your Oath Skills—break this legion and march on Vardim!",
+			"chapter": "STAGE 1  -  RECLAIM THE HONOR OF VARDIM",
+			"speaker": "KAEL  -  Oathblade of Vardim",
+			"text": "Brynn, Sera, Doran... Our Oath burns whole once more! Unleash your Oath Skills - break this legion and march on Vardim!",
 			"cid": "hero1",
 			"color": Color(0.48, 0.82, 1.0),
 			"flip": false,
@@ -802,7 +803,7 @@ func _finish_cutscene(skipped: bool) -> void:
 		stage_limit = VILLAGE_RIGHT + 120.0
 		hud.apply_settings()
 		if village_quest:
-			banner("QUEST  ·  THE EAST GATE  ·  DRIVE VAEL OFF")
+			banner("QUEST  -  THE EAST GATE  -  DRIVE VAEL OFF")
 	elif _cut_id == "dragon_victory":
 		_enter_stage4()
 	elif _cut_id == "s4_intro":
@@ -823,7 +824,7 @@ func _finish_cutscene(skipped: bool) -> void:
 		flow = "ambush_battle"
 		hud.bind_heroes()
 		hud.apply_settings()
-		banner("STAGE 1 · VARDIM ROAD  —  PRESS [K] OATH SKILL!")
+		banner("STAGE 1 - VARDIM ROAD   -   PRESS [K] OATH SKILL!")
 
 
 func _make_hero(cid: String, idx: int, x: float, d: float, as_player: bool) -> Node:
@@ -1017,7 +1018,7 @@ func _keep_enemies_engaged(delta: float) -> void:
 func progress_text() -> String:
 	var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
 	var pct := int(round(clampf((px - STAGE_LEFT) / (STAGE_RIGHT - STAGE_LEFT), 0.0, 1.0) * 100.0))
-	return "GOLD %dG   ·   Vardim %d%%" % [gold, pct]
+	return "GOLD %dG   -   Vardim %d%%" % [gold, pct]
 
 
 func toggle_pause() -> void:
@@ -1159,21 +1160,21 @@ func _begin_wave(from_camp := false) -> void:
 	flow = "spawning"
 	spawn_timer = 0.30
 	if stage == 9:
-		banner("STAGE 9  ·  ASHFEN LANE %d" % wave)
+		banner("STAGE 9  -  ASHFEN LANE %d" % wave)
 	elif stage == 8:
-		banner("STAGE 8  ·  MINT WARDENS %d" % wave)
+		banner("STAGE 8  -  MINT WARDENS %d" % wave)
 	elif stage == 7:
-		banner("STAGE 7  ·  SPIRE CHOIR %d" % wave)
+		banner("STAGE 7  -  SPIRE CHOIR %d" % wave)
 	elif stage == 6:
-		banner("STAGE 6  ·  FOUNDRY WATCH %d" % wave)
+		banner("STAGE 6  -  FOUNDRY WATCH %d" % wave)
 	elif stage == 5:
-		banner("STAGE 5  ·  BLACK KEEP VANGUARD %d" % wave)
+		banner("STAGE 5  -  BLACK KEEP VANGUARD %d" % wave)
 	elif stage == 3:
-		banner("STAGE 3  ·  OSSUARY LEGION WAVE %d" % wave)
+		banner("STAGE 3  -  OSSUARY LEGION WAVE %d" % wave)
 	elif stage == 2:
-		banner("STAGE 2  ·  CLOISTER WAVE %d" % wave)
+		banner("STAGE 2  -  CLOISTER WAVE %d" % wave)
 	else:
-		banner("STAGE 1  ·  GARRISON WAVE %d" % wave)
+		banner("STAGE 1  -  GARRISON WAVE %d" % wave)
 
 
 func _prepare_war_camp() -> void:
@@ -1230,6 +1231,7 @@ func _open_wave3_war_camp() -> void:
 				recruited_army.append(f.unit_level)
 				fighters.erase(f)
 				f.queue_free()
+	_claim_camp_funding()
 	war_camp_open = true
 	paused = true
 	flow = "war_camp"
@@ -1242,13 +1244,20 @@ func _open_wave3_war_camp() -> void:
 
 
 func army_capacity() -> int:
-	if stage <= 3:
-		return 15
-	if stage <= 6:
-		return 20
-	if stage <= 8:
-		return 25
 	return MAX_BLUE_ARMY
+
+
+func camp_recruit_budget() -> int:
+	var recruits := 15 if stage <= 3 else (20 if stage <= 6 else (25 if stage <= 8 else 30))
+	return recruits * int(BLUE_SOLDIER_TIERS[0]["cost"])
+
+
+func _claim_camp_funding() -> void:
+	var round_id := "%d:%d" % [stage, wave]
+	if round_id in camp_funding_claims:
+		return
+	camp_funding_claims.append(round_id)
+	gold += camp_recruit_budget()
 
 
 func army_upgrade_index() -> int:
@@ -1344,7 +1353,7 @@ func launch_wave3_war() -> void:
 		_begin_stage4_twin_bosses(anchor_x)
 	else:
 		_begin_boss()
-		banner("WAVE 3  ·  THE BATTLE OF VARDIM — DEFEAT MALREC!")
+		banner("WAVE 3  -  THE BATTLE OF VARDIM  -  DEFEAT MALREC!")
 
 
 func spawn_gold_drop(x: float, d: float, amount: int) -> void:
@@ -1404,7 +1413,7 @@ func trigger_shield_skill() -> bool:
 			h.shield_t = maxf(float(h.shield_t), 5.0)
 	sfx.play("shield")
 	fx.aura_burst(player.position, Color(0.45, 0.88, 1.0), 145.0)
-	banner("AEGIS WARD  ·  ALPHA SHIELD ACTIVE")
+	banner("AEGIS WARD  -  ALPHA SHIELD ACTIVE")
 	return true
 
 
@@ -1418,7 +1427,7 @@ func trigger_ranged_slash_skill() -> bool:
 	spawn_slash_wave(player, float(player.dmg) * 1.45, Color(0.98, 0.44, 0.58))
 	sfx.play("special")
 	fx.aura_burst(player.position, Color(0.98, 0.44, 0.58), 130.0)
-	banner("ASTRAL EDGE  ·  RANGED SLASH ACTIVE")
+	banner("ASTRAL EDGE  -  RANGED SLASH ACTIVE")
 	return true
 
 
@@ -1440,19 +1449,19 @@ func _begin_boss() -> void:
 	boss_started = true
 	sfx.play_boss_bgm()
 	if stage == 9:
-		banner("VAEL  ·  THE WYRMLANCE")
+		banner("VAEL  -  THE WYRMLANCE")
 	elif stage == 8:
-		banner("THE MINTWYRM  ·  DIE-BEAST OF THE PRESS")
+		banner("THE MINTWYRM  -  DIE-BEAST OF THE PRESS")
 	elif stage == 7:
-		banner("SOLUN  ·  CHOIR-MAGE OF THE SPIRE")
+		banner("SOLUN  -  CHOIR-MAGE OF THE SPIRE")
 	elif stage == 6:
-		banner("YSOLD  ·  BELL-WARDEN OF THE FOUNDRY")
+		banner("YSOLD  -  BELL-WARDEN OF THE FOUNDRY")
 	elif stage == 5:
-		banner("LORD VEYRON  ·  THE CRIMSON VISOR")
+		banner("LORD VEYRON  -  THE CRIMSON VISOR")
 	elif stage == 2:
-		banner("LORD HALVEN  ·  OATHBREAKER OF THE CLOISTER")
+		banner("LORD HALVEN  -  OATHBREAKER OF THE CLOISTER")
 	else:
-		banner("WARLORD MALREC  ·  USURPER OF VARDIM")
+		banner("WARLORD MALREC  -  USURPER OF VARDIM")
 	sfx.play("boom")
 	add_shake(8.0)
 	var half_w := get_viewport().get_visible_rect().size.x * 0.5
@@ -1496,7 +1505,7 @@ func _begin_stage4_twin_bosses(anchor_x: float) -> void:
 		world.add_child(f)
 		fighters.append(f)
 		boss = f
-	banner("STAGE 4  ·  FRONTLINE CLASH — DEFEAT BOTH WARLORDS!")
+	banner("STAGE 4  -  FRONTLINE CLASH  -  DEFEAT BOTH WARLORDS!")
 
 
 func _spawn_soldier() -> void:
@@ -1585,7 +1594,7 @@ func consume_special() -> bool:
 
 func _on_joy_changed(device: int, connected: bool) -> void:
 	if connected:
-		banner("GAMEPAD CONNECTED  ·  %s" % Input.get_joy_name(device).to_upper())
+		banner("GAMEPAD CONNECTED  -  %s" % Input.get_joy_name(device).to_upper())
 	else:
 		banner("GAMEPAD DISCONNECTED")
 
@@ -1614,7 +1623,7 @@ func select_hero(hero: Node) -> void:
 	if hero == null or hero.dead:
 		return
 	_set_player(hero)
-	banner(player.display_name + "   ·   " + player.title)
+	banner(player.display_name + "   -   " + player.title)
 
 
 func _set_player(hero: Node) -> void:
@@ -1698,7 +1707,7 @@ func try_revive_nearest() -> bool:
 		if is_instance_valid(h) and h.dead and h.gibbed:
 			var dist := absf(float(h.pos_x) - float(player.pos_x)) + absf(float(h.depth) - float(player.depth)) * 220.0
 			if dist < 190.0:
-				banner("%s WAS SHATTERED — CANNOT BE REVIVED" % str(h.display_name).to_upper())
+				banner("%s WAS SHATTERED  -  CANNOT BE REVIVED" % str(h.display_name).to_upper())
 				return false
 	return false
 
@@ -1707,7 +1716,7 @@ func revive_hero(hero: Node) -> bool:
 	if hero == null or not is_instance_valid(hero):
 		return false
 	if hero.gibbed:
-		banner("%s WAS SHATTERED — CANNOT BE REVIVED" % str(hero.display_name).to_upper())
+		banner("%s WAS SHATTERED  -  CANNOT BE REVIVED" % str(hero.display_name).to_upper())
 		return false
 	if not hero.revive(0.65):
 		return false
@@ -1770,16 +1779,16 @@ func _begin_succession_cutscene(fallen_name: String, new_leader: Node) -> void:
 	var lcol: Color = new_leader.aura_color
 	_cut_steps = [
 		{
-			"chapter": "THE OATH ENDURES  ·  A NEW LEADER RISES",
-			"speaker": "%s  ·  %s" % [lname, ltitle],
+			"chapter": "THE OATH ENDURES  -  A NEW LEADER RISES",
+			"speaker": "%s  -  %s" % [lname, ltitle],
 			"text": "%s will not return to this battle. We must carry on, but the oath of Vardim does not die with one blade." % fallen_name,
 			"cid": lcid,
 			"color": lcol,
 		},
 		{
-			"chapter": "THE OATH ENDURES  ·  A NEW LEADER RISES",
-			"speaker": "%s  ·  %s" % [lname, ltitle],
-			"text": "I will carry %s's will from here! Rally to me, brothers and sisters — we finish this march for Vardim!" % fallen_name,
+			"chapter": "THE OATH ENDURES  -  A NEW LEADER RISES",
+			"speaker": "%s  -  %s" % [lname, ltitle],
+			"text": "I will carry %s's will from here! Rally to me, brothers and sisters  -  we finish this march for Vardim!" % fallen_name,
 			"cid": lcid,
 			"color": lcol,
 		},
@@ -1812,7 +1821,7 @@ func on_hero_dead(hero: Node) -> void:
 	var slot_idx: int = int(hero.hero_index)
 
 	if hero.gibbed:
-		banner("%s SHATTERED — PERMANENT LOSS" % fallen_name.to_upper())
+		banner("%s SHATTERED  -  PERMANENT LOSS" % fallen_name.to_upper())
 		# Try promoting a recruited Blue Soldier or captured Ally into this party slot!
 		var promoted := _promote_ally_into_slot(slot_idx)
 		var living := living_heroes()
@@ -1832,7 +1841,7 @@ func on_hero_dead(hero: Node) -> void:
 		return
 
 	# Non-shattered corpse: can be revived!
-	banner("%s HAS FALLEN — PRESS [E] NEAR CORPSE TO REVIVE" % fallen_name.to_upper())
+	banner("%s HAS FALLEN  -  PRESS [E] NEAR CORPSE TO REVIVE" % fallen_name.to_upper())
 	if living_heroes().is_empty():
 		_start_ending("lose")
 		return
@@ -1853,7 +1862,7 @@ func _enter_stage3() -> void:
 	if bg_mat:
 		bg_mat.set_shader_parameter("cloister", 1.0)
 	sfx.play_stage_bgm(3)
-	banner("STAGE 3  ·  THE ASHEN OSSUARY (UNDEAD LEGION)")
+	banner("STAGE 3  -  THE ASHEN OSSUARY (UNDEAD LEGION)")
 	save_checkpoint()
 	print("STAGE3_READY")
 
@@ -1865,7 +1874,7 @@ func _begin_stage3_dragon_boss() -> void:
 	boss_started = true
 	boss = null
 	sfx.play_boss_bgm()
-	banner("THREE-HEADED BONE HYDRA  ·  SHATTER ALL 3 SKULLS!")
+	banner("THREE-HEADED BONE HYDRA  -  SHATTER ALL 3 SKULLS!")
 	sfx.play("boom")
 	add_shake(12.0)
 	var view_w := get_viewport().get_visible_rect().size.x
@@ -1901,24 +1910,24 @@ func _begin_stage4_cutscene() -> void:
 	var lead_col: Color = player.aura_color if (player and is_instance_valid(player)) else Color(0.48, 0.82, 1.0)
 	_cut_steps = [
 		{
-			"chapter": "STAGE 4  ·  THE VARDIM FRONTLINE",
-			"speaker": "%s  ·  %s" % [lead_name, lead_title],
-			"text": "Smoke on the ridge — we have reached the frontline! Two of Malrec's Warlord commanders are rallying their iron host right ahead of us.",
+			"chapter": "STAGE 4  -  THE VARDIM FRONTLINE",
+			"speaker": "%s  -  %s" % [lead_name, lead_title],
+			"text": "Smoke on the ridge  -  we have reached the frontline! Two of Malrec's Warlord commanders are rallying their iron host right ahead of us.",
 			"cid": lead_cid,
 			"color": lead_col,
 		},
 		{
-			"chapter": "STAGE 4  ·  THE VARDIM FRONTLINE",
-			"speaker": "WARLORD KRAG  ·  Frontline Butcher",
+			"chapter": "STAGE 4  -  THE VARDIM FRONTLINE",
+			"speaker": "WARLORD KRAG  -  Frontline Butcher",
 			"text": "Sound the horns! Both warbands advance together! Crush Vardim's remnants before they breach the inner keep!",
 			"cid": "boss1",
 			"color": Color(1.0, 0.34, 0.22),
 			"flip": true,
 		},
 		{
-			"chapter": "STAGE 4  ·  THE VARDIM FRONTLINE",
-			"speaker": "%s  ·  %s" % [lead_name, lead_title],
-			"text": "We have no time to lose — muster our Blue Vardim legions now and break both Warlords on this field!",
+			"chapter": "STAGE 4  -  THE VARDIM FRONTLINE",
+			"speaker": "%s  -  %s" % [lead_name, lead_title],
+			"text": "We have no time to lose  -  muster our Blue Vardim legions now and break both Warlords on this field!",
 			"cid": lead_cid,
 			"color": lead_col,
 		},
@@ -1939,7 +1948,7 @@ func _enter_stage5() -> void:
 	if bg_mat:
 		bg_mat.set_shader_parameter("cloister", 1.0)
 	sfx.play_stage_bgm(5)
-	banner("STAGE 5  ·  THE BLACK KNIGHT'S KEEP")
+	banner("STAGE 5  -  THE BLACK KNIGHT'S KEEP")
 	save_checkpoint()
 	print("STAGE5_READY")
 
@@ -1966,7 +1975,7 @@ func _enter_stage6() -> void:
 		bg_mat.set_shader_parameter("cloister", 0.0)
 	_set_arena_look()
 	sfx.play_stage_bgm(6)
-	banner("STAGE 6  ·  THE BELLFOUNDRY")
+	banner("STAGE 6  -  THE BELLFOUNDRY")
 	save_checkpoint()
 	print("STAGE6_READY")
 
@@ -1977,11 +1986,11 @@ func _begin_stage6_pre_boss() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 6  ·  THE BELLFOUNDRY", "speaker": "SERA  ·  Ashbow", "text": "The foundry is still hot. These were Vardim's bells. Someone poured the city's voice into weapons.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 6  ·  THE BELLFOUNDRY", "speaker": "BRYNN  ·  Warhammer", "text": "My hammer knows this floor. It was struck here to seal a gate, not to count corpses.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
-		{"chapter": "STAGE 6  ·  THE BELLFOUNDRY", "speaker": "KAEL  ·  Oathblade", "text": "Then we are late to every promise we made on the road.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "STAGE 6  ·  THE BELLFOUNDRY", "speaker": "YSOLD  ·  Bell-Warden", "text": "The last bell is mine. You will not have the city's voice. I rang it against the red host until the fire took the rope.", "cid": "boss3", "color": Color(0.95, 0.55, 0.22), "flip": true},
-		{"chapter": "STAGE 6  ·  THE BELLFOUNDRY", "speaker": "DORAN  ·  Spear", "text": "She is not Malrec's. Do not cut her as if she were.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 6  -  THE BELLFOUNDRY", "speaker": "SERA  -  Ashbow", "text": "The foundry is still hot. These were Vardim's bells. Someone poured the city's voice into weapons.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 6  -  THE BELLFOUNDRY", "speaker": "BRYNN  -  Warhammer", "text": "My hammer knows this floor. It was struck here to seal a gate, not to count corpses.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 6  -  THE BELLFOUNDRY", "speaker": "KAEL  -  Oathblade", "text": "Then we are late to every promise we made on the road.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 6  -  THE BELLFOUNDRY", "speaker": "YSOLD  -  Bell-Warden", "text": "The last bell is mine. You will not have the city's voice. I rang it against the red host until the fire took the rope.", "cid": "boss3", "color": Color(0.95, 0.55, 0.22), "flip": true},
+		{"chapter": "STAGE 6  -  THE BELLFOUNDRY", "speaker": "DORAN  -  Spear", "text": "She is not Malrec's. Do not cut her as if she were.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -1993,10 +2002,10 @@ func _begin_stage6_post_boss() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 6  ·  AFTER THE FOUNDRY", "speaker": "BRYNN  ·  Warhammer", "text": "The bell cracked when I set the seal down. It answered. The hammer remembers what it was for.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
-		{"chapter": "STAGE 6  ·  AFTER THE FOUNDRY", "speaker": "SERA  ·  Ashbow", "text": "The wire on her bow is a signal cord. My brother wore one in the red host. He is still ahead of us.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 6  ·  AFTER THE FOUNDRY", "speaker": "KAEL  ·  Oathblade", "text": "Then the keep was not the end. Veyron was a door.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "STAGE 6  ·  AFTER THE FOUNDRY", "speaker": "DORAN  ·  Spear", "text": "Up the spire. The light there is wrong, and someone is still keeping a book.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 6  -  AFTER THE FOUNDRY", "speaker": "BRYNN  -  Warhammer", "text": "The bell cracked when I set the seal down. It answered. The hammer remembers what it was for.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 6  -  AFTER THE FOUNDRY", "speaker": "SERA  -  Ashbow", "text": "The wire on her bow is a signal cord. My brother wore one in the red host. He is still ahead of us.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 6  -  AFTER THE FOUNDRY", "speaker": "KAEL  -  Oathblade", "text": "Then the keep was not the end. Veyron was a door.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 6  -  AFTER THE FOUNDRY", "speaker": "DORAN  -  Spear", "text": "Up the spire. The light there is wrong, and someone is still keeping a book.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2015,7 +2024,7 @@ func _enter_stage7() -> void:
 		bg_mat.set_shader_parameter("cloister", 0.0)
 	_set_arena_look()
 	sfx.play_stage_bgm(7)
-	banner("STAGE 7  ·  THE ECLIPSE SPIRE")
+	banner("STAGE 7  -  THE ECLIPSE SPIRE")
 	save_checkpoint()
 	print("STAGE7_READY")
 
@@ -2033,7 +2042,7 @@ func _enter_stage8() -> void:
 		bg_mat.set_shader_parameter("cloister", 0.0)
 	_set_arena_look()
 	sfx.play_stage_bgm(8)
-	banner("STAGE 8  ·  THE MINT UNDER THE KEEP")
+	banner("STAGE 8  -  THE MINT UNDER THE KEEP")
 	save_checkpoint()
 	print("STAGE8_READY")
 
@@ -2056,7 +2065,7 @@ func _enter_stage9() -> void:
 	if player:
 		player.pos_x = VILLAGE_LEFT + 180.0
 		cam_x = float(player.pos_x) + 80.0
-	banner("ASHFEN  ·  WALK THE LANE AND SPEAK WITH NESSA")
+	banner("ASHFEN  -  WALK THE LANE AND SPEAK WITH NESSA")
 	save_checkpoint()
 	print("STAGE9_READY")
 
@@ -2065,12 +2074,12 @@ func _spawn_villagers() -> void:
 	if not villagers.is_empty():
 		return
 	var specs := [
-		{"who": "nessa", "name": "Nessa", "tool": "stick", "elder": true, "x": 35240.0, "depth": 0.08},
-		{"who": "bram", "name": "Bram", "tool": "rake", "elder": false, "x": 35620.0, "depth": 0.12},
-		{"who": "mera", "name": "Mera", "tool": "broom", "elder": false, "x": 35940.0, "depth": 0.07},
-		{"who": "torv", "name": "Torv", "tool": "staff", "elder": false, "x": 36280.0, "depth": 0.14},
-		{"who": "lira", "name": "Lira", "tool": "hoe", "elder": false, "x": 36620.0, "depth": 0.09},
-		{"who": "edrick", "name": "Edrick", "tool": "pitchfork", "elder": false, "x": 36880.0, "depth": 0.13},
+		{"who": "nessa", "name": "Nessa", "tool": "stick", "elder": true, "x": 35240.0, "depth": 0.40},
+		{"who": "bram", "name": "Bram", "tool": "rake", "elder": false, "x": 35620.0, "depth": 0.46},
+		{"who": "mera", "name": "Mera", "tool": "broom", "elder": false, "x": 35940.0, "depth": 0.42},
+		{"who": "torv", "name": "Torv", "tool": "staff", "elder": false, "x": 36280.0, "depth": 0.48},
+		{"who": "lira", "name": "Lira", "tool": "hoe", "elder": false, "x": 36620.0, "depth": 0.40},
+		{"who": "edrick", "name": "Edrick", "tool": "pitchfork", "elder": false, "x": 36880.0, "depth": 0.46},
 	]
 	for spec in specs:
 		var npc = VillagerScript.new()
@@ -2126,15 +2135,15 @@ func _talk_to(npc: Node) -> void:
 	_cut_cam_x = cam_x
 	if npc.is_elder and not village_quest:
 		_cut_steps = [
-			{"chapter": "ASHFEN", "speaker": "NESSA  ·  Elder", "text": "You came from the keep with blood on your boots. A dragon-rider has been burning our lane. His name is Vael.", "cid": "villager_nessa", "color": Color(0.86, 0.72, 0.48)},
-			{"chapter": "ASHFEN", "speaker": "KAEL  ·  Oathblade", "text": "The mint is broken. We were walking east, toward the barracks and a brother still in red.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-			{"chapter": "ASHFEN", "speaker": "NESSA  ·  Elder", "text": "Then take this as your road. Drive Vael off the east gate. We have rakes and sticks. He has a dragon.", "cid": "villager_nessa", "color": Color(0.86, 0.72, 0.48)},
-			{"chapter": "ASHFEN", "speaker": "BRYNN  ·  Warhammer", "text": "Rakes will not reach a wyrm. We will.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+			{"chapter": "ASHFEN", "speaker": "NESSA  -  Elder", "text": "You came from the keep with blood on your boots. A dragon-rider has been burning our lane. His name is Vael.", "cid": "villager_nessa", "color": Color(0.86, 0.72, 0.48)},
+			{"chapter": "ASHFEN", "speaker": "KAEL  -  Oathblade", "text": "The mint is broken. We were walking east, toward the barracks and a brother still in red.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+			{"chapter": "ASHFEN", "speaker": "NESSA  -  Elder", "text": "Then take this as your road. Drive Vael off the east gate. We have rakes and sticks. He has a dragon.", "cid": "villager_nessa", "color": Color(0.86, 0.72, 0.48)},
+			{"chapter": "ASHFEN", "speaker": "BRYNN  -  Warhammer", "text": "Rakes will not reach a wyrm. We will.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
 		]
 		village_quest = true
 	elif npc.is_elder:
 		_cut_steps = [
-			{"chapter": "ASHFEN", "speaker": "NESSA  ·  Elder", "text": "The east gate. Vael waits past the last house. We will keep to the back lane.", "cid": "villager_nessa", "color": Color(0.86, 0.72, 0.48)},
+			{"chapter": "ASHFEN", "speaker": "NESSA  -  Elder", "text": "The east gate. Vael waits past the last house. We will stay outside, in front of the houses.", "cid": "villager_nessa", "color": Color(0.86, 0.72, 0.48)},
 		]
 	else:
 		_cut_steps = [
@@ -2151,10 +2160,10 @@ func _begin_stage9_fight() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 9  ·  THE EAST GATE", "speaker": "SERA  ·  Ashbow", "text": "That is not my brother. Vael rides something that still has all four legs.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 9  ·  THE EAST GATE", "speaker": "VAEL  ·  Wyrmlance", "text": "Ashfen pays in roofs. Stand aside, or the wyrm takes the lane and the people in it.", "cid": "boss7", "color": Color(0.95, 0.45, 0.12), "flip": true},
-		{"chapter": "STAGE 9  ·  THE EAST GATE", "speaker": "DORAN  ·  Spear", "text": "We do not stand aside. And we do not match a dragon with a spear point.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
-		{"chapter": "STAGE 9  ·  THE EAST GATE", "speaker": "KAEL  ·  Oathblade", "text": "Nessa asked. The east gate holds.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 9  -  THE EAST GATE", "speaker": "SERA  -  Ashbow", "text": "That is not my brother. Vael rides something that still has all four legs.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 9  -  THE EAST GATE", "speaker": "VAEL  -  Wyrmlance", "text": "Ashfen pays in roofs. Stand aside, or the wyrm takes the lane and the people in it.", "cid": "boss7", "color": Color(0.95, 0.45, 0.12), "flip": true},
+		{"chapter": "STAGE 9  -  THE EAST GATE", "speaker": "DORAN  -  Spear", "text": "We do not stand aside. And we do not match a dragon with a spear point.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 9  -  THE EAST GATE", "speaker": "KAEL  -  Oathblade", "text": "Nessa asked. The east gate holds.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2176,9 +2185,9 @@ func _begin_stage9_post_boss() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 9  ·  AFTER VAEL", "speaker": "BRYNN  ·  Warhammer", "text": "The rider is down. The dragon is down. The lane is still standing.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
-		{"chapter": "STAGE 9  ·  AFTER VAEL", "speaker": "SERA  ·  Ashbow", "text": "Listen. The ground is still moving. Something bigger was walking behind him.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 9  ·  AFTER VAEL", "speaker": "DORAN  ·  Spear", "text": "From the east. It is not a man on a horse.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 9  -  AFTER VAEL", "speaker": "BRYNN  -  Warhammer", "text": "The rider is down. The dragon is down. The lane is still standing.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 9  -  AFTER VAEL", "speaker": "SERA  -  Ashbow", "text": "Listen. The ground is still moving. Something bigger was walking behind him.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 9  -  AFTER VAEL", "speaker": "DORAN  -  Spear", "text": "From the east. It is not a man on a horse.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2199,7 +2208,7 @@ func _enter_stage10() -> void:
 	giant.game = self
 	world.add_child(giant)
 	boss = giant
-	banner("MORV  ·  THE GOLDMASK")
+	banner("MORV  -  THE GOLDMASK")
 	save_checkpoint()
 	print("STAGE10_READY")
 
@@ -2210,10 +2219,10 @@ func on_giant_dead() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 10  ·  AFTER MORV", "speaker": "SERA  ·  Ashbow", "text": "Pity him.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 10  ·  AFTER MORV", "speaker": "BRYNN  ·  Warhammer", "text": "Pity him. But no mercy.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
-		{"chapter": "STAGE 10  ·  AFTER MORV", "speaker": "KAEL  ·  Oathblade", "text": "What will we face tomorrow?", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "STAGE 10  ·  AFTER MORV", "speaker": "DORAN  ·  Spear", "text": "We will not learn it out here. The village is behind us. We go back.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 10  -  AFTER MORV", "speaker": "SERA  -  Ashbow", "text": "Pity him.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 10  -  AFTER MORV", "speaker": "BRYNN  -  Warhammer", "text": "Pity him. But no mercy.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 10  -  AFTER MORV", "speaker": "KAEL  -  Oathblade", "text": "What will we face tomorrow?", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 10  -  AFTER MORV", "speaker": "DORAN  -  Spear", "text": "We will not learn it out here. The village is behind us. We go back.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2234,10 +2243,10 @@ func _warp_to_village() -> void:
 	_cut_cam_x = cam_x
 	_set_arena_look()
 	_cut_steps = [
-		{"chapter": "ASHFEN  ·  RETURN", "speaker": "NESSA  ·  Elder", "text": "You came back. The east is quiet.", "cid": "villager_nessa", "color": Color(0.86, 0.72, 0.48)},
-		{"chapter": "ASHFEN  ·  RETURN", "speaker": "KAEL  ·  Oathblade", "text": "From now on, we protect this lane. If something comes out of the east again, it meets us first.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "ASHFEN  ·  RETURN", "speaker": "MERA", "text": "Then we will keep the rakes. And we will keep the doors open.", "cid": "villager_mera", "color": Color(0.7, 0.78, 0.62)},
-		{"chapter": "ASHFEN  ·  RETURN", "speaker": "BRYNN  ·  Warhammer", "text": "Tomorrow is unnamed. Tonight, Ashfen stands.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "ASHFEN  -  RETURN", "speaker": "NESSA  -  Elder", "text": "You came back. The east is quiet.", "cid": "villager_nessa", "color": Color(0.86, 0.72, 0.48)},
+		{"chapter": "ASHFEN  -  RETURN", "speaker": "KAEL  -  Oathblade", "text": "From now on, we protect this lane. If something comes out of the east again, it meets us first.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "ASHFEN  -  RETURN", "speaker": "MERA", "text": "Then we will keep the rakes. And we will keep the doors open.", "cid": "villager_mera", "color": Color(0.7, 0.78, 0.62)},
+		{"chapter": "ASHFEN  -  RETURN", "speaker": "BRYNN  -  Warhammer", "text": "Tomorrow is unnamed. Tonight, Ashfen stands.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2250,11 +2259,11 @@ func _begin_stage8_pre_boss() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 8  ·  THE MINT UNDER THE KEEP", "speaker": "KAEL  ·  Oathblade", "text": "The road goes under the keep. Solun named the mint, and the dies are still striking.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "STAGE 8  ·  THE MINT UNDER THE KEEP", "speaker": "SERA  ·  Ashbow", "text": "Four blank pages, and a purse that still pays the blue host. I will not let that coin stay unnamed.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 8  ·  THE MINT UNDER THE KEEP", "speaker": "BRYNN  ·  Warhammer", "text": "Then we break the press. Not the soldiers who took the pay.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
-		{"chapter": "STAGE 8  ·  THE MINT UNDER THE KEEP", "speaker": "HASK  ·  Coin-Warden", "text": "Calde is gone. She fed the press until the press ate her and kept her hunger.", "cid": "enemy5", "color": Color(0.95, 0.72, 0.28), "flip": true},
-		{"chapter": "STAGE 8  ·  THE MINT UNDER THE KEEP", "speaker": "DORAN  ·  Spear", "text": "It is not a man. Do not meet it with a matched blade.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 8  -  THE MINT UNDER THE KEEP", "speaker": "KAEL  -  Oathblade", "text": "The road goes under the keep. Solun named the mint, and the dies are still striking.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 8  -  THE MINT UNDER THE KEEP", "speaker": "SERA  -  Ashbow", "text": "Four blank pages, and a purse that still pays the blue host. I will not let that coin stay unnamed.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 8  -  THE MINT UNDER THE KEEP", "speaker": "BRYNN  -  Warhammer", "text": "Then we break the press. Not the soldiers who took the pay.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 8  -  THE MINT UNDER THE KEEP", "speaker": "HASK  -  Coin-Warden", "text": "Calde is gone. She fed the press until the press ate her and kept her hunger.", "cid": "enemy5", "color": Color(0.95, 0.72, 0.28), "flip": true},
+		{"chapter": "STAGE 8  -  THE MINT UNDER THE KEEP", "speaker": "DORAN  -  Spear", "text": "It is not a man. Do not meet it with a matched blade.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2266,10 +2275,10 @@ func _begin_stage8_post_boss() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "BRYNN  ·  Warhammer", "text": "The dies are cracked. It died still hungry.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
-		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "SERA  ·  Ashbow", "text": "The pages are still blank. The army upstairs is still holding Malrec's gold.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "KAEL  ·  Oathblade", "text": "We do not pay them again. If I cannot rise, you carry the oath.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "STAGE 8  ·  AFTER THE MINT", "speaker": "DORAN  ·  Spear", "text": "The east lane is burning. Ashfen stands between us and the barracks, and your brother is still wearing red.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 8  -  AFTER THE MINT", "speaker": "BRYNN  -  Warhammer", "text": "The dies are cracked. It died still hungry.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 8  -  AFTER THE MINT", "speaker": "SERA  -  Ashbow", "text": "The pages are still blank. The army upstairs is still holding Malrec's gold.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 8  -  AFTER THE MINT", "speaker": "KAEL  -  Oathblade", "text": "We do not pay them again. If I cannot rise, you carry the oath.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 8  -  AFTER THE MINT", "speaker": "DORAN  -  Spear", "text": "The east lane is burning. Ashfen stands between us and the barracks, and your brother is still wearing red.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2281,11 +2290,11 @@ func _begin_stage7_pre_boss() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 7  ·  THE ECLIPSE SPIRE", "speaker": "SOLUN  ·  Choir-Mage", "text": "You spent Malrec's gold to buy a blue army. Every coin was struck with his face. They are sworn to the mint, not to you.", "cid": "boss4", "color": Color(0.95, 0.78, 0.34), "flip": true},
-		{"chapter": "STAGE 7  ·  THE ECLIPSE SPIRE", "speaker": "KAEL  ·  Oathblade", "text": "Then I will spend no more of it on blood.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "STAGE 7  ·  THE ECLIPSE SPIRE", "speaker": "DORAN  ·  Spear", "text": "I will not match your staff. A spear that answers every blade becomes the blade.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
-		{"chapter": "STAGE 7  ·  THE ECLIPSE SPIRE", "speaker": "SERA  ·  Ashbow", "text": "Your book already has our names. Say them, and be done.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 7  ·  THE ECLIPSE SPIRE", "speaker": "BRYNN  ·  Warhammer", "text": "Say them. Then we close the book.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 7  -  THE ECLIPSE SPIRE", "speaker": "SOLUN  -  Choir-Mage", "text": "You spent Malrec's gold to buy a blue army. Every coin was struck with his face. They are sworn to the mint, not to you.", "cid": "boss4", "color": Color(0.95, 0.78, 0.34), "flip": true},
+		{"chapter": "STAGE 7  -  THE ECLIPSE SPIRE", "speaker": "KAEL  -  Oathblade", "text": "Then I will spend no more of it on blood.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 7  -  THE ECLIPSE SPIRE", "speaker": "DORAN  -  Spear", "text": "I will not match your staff. A spear that answers every blade becomes the blade.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 7  -  THE ECLIPSE SPIRE", "speaker": "SERA  -  Ashbow", "text": "Your book already has our names. Say them, and be done.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 7  -  THE ECLIPSE SPIRE", "speaker": "BRYNN  -  Warhammer", "text": "Say them. Then we close the book.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2297,11 +2306,11 @@ func _begin_stage7_post_boss() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 7  ·  AFTER THE SPIRE", "speaker": "SERA  ·  Ashbow", "text": "Four blank pages. One for each of us. He crossed the city out and left us the space.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 7  ·  AFTER THE SPIRE", "speaker": "KAEL  ·  Oathblade", "text": "Halven said I abandoned the oath. He was not entirely wrong. I left the wall.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "STAGE 7  ·  AFTER THE SPIRE", "speaker": "DORAN  ·  Spear", "text": "I saw the gate sold. I held the wall because I was told to hold the wall.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
-		{"chapter": "STAGE 7  ·  AFTER THE SPIRE", "speaker": "BRYNN  ·  Warhammer", "text": "Then the oath is not a city. It is the four of us refusing to repeat that night.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
-		{"chapter": "STAGE 7  ·  AFTER THE SPIRE", "speaker": "KAEL  ·  Oathblade", "text": "The road goes on. The oath is not finished.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 7  -  AFTER THE SPIRE", "speaker": "SERA  -  Ashbow", "text": "Four blank pages. One for each of us. He crossed the city out and left us the space.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 7  -  AFTER THE SPIRE", "speaker": "KAEL  -  Oathblade", "text": "Halven said I abandoned the oath. He was not entirely wrong. I left the wall.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 7  -  AFTER THE SPIRE", "speaker": "DORAN  -  Spear", "text": "I saw the gate sold. I held the wall because I was told to hold the wall.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 7  -  AFTER THE SPIRE", "speaker": "BRYNN  -  Warhammer", "text": "Then the oath is not a city. It is the four of us refusing to repeat that night.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 7  -  AFTER THE SPIRE", "speaker": "KAEL  -  Oathblade", "text": "The road goes on. The oath is not finished.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2326,7 +2335,7 @@ func _enter_stage2() -> void:
 	if bg_mat:
 		bg_mat.set_shader_parameter("cloister", 1.0)
 	sfx.play_stage_bgm(2)
-	banner("STAGE 2 · THE DROWNED CLOISTER")
+	banner("STAGE 2 - THE DROWNED CLOISTER")
 	print("STAGE2_READY")
 
 
@@ -2336,11 +2345,11 @@ func _begin_stage2_pre_boss() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 2  ·  THE DROWNED CLOISTER", "speaker": "SERA  ·  Ashbow", "text": "The water does not reflect the moon. Something older than Malrec is awake under the abbey.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 2  ·  THE DROWNED CLOISTER", "speaker": "KAEL  ·  Oathblade", "text": "Veyra's witches kept this place, they did not serve the warlord. Halven broke his oath here.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "STAGE 2  ·  THE DROWNED CLOISTER", "speaker": "BRYNN  ·  Warhammer", "text": "Then we break him. I am tired of gates that only open onto another grave.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
-		{"chapter": "STAGE 2  ·  THE DROWNED CLOISTER", "speaker": "DORAN  ·  Spear", "text": "He still carries a knight's sword. Do not meet that edge with your own.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
-		{"chapter": "STAGE 2  ·  THE DROWNED CLOISTER", "speaker": "HALVEN  ·  Oathbreaker", "text": "I kept the oath you abandoned, Kael. The drowned will have their tithe.", "cid": "boss2", "color": Color(0.72, 0.45, 1.0)},
+		{"chapter": "STAGE 2  -  THE DROWNED CLOISTER", "speaker": "SERA  -  Ashbow", "text": "The water does not reflect the moon. Something older than Malrec is awake under the abbey.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 2  -  THE DROWNED CLOISTER", "speaker": "KAEL  -  Oathblade", "text": "Veyra's witches kept this place, they did not serve the warlord. Halven broke his oath here.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 2  -  THE DROWNED CLOISTER", "speaker": "BRYNN  -  Warhammer", "text": "Then we break him. I am tired of gates that only open onto another grave.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 2  -  THE DROWNED CLOISTER", "speaker": "DORAN  -  Spear", "text": "He still carries a knight's sword. Do not meet that edge with your own.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 2  -  THE DROWNED CLOISTER", "speaker": "HALVEN  -  Oathbreaker", "text": "I kept the oath you abandoned, Kael. The drowned will have their tithe.", "cid": "boss2", "color": Color(0.72, 0.45, 1.0)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2352,11 +2361,11 @@ func _begin_stage2_post_boss() -> void:
 	in_cutscene = true
 	_cut_cam_x = cam_x
 	_cut_steps = [
-		{"chapter": "STAGE 2  ·  AFTER THE CLOISTER", "speaker": "KAEL  ·  Oathblade", "text": "The sword is down. Halven does not rise.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
-		{"chapter": "STAGE 2  ·  AFTER THE CLOISTER", "speaker": "SERA  ·  Ashbow", "text": "The cloister is quiet. For the first time tonight, the water is only water.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
-		{"chapter": "STAGE 2  ·  AFTER THE CLOISTER", "speaker": "BRYNN  ·  Warhammer", "text": "Two tyrants in one night. I want a road that actually ends.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
-		{"chapter": "STAGE 2  ·  AFTER THE CLOISTER", "speaker": "DORAN  ·  Spear", "text": "It ends here. The gate of Vardim, and the abbey behind it.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
-		{"chapter": "STAGE 2  ·  AFTER THE CLOISTER", "speaker": "KAEL  ·  Oathblade", "text": "Then we hold both. Fallen knights still stand.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 2  -  AFTER THE CLOISTER", "speaker": "KAEL  -  Oathblade", "text": "The sword is down. Halven does not rise.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
+		{"chapter": "STAGE 2  -  AFTER THE CLOISTER", "speaker": "SERA  -  Ashbow", "text": "The cloister is quiet. For the first time tonight, the water is only water.", "cid": "hero3", "color": Color(0.42, 0.95, 0.88)},
+		{"chapter": "STAGE 2  -  AFTER THE CLOISTER", "speaker": "BRYNN  -  Warhammer", "text": "Two tyrants in one night. I want a road that actually ends.", "cid": "hero2", "color": Color(1.0, 0.64, 0.28)},
+		{"chapter": "STAGE 2  -  AFTER THE CLOISTER", "speaker": "DORAN  -  Spear", "text": "It ends here. The gate of Vardim, and the abbey behind it.", "cid": "hero4", "color": Color(0.60, 1.0, 0.72)},
+		{"chapter": "STAGE 2  -  AFTER THE CLOISTER", "speaker": "KAEL  -  Oathblade", "text": "Then we hold both. Fallen knights still stand.", "cid": "hero1", "color": Color(0.48, 0.82, 1.0)},
 	]
 	_cut_step = -1
 	_advance_to_next_cut_step()
@@ -2490,7 +2499,7 @@ func _begin_dragon_victory() -> void:
 func on_boss_dead() -> void:
 	boss_warn = null
 	if stage == 4 and living_boss_count() > 0:
-		banner("ONE WARLORD FALLS  ·  FINISH THE SECOND!")
+		banner("ONE WARLORD FALLS  -  FINISH THE SECOND!")
 		return
 	if stage == 1:
 		_enter_stage2()
@@ -2539,7 +2548,7 @@ func on_boss_dead() -> void:
 			return
 		_enter_stage10()
 		return
-	banner("THE CRIMSON VISOR FALLS — VARDIM IS FREE!")
+	banner("THE CRIMSON VISOR FALLS  -  VARDIM IS FREE!")
 	_start_ending("win")
 
 
@@ -2575,9 +2584,9 @@ func add_shake(amount: float) -> void:
 		Session.rumble(0.35, minf(amount / 16.0, 0.85), 0.18)
 
 
-func banner(text: String) -> void:
+func banner(text: String, direction := false) -> void:
 	if hud:
-		hud.show_banner(text)
+		hud.show_banner(text, direction)
 
 
 func flash(color: Color) -> void:
@@ -2589,65 +2598,65 @@ func wave_text() -> String:
 	if flow == "approach_camp":
 		return "WAR CAMP - WALK TO THE ENTRANCE"
 	if boss_started and stage == 10:
-		return "EDGE · MORV"
+		return "EDGE - MORV"
 	if boss_started and stage == 9:
-		return "GATE · VAEL"
+		return "GATE - VAEL"
 	if boss_started and stage == 8:
-		return "MINT · MINTWYRM"
+		return "MINT - MINTWYRM"
 	if boss_started and stage == 7:
-		return "SPIRE · SOLUN"
+		return "SPIRE - SOLUN"
 	if boss_started and stage == 6:
-		return "FOUNDRY · YSOLD"
+		return "FOUNDRY - YSOLD"
 	if boss_started and stage == 5:
-		return "KEEP · CRIMSON VISOR"
+		return "KEEP - CRIMSON VISOR"
 	if boss_started and stage == 4:
-		return "FRONTLINE · TWIN WARLORDS (%d/2)" % living_boss_count()
+		return "FRONTLINE - TWIN WARLORDS (%d/2)" % living_boss_count()
 	if boss_started and stage == 3:
 		var rem: int = bone_dragon.living_head_count() if (bone_dragon and is_instance_valid(bone_dragon)) else 0
-		return "OSSUARY · BONE HYDRA (%d/3)" % rem
+		return "OSSUARY - BONE HYDRA (%d/3)" % rem
 	if boss_started and stage == 2:
-		return "CLOISTER · HALVEN"
+		return "CLOISTER - HALVEN"
 	if boss_started:
-		return "VARDIM GATE · BOSS"
+		return "VARDIM GATE - BOSS"
 	if stage == 10:
-		return "STAGE 10 · THE GOLDMASK"
+		return "STAGE 10 - THE GOLDMASK"
 	if stage == 9:
 		if flow == "village" or flow == "village_return":
-			return "ASHFEN · VILLAGE" if not village_quest else "ASHFEN · QUEST"
-		return "STAGE 9 · EAST GATE"
+			return "ASHFEN - VILLAGE" if not village_quest else "ASHFEN - QUEST"
+		return "STAGE 9 - EAST GATE"
 	if stage == 8:
 		if wave <= 0:
-			return "STAGE 8 · THE MINT"
-		return "Stage 8 · Wave %d/%d" % [wave, S8_WAVES.size()]
+			return "STAGE 8 - THE MINT"
+		return "Stage 8 - Wave %d/%d" % [wave, S8_WAVES.size()]
 	if stage == 7:
 		if wave <= 0:
-			return "STAGE 7 · ECLIPSE SPIRE"
-		return "Stage 7 · Wave %d/%d" % [wave, S7_WAVES.size()]
+			return "STAGE 7 - ECLIPSE SPIRE"
+		return "Stage 7 - Wave %d/%d" % [wave, S7_WAVES.size()]
 	if stage == 6:
 		if wave <= 0:
-			return "STAGE 6 · BELLFOUNDRY"
-		return "Stage 6 · Wave %d/%d" % [wave, S6_WAVES.size()]
+			return "STAGE 6 - BELLFOUNDRY"
+		return "Stage 6 - Wave %d/%d" % [wave, S6_WAVES.size()]
 	if stage == 5:
 		if wave <= 0:
-			return "STAGE 5 · BLACK KEEP"
-		return "Stage 5 · Wave %d/%d" % [wave, S5_WAVES.size()]
+			return "STAGE 5 - BLACK KEEP"
+		return "Stage 5 - Wave %d/%d" % [wave, S5_WAVES.size()]
 	if stage == 4:
-		return "STAGE 4 · VARDIM FRONTLINE"
+		return "STAGE 4 - VARDIM FRONTLINE"
 	if stage == 3:
 		if wave <= 0:
-			return "STAGE 3 · ASHEN OSSUARY"
-		return "Stage 3 · Wave %d/%d" % [wave, S3_WAVES.size()]
+			return "STAGE 3 - ASHEN OSSUARY"
+		return "Stage 3 - Wave %d/%d" % [wave, S3_WAVES.size()]
 	if stage == 2:
 		if wave <= 0:
-			return "STAGE 2 · DROWNED CLOISTER"
-		return "Stage 2 · Wave %d/%d" % [wave, S2_WAVES.size()]
+			return "STAGE 2 - DROWNED CLOISTER"
+		return "Stage 2 - Wave %d/%d" % [wave, S2_WAVES.size()]
 	if flow == "prologue_duel" or flow == "prologue_aftermath":
 		return "PROLOGUE"
 	if flow == "ambush_battle":
-		return "STAGE 1 · AMBUSH (%d)" % enemy_count()
+		return "STAGE 1 - AMBUSH (%d)" % enemy_count()
 	if wave <= 0:
-		return "STAGE 1 · VARDIM ROAD"
-	return "Stage 1 · Wave %d/%d" % [wave, WAVE_SIZES.size()]
+		return "STAGE 1 - VARDIM ROAD"
+	return "Stage 1 - Wave %d/%d" % [wave, WAVE_SIZES.size()]
 
 
 func restart() -> void:
@@ -2670,7 +2679,7 @@ func save_checkpoint() -> void:
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
-		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation"
+		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims"
 	]:
 		data[key] = get(key)
 	for fighter in fighters:
@@ -2694,7 +2703,7 @@ func _restore_checkpoint(data: Dictionary) -> void:
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
-		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation"
+		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims"
 	]:
 		if data.has(key):
 			set(key, data[key])
@@ -2758,9 +2767,11 @@ func _restore_checkpoint(data: Dictionary) -> void:
 	if not data.has("army_initialized"):
 		army_initialized = not recruited_army.is_empty() or fighters.any(func(f): return f.is_conscript)
 	if flow == "war_camp":
+		_claim_camp_funding()
 		war_camp_open = true
 		paused = true
 		hud.set_war_camp_visible(true)
+		save_checkpoint()
 	banner("CHECKPOINT RESTORED")
 
 
