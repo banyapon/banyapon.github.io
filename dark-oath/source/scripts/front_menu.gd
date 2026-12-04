@@ -30,6 +30,20 @@ func _ready() -> void:
 	logo.anchor_top = 0.04
 	logo.anchor_bottom = 0.56 if not options else 0.40
 	add_child(logo)
+	if not options:
+		var logo_tap := Button.new()
+		logo_tap.flat = true
+		logo_tap.focus_mode = Control.FOCUS_NONE
+		logo_tap.mouse_filter = Control.MOUSE_FILTER_STOP
+		logo_tap.anchor_left = logo.anchor_left
+		logo_tap.anchor_right = logo.anchor_right
+		logo_tap.anchor_top = logo.anchor_top
+		logo_tap.anchor_bottom = logo.anchor_bottom
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			var blank := StyleBoxEmpty.new()
+			logo_tap.add_theme_stylebox_override(state, blank)
+		logo_tap.pressed.connect(_on_logo_tap)
+		add_child(logo_tap)
 	_panel = VBoxContainer.new()
 	_panel.anchor_left = 0.32
 	_panel.anchor_right = 0.68
@@ -41,16 +55,32 @@ func _ready() -> void:
 		_build_options()
 	else:
 		_button("START GAME", Session.start_new).grab_focus()
-		var resume := _button("CONTINUE", Session.continue_game)
-		resume.disabled = not Session.has_save()
-		resume.tooltip_text = "Resume the latest autosave" if not resume.disabled else "Start a game to create a checkpoint"
+		if Session.has_save():
+			_button("CONTINUE", Session.continue_game)
+		_button("STAGES", func(): Session.go(Session.GALLERY))
 		_button("OPTIONS", func(): Session.go(Session.OPTIONS))
+		print("TITLE_READY")
 		var hint := Label.new()
 		hint.text = "YOUR JOURNEY IS SAVED AUTOMATICALLY"
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hint.add_theme_font_size_override("font_size", 16)
 		hint.modulate = Color("8c8170")
 		_panel.add_child(hint)
+
+var _logo_taps := 0
+var _logo_tap_at := 0
+
+
+func _on_logo_tap() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _logo_tap_at > 4000:
+		_logo_taps = 0
+	_logo_tap_at = now
+	_logo_taps += 1
+	if _logo_taps >= 5:
+		_logo_taps = 0
+		Session.open_secret_field()
+
 
 func _button(text: String, action: Callable) -> Button:
 	var button := Button.new()

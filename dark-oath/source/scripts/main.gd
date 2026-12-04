@@ -204,6 +204,7 @@ func _ready() -> void:
 		_begin_intro_cutscene()
 	_apply_settings()
 	print("DARK_OATH_READY")
+	Session.note_stage(int(stage))
 	call_deferred("_maybe_jump_stage2")
 
 
@@ -1791,6 +1792,7 @@ func on_hero_dead(hero: Node) -> void:
 
 
 func _enter_stage3() -> void:
+	Session.note_stage(3)
 	stage = 3
 	stage_limit = STAGE3_END
 	boss_started = false
@@ -1826,6 +1828,7 @@ func _begin_stage3_dragon_boss() -> void:
 
 
 func _enter_stage4() -> void:
+	Session.note_stage(4)
 	stage = 4
 	stage_limit = STAGE4_END
 	boss_started = false
@@ -1877,6 +1880,7 @@ func _begin_stage4_cutscene() -> void:
 
 
 func _enter_stage5() -> void:
+	Session.note_stage(5)
 	stage = 5
 	stage_limit = STAGE5_END
 	boss_started = false
@@ -1903,6 +1907,7 @@ func _set_arena_look() -> void:
 
 
 func _enter_stage6() -> void:
+	Session.note_stage(6)
 	stage = 6
 	stage_limit = STAGE6_END
 	boss_started = false
@@ -1952,6 +1957,7 @@ func _begin_stage6_post_boss() -> void:
 
 
 func _enter_stage7() -> void:
+	Session.note_stage(7)
 	stage = 7
 	stage_limit = STAGE7_END
 	boss_started = false
@@ -1970,6 +1976,7 @@ func _enter_stage7() -> void:
 
 
 func _enter_stage8() -> void:
+	Session.note_stage(8)
 	stage = 8
 	stage_limit = STAGE8_END
 	boss_started = false
@@ -1988,6 +1995,7 @@ func _enter_stage8() -> void:
 
 
 func _enter_stage9() -> void:
+	Session.note_stage(9)
 	stage = 9
 	stage_limit = VILLAGE_RIGHT
 	boss_started = false
@@ -2129,6 +2137,7 @@ func _begin_stage9_post_boss() -> void:
 
 
 func _enter_stage10() -> void:
+	Session.note_stage(10)
 	stage = 10
 	stage_limit = STAGE10_END
 	boss_started = true
@@ -2260,6 +2269,7 @@ func living_boss_count() -> int:
 
 
 func _enter_stage2() -> void:
+	Session.note_stage(2)
 	stage = 2
 	stage_limit = STAGE2_END
 	boss_started = false
@@ -2308,7 +2318,10 @@ func _begin_stage2_post_boss() -> void:
 
 func _maybe_jump_stage2() -> void:
 	var which := ""
-	if OS.has_feature("web"):
+	if Session.launch_stage > 1:
+		which = "#stage%d" % Session.launch_stage
+	Session.launch_stage = 0
+	if which.is_empty() and OS.has_feature("web"):
 		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
 		which = str(hashed)
 	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8", "9", "boss9", "10", "boss10"]:
@@ -2613,10 +2626,13 @@ func save_checkpoint() -> void:
 		"stage", "stage_limit", "flow", "wave", "pending", "spawn_timer",
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
+		"_s2_pre_boss", "_s2_post_boss",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
-		"_s8_pre_boss", "_s8_post_boss"
+		"_s8_pre_boss", "_s8_post_boss", "_s9_post_boss", "village_quest"
 	]:
 		data[key] = get(key)
+	if giant and is_instance_valid(giant):
+		data["giant_hp"] = giant.hp
 	for fighter in fighters:
 		if not is_instance_valid(fighter) or str(fighter.char_id) == "dragon_head":
 			continue
@@ -2637,8 +2653,9 @@ func _restore_checkpoint(data: Dictionary) -> void:
 		"stage", "stage_limit", "flow", "wave", "pending", "spawn_timer",
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
+		"_s2_pre_boss", "_s2_post_boss",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
-		"_s8_pre_boss", "_s8_post_boss"
+		"_s8_pre_boss", "_s8_post_boss", "_s9_post_boss", "village_quest"
 	]:
 		if data.has(key):
 			set(key, data[key])
@@ -2701,6 +2718,16 @@ func _restore_checkpoint(data: Dictionary) -> void:
 		war_camp_open = true
 		paused = true
 		hud.set_war_camp_visible(true)
+	if int(stage) == 9:
+		_spawn_villagers()
+	if int(stage) == 10 and (giant == null or not is_instance_valid(giant)):
+		giant = GiantScript.new()
+		giant.game = self
+		if data.has("giant_hp"):
+			giant.hp = float(data["giant_hp"])
+		world.add_child(giant)
+		boss = giant
+	Session.note_stage(int(stage))
 	banner("CHECKPOINT RESTORED")
 
 

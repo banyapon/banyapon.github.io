@@ -6,13 +6,20 @@ const SETTINGS_PATH := "user://dark_oath_settings.cfg"
 const LOCALSTORAGE_KEY := "dark_oath_save_v2"
 const LOCALSTORAGE_PIXEL_KEY := "dark_oath_pixel_filter"
 const SECRET_HIRES_CODE := "10011983"
+const SECRET_STAGE_CODE := "highway to hell"
+const STAGE_COUNT := 10
 const TITLE := "res://scenes/title.tscn"
 const GAME := "res://scenes/main.tscn"
 const OPTIONS := "res://scenes/options.tscn"
+const GALLERY := "res://scenes/gallery.tscn"
 const LOADING = preload("res://art/logo/loading.png")
 const PIXEL_SHADER = preload("res://shaders/pixel_art.gdshader")
 signal hires_unlocked_signal
+signal progress_changed
 var pending_save: Dictionary = {}
+var launch_stage := 0
+var all_stages_unlocked := false
+var unlocked_through := 1
 var busy := false
 var pixel_filter_mode := 1 # Default: 1 = Fine Pixels, 2 = Retro Pixels, 0 = Hi-Res (Cheat 10011983)
 var hires_unlocked := false
@@ -28,6 +35,9 @@ var _screen: ColorRect
 var _bar: ProgressBar
 var _caption: Label
 var _image: TextureRect
+var _type_buffer := ""
+var _toast: Label
+var _toast_life := 0.0
 
 
 func _ready() -> void:
@@ -58,7 +68,9 @@ func _ready() -> void:
 	_screen.hide()
 	_build_pixel_filter()
 	_build_cheat_overlay()
+	_build_toast()
 	_load_pixel_filter()
+	_load_progress()
 
 
 func _build_cheat_overlay() -> void:
@@ -100,7 +112,8 @@ func _build_cheat_overlay() -> void:
 	_cheat_input = LineEdit.new()
 	_cheat_input.placeholder_text = "Enter code..."
 	_cheat_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cheat_input.max_length = 16
+	_cheat_input.max_length = 32
+	_cheat_input.virtual_keyboard_enabled = true
 	_cheat_input.text_changed.connect(_on_cheat_text_changed)
 	_cheat_input.text_submitted.connect(_on_cheat_submitted)
 	col.add_child(_cheat_input)
@@ -116,11 +129,48 @@ func _build_cheat_overlay() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_P and event.ctrl_pressed and event.shift_pressed:
-			_toggle_cheat_overlay()
+			open_secret_field()
 			get_viewport().set_input_as_handled()
-		elif _cheat_panel and _cheat_panel.visible and event.keycode == KEY_ESCAPE:
+			return
+		if _cheat_panel and _cheat_panel.visible and event.keycode == KEY_ESCAPE:
 			_cheat_panel.visible = false
 			get_viewport().set_input_as_handled()
+			return
+		_remember_key(event)
+
+
+func open_secret_field() -> void:
+	_toggle_cheat_overlay()
+	if _cheat_panel and _cheat_panel.visible:
+		_cheat_input.grab_focus()
+		DisplayServer.virtual_keyboard_show("")
+
+
+func _remember_key(event: InputEventKey) -> void:
+	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
+		return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit:
+		return
+	var ch := ""
+	if event.keycode == KEY_SPACE or event.unicode == 32:
+		ch = " "
+	elif event.unicode >= 33 and event.unicode < 127:
+		ch = char(event.unicode).to_lower()
+	if ch.is_empty():
+		return
+	var trial := _type_buffer + ch
+	if SECRET_STAGE_CODE.begins_with(trial):
+		_type_buffer = trial
+		get_viewport().set_input_as_handled()
+		if _type_buffer == SECRET_STAGE_CODE:
+			_type_buffer = ""
+			unlock_all_stages()
+	elif SECRET_STAGE_CODE.begins_with(ch):
+		_type_buffer = ch
+		get_viewport().set_input_as_handled()
+	else:
+		_type_buffer = ""
 
 
 func _toggle_cheat_overlay() -> void:
@@ -134,16 +184,139 @@ func _toggle_cheat_overlay() -> void:
 
 
 func _on_cheat_text_changed(txt: String) -> void:
-	if txt.strip_edges() == SECRET_HIRES_CODE:
-		_unlock_hires_cheat()
+	_try_secret(txt)
 
 
 func _on_cheat_submitted(txt: String) -> void:
-	if txt.strip_edges() == SECRET_HIRES_CODE:
-		_unlock_hires_cheat()
-	else:
+	if not _try_secret(txt):
 		_cheat_status.text = "INVALID CODE"
 		_cheat_status.add_theme_color_override("font_color", Color(0.96, 0.42, 0.36))
+
+
+func _try_secret(txt: String) -> bool:
+	var code := txt.strip_edges().to_lower()
+	if code == SECRET_STAGE_CODE:
+		if _cheat_input:
+			_cheat_input.text = ""
+		if _cheat_panel:
+			_cheat_panel.visible = false
+		unlock_all_stages()
+		return true
+	if txt.strip_edges() == SECRET_HIRES_CODE:
+		_unlock_hires_cheat()
+		return true
+	return false
+
+
+func unlock_all_stages() -> void:
+	all_stages_unlocked = true
+	unlocked_through = STAGE_COUNT
+	_merge_save({"all_stages_unlocked": true, "unlocked_through": STAGE_COUNT})
+	progress_changed.emit()
+	_show_toast("ALL STAGES UNLOCKED")
+	_play_confirm()
+	print("CHEAT_UNLOCKED")
+	var cur := get_tree().current_scene
+	if cur and cur.has_method("banner"):
+		cur.banner("ALL STAGES UNLOCKED")
+
+
+func note_stage(stage_num: int) -> void:
+	var reached := clampi(stage_num, 1, STAGE_COUNT)
+	if reached <= unlocked_through:
+		return
+	unlocked_through = reached
+	_merge_save({"unlocked_through": unlocked_through, "all_stages_unlocked": all_stages_unlocked})
+	progress_changed.emit()
+
+
+func is_stage_unlocked(stage_num: int) -> bool:
+	return all_stages_unlocked or stage_num <= unlocked_through
+
+
+func play_stage(stage_num: int) -> void:
+	if busy or not is_stage_unlocked(stage_num):
+		return
+	launch_stage = clampi(stage_num, 1, STAGE_COUNT)
+	pending_save = {}
+	go(GAME)
+
+
+func _load_progress() -> void:
+	unlocked_through = 1
+	all_stages_unlocked = false
+	var raw := _read_raw_json()
+	if raw.is_empty():
+		return
+	var parsed = JSON.parse_string(raw)
+	if not parsed is Dictionary:
+		return
+	all_stages_unlocked = bool(parsed.get("all_stages_unlocked", false))
+	unlocked_through = clampi(int(parsed.get("unlocked_through", 1)), 1, STAGE_COUNT)
+	if all_stages_unlocked:
+		unlocked_through = STAGE_COUNT
+
+
+func _merge_save(updates: Dictionary) -> void:
+	var data: Dictionary = {}
+	var raw := _read_raw_json()
+	if not raw.is_empty():
+		var parsed = JSON.parse_string(raw)
+		if parsed is Dictionary:
+			data = parsed
+	for key in updates.keys():
+		data[key] = updates[key]
+	data["version"] = 2
+	data["all_stages_unlocked"] = all_stages_unlocked
+	data["unlocked_through"] = unlocked_through
+	_write_raw_json(JSON.stringify(data))
+
+
+func _build_toast() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	add_child(layer)
+	_toast = Label.new()
+	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_toast.offset_left = -220
+	_toast.offset_right = 220
+	_toast.offset_top = -72
+	_toast.offset_bottom = -36
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_toast.add_theme_font_size_override("font_size", 16)
+	_toast.add_theme_color_override("font_color", Color("dfd0ab"))
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.visible = false
+	layer.add_child(_toast)
+
+
+func toast(text: String) -> void:
+	_show_toast(text)
+
+
+func _show_toast(text: String) -> void:
+	if _toast == null:
+		return
+	_toast.text = text
+	_toast.visible = true
+	_toast.modulate.a = 1.0
+	_toast_life = 2.8
+
+
+func _play_confirm() -> void:
+	var player := AudioStreamPlayer.new()
+	var stream: AudioStream = null
+	if ResourceLoader.exists("res://sfx/confirm.wav"):
+		stream = load("res://sfx/confirm.wav")
+	if stream == null:
+		player.queue_free()
+		return
+	player.stream = stream
+	player.volume_db = -4.0
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
 
 
 func _unlock_hires_cheat() -> void:
@@ -177,11 +350,17 @@ func _build_pixel_filter() -> void:
 	_filter_layer.add_child(_filter_rect)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _filter_rect:
 		var cur := get_tree().current_scene
 		var in_game := cur != null and cur.is_in_group("game")
 		_filter_rect.visible = pixel_filter_mode > 0 and in_game
+	if _toast and _toast.visible:
+		_toast_life -= delta
+		if _toast_life < 0.6:
+			_toast.modulate.a = clampf(_toast_life / 0.6, 0.0, 1.0)
+		if _toast_life <= 0.0:
+			_toast.visible = false
 
 
 func _load_pixel_filter() -> void:
@@ -285,7 +464,8 @@ func read_save() -> Dictionary:
 		return {}
 	var valid_flows := [
 		"prologue_duel", "prologue_aftermath", "ambush_battle",
-		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp", "approach_camp"
+		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp", "approach_camp",
+		"village", "village_return", "giant"
 	]
 	if not str(data.get("flow", "")) in valid_flows:
 		return {}
@@ -322,12 +502,17 @@ func has_save() -> bool:
 
 func write_save(data: Dictionary) -> void:
 	data["version"] = 2
+	data["all_stages_unlocked"] = all_stages_unlocked
+	data["unlocked_through"] = unlocked_through
 	var json_str := JSON.stringify(data)
 	_write_raw_json(json_str)
 
 
 func reset_save() -> void:
 	pending_save = {}
+	all_stages_unlocked = false
+	unlocked_through = 1
+	progress_changed.emit()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("(function(){try{window.localStorage.removeItem('%s');}catch(e){}})()" % LOCALSTORAGE_KEY, true)
 	if FileAccess.file_exists(SAVE_PATH):
