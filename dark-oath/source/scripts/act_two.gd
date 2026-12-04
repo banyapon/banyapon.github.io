@@ -1,29 +1,27 @@
 extends RefCounted
 var game: Node
-var terrain: TextureRect
+var _scenery_nodes: Array[Node2D] = []
+var _tree_tint_entries: Array[Dictionary] = []
 
 func setup(entering: bool) -> void:
 	game.act = 2
 	game.stage = 11 + game.act2_chapter
 	game.stage_limit = 4800.0
 	game.act_one_complete = true
-	game.fg_layer.hide()
 	game.campaign.obstacles.clear()
 	for npc in game.villagers:
 		if is_instance_valid(npc):
 			npc.queue_free()
 	game.villagers.clear()
-	# The new map replaces Act I scenery, but keeps the same combat world and party.
+	# The new map replaces Act I scenery with Act II parallax forest while keeping combat and party intact.
 	for child in game.world.get_children():
 		if child is Node2D and child.get_script() == null and child != game._camp_sprite:
 			child.hide()
-	terrain = TextureRect.new()
-	terrain.texture = PatchManager.texture("res://dlc/act2/forest.png")
-	terrain.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	terrain.stretch_mode = TextureRect.STRETCH_SCALE
-	terrain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	game.bg.add_child(terrain)
-	terrain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for child in game.fg_layer.get_children():
+		if child is Node2D:
+			child.hide()
+	game.fg_layer.show()
+	_setup_parallax_scenery()
 	apply_look()
 	if entering:
 		clean_enemies()
@@ -41,11 +39,129 @@ func setup(entering: bool) -> void:
 	elif game.flow == "a2_after":
 		cutscene("outro")
 
+func _load_env_tex(path: String, with_mipmaps: bool = false) -> Texture2D:
+	if not FileAccess.file_exists(path):
+		return null
+	var img := Image.new()
+	if img.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+		return null
+	if with_mipmaps:
+		img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _setup_parallax_scenery() -> void:
+	for n in _scenery_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_scenery_nodes.clear()
+	_tree_tint_entries.clear()
+
+	var sky_tex := _load_env_tex("res://dlc/act2/env/sky_cursed_tile.png", false)
+	var moon_tex := _load_env_tex("res://dlc/act2/env/cursed_moon.png", false)
+	var dirt_tex := _load_env_tex("res://dlc/act2/env/ground_cursed_tile.png", true)
+	if game.bg_mat:
+		if sky_tex:
+			game.bg_mat.set_shader_parameter("sky_tex", sky_tex)
+		if moon_tex:
+			game.bg_mat.set_shader_parameter("moon_tex", moon_tex)
+		if dirt_tex:
+			game.bg_mat.set_shader_parameter("dirt_tex", dirt_tex)
+		game.bg_mat.set_shader_parameter("cloister", 0.0)
+		game.bg_mat.set_shader_parameter("foundry", 0.0)
+		game.bg_mat.set_shader_parameter("spire", 0.0)
+		game.bg_mat.set_shader_parameter("mint", 0.0)
+		game.bg_mat.set_shader_parameter("village", 0.0)
+
+	var t1 := _load_env_tex("res://dlc/act2/env/tree_1.png", true)
+	var t2 := _load_env_tex("res://dlc/act2/env/tree_2.png", true)
+	var t3 := _load_env_tex("res://dlc/act2/env/tree_3.png", true)
+	var tree_defs: Array[Dictionary] = []
+	if t1:
+		tree_defs.append({"tex": t1, "off": Vector2(0.0, -210.0)})
+	if t2:
+		tree_defs.append({"tex": t2, "off": Vector2(6.0, -230.0)})
+	if t3:
+		tree_defs.append({"tex": t3, "off": Vector2(0.0, -214.0)})
+	if tree_defs.is_empty():
+		return
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 92741
+	var max_x: float = float(game.stage_limit) + 260.0
+
+	# Band 1: Far cursed-forest treeline along the horizon (matches Act I parallax band 1)
+	var x := -160.0
+	while x < max_x:
+		var def: Dictionary = tree_defs[rng.randi() % tree_defs.size()]
+		var sc := rng.randf_range(0.52, 0.72)
+		var flip := -1.0 if rng.randf() < 0.5 else 1.0
+		var y: float = float(game.play_top) - rng.randf_range(12.0, 36.0)
+		var shade := rng.randf_range(0.46, 0.62)
+		_spawn_cursed_tree(game.world, def, Vector2(x, y), sc, flip, Color(shade * 0.90, shade * 1.02, shade * 0.96, 0.95), -1, true)
+		x += rng.randf_range(190.0, 320.0)
+
+	# Band 2: Roadside cursed trees (y-sorted with characters, matches Act I band 2)
+	x = 180.0
+	while x < float(game.stage_limit) - 120.0:
+		var def: Dictionary = tree_defs[rng.randi() % tree_defs.size()]
+		var sc := rng.randf_range(0.72, 0.92)
+		var flip := -1.0 if rng.randf() < 0.5 else 1.0
+		var d := rng.randf_range(0.01, 0.11)
+		var y: float = float(game.depth_to_y(d))
+		var shade := rng.randf_range(0.80, 0.95)
+		_spawn_cursed_tree(game.world, def, Vector2(x, y), sc, flip, Color(shade * 0.95, shade * 1.02, shade * 0.97, 1.0), 0, true)
+		x += rng.randf_range(330.0, 520.0)
+
+	# Band 3: Subtle bottom-edge foreground canopy silhouettes (matches Act I band 3)
+	x = 840.0
+	while x < float(game.stage_limit) - 220.0:
+		var def: Dictionary = tree_defs[rng.randi() % tree_defs.size()]
+		var sc := rng.randf_range(0.82, 0.98)
+		var flip := -1.0 if rng.randf() < 0.5 else 1.0
+		var y: float = float(game.play_bottom) + rng.randf_range(155.0, 190.0)
+		_spawn_cursed_tree(game.fg_layer, def, Vector2(x, y), sc, flip, Color(0.10, 0.15, 0.14, 0.44), 0, false)
+		x += rng.randf_range(760.0, 1080.0)
+
+func _spawn_cursed_tree(parent: Node, def: Dictionary, pos: Vector2, sc: float, flip: float, base_tint: Color, z_idx: int, cast_shadow: bool) -> void:
+	var holder := Node2D.new()
+	holder.position = pos
+	holder.z_index = z_idx
+	if cast_shadow:
+		var sh := Polygon2D.new()
+		var pts := PackedVector2Array()
+		var rx := 64.0 * sc
+		var ry := 16.0 * sc
+		for i in 14:
+			var a := TAU * float(i) / 14.0
+			pts.append(Vector2(cos(a) * rx, 4.0 + sin(a) * ry))
+		sh.polygon = pts
+		sh.color = Color(0.02, 0.015, 0.03, 0.42)
+		holder.add_child(sh)
+	var spr := Sprite2D.new()
+	spr.centered = true
+	spr.texture = def["tex"]
+	spr.offset = def["off"]
+	spr.scale = Vector2(flip * sc, sc)
+	spr.modulate = base_tint
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	holder.add_child(spr)
+	parent.add_child(holder)
+	_scenery_nodes.append(holder)
+	_tree_tint_entries.append({"spr": spr, "base": base_tint})
+
 func chapter() -> Dictionary:
 	return PatchManager.content["chapters"][clampi(game.act2_chapter, 0, 2)]
 
 func apply_look() -> void:
-	terrain.modulate = Color(str(chapter().get("tint", "ffffff")))
+	var chap_tint := Color(str(chapter().get("tint", "ffffff")))
+	if game.bg:
+		game.bg.modulate = chap_tint
+	var soft_tint := Color.WHITE.lerp(chap_tint, 0.55)
+	for entry in _tree_tint_entries:
+		var spr: Sprite2D = entry["spr"]
+		if is_instance_valid(spr):
+			var b: Color = entry["base"]
+			spr.modulate = Color(b.r * soft_tint.r, b.g * soft_tint.g, b.b * soft_tint.b, b.a)
 
 func clean_enemies() -> void:
 	for f in game.fighters.duplicate():
