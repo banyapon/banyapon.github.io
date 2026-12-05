@@ -73,5 +73,43 @@ Artwork was generated with built-in image_gen. Original sheets and exact prompts
 `../source/art/sprites/sheets/act2/PROMPTS.md`. Runtime assets and story data:
 `../source/dlc/act2/`.
 
+## Act III
+
+`act3-1.0.0.pck` is the siege of Saint Orra by Malrec's red host. It is a second
+content pack beside Act II, not a replacement. `act3-manifest.json` sits next to
+`manifest.json`. Update Patch installs Act II first, then Act III when that
+manifest is present. A missing Act III manifest leaves Act II installed.
+
+The base game supplies `act_three.gd`, the save fields, and the menu line
+**Continue - New Map: The Red Siege**. Rebuild the Web export after those
+scripts change. The pack itself is only `res://dlc/act3/`: campaign JSON, the
+siege parallax props, and sprite frames. It does not replace Act I or Act II.
+
+From `source/`:
+
+```powershell
+& 'D:/Godot/Godot_v4.7-stable_win64_console.exe' --headless --path . --script tools/build_act3_pack.gd
+```
+
+Act III has four chapters on one road: the broken curtain, the tower stair,
+the red ward, and the inner gate. The ground and sky stay world-locked in the
+arena shader. Ruined walls, towers, the castle, banners, and rubble scroll at
+different speeds. Waves mix the new host with enemies already in the Act I and
+Act II packs. New soldiers, all on an alternating two-leg walk: a gray swordsman,
+a man with a hammer, a woman with an axe, and a snake-spear with two legs.
+Bosses are Borh the minotaur with a great hammer, the gray Four-Sword Saint,
+Vorr the werewolf, and Makkar, a horned winged quadruped whose attack is fire.
+
+After the inner gate is shut, the surviving company returns to Ashfen and
+speaks with Nessa and every villager. Malrec walks in: white hair, gold and
+red plate, a glaive. He is not a combatant. He kills the villagers. The other
+heroes shatter. Kael falls and remains on the ground. The camera closes on
+him, the lane fades to black, and the card reads To Be Continued. That death
+does not open the game-over screen or the succession prompt.
+
+The gray swordsman and the snake spearman were drawn in `tools/paint_act3_sprites.py`
+after image generation rejected those sheets. Their walk is four authored poses:
+rear leg forward, passing, front leg forward, passing.
+
 Official Godot reference:
 https://docs.godotengine.org/en/stable/tutorials/export/exporting_pcks.html

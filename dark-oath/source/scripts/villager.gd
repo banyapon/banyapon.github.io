@@ -89,6 +89,20 @@ func take_poke(amount: float) -> void:
 	_hurt = 0.25
 
 
+func slay() -> void:
+	if dead:
+		return
+	dead = true
+	hp = 0.0
+	_hurt = 0.0
+	if _sprite:
+		_sprite.rotation = deg_to_rad(78.0) * (1.0 if facing >= 0.0 else -1.0)
+		_sprite.modulate = Color(0.55, 0.32, 0.32)
+		_sprite.position = Vector2(8.0 * facing, 22.0)
+	if game and game.fx:
+		game.fx.blood_hit(position + Vector2(0, -20), -facing, true)
+
+
 func _maybe_scuffle() -> void:
 	if _poke_cd > 0.0 or game == null:
 		return

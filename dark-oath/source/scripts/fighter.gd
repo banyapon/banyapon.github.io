@@ -373,9 +373,16 @@ func get_target() -> Node:
 	return _target
 
 
+static func content_sprite(id: String, anim: String, n: int) -> String:
+	var act3 := "res://dlc/act3/sprites/%s/%s_%s_%d.png" % [id, id, anim, n]
+	if FileAccess.file_exists(act3):
+		return act3
+	return "res://dlc/act2/sprites/%s/%s_%s_%d.png" % [id, id, anim, n]
+
+
 static func make_half_portrait(cid: String) -> AtlasTexture:
 	var path := "res://art/sprites/%s/%s_idle_1.png" % [cid, cid]
-	var tex: Texture2D = load(path) if STATS.has(cid) else Engine.get_main_loop().root.get_node("PatchManager").texture("res://dlc/act2/sprites/%s/%s_idle_1.png" % [cid,cid])
+	var tex: Texture2D = load(path) if STATS.has(cid) else Engine.get_main_loop().root.get_node("PatchManager").texture(content_sprite(cid, "idle", 1))
 	var atlas := AtlasTexture.new()
 	atlas.atlas = tex
 	atlas.region = HALF_BODY_RECTS.get(cid, Rect2(180, 20, 160, 170))
@@ -682,7 +689,8 @@ func die(shatter: Variant = null) -> void:
 	if dead or pending_death:
 		return
 	gibbed = false if char_id == "hero1" else (bool(shatter) if shatter != null else randf() < 0.30)
-	if gibbed and hero_index >= 0 and game.campaign.begin_permanent_death(self):
+	var scripted := "scripted_doom" in game and bool(game.scripted_doom)
+	if gibbed and hero_index >= 0 and not scripted and game.campaign.begin_permanent_death(self):
 		return
 	if gibbed:
 		var source_bounds := Rect2i()
@@ -714,7 +722,7 @@ func die(shatter: Variant = null) -> void:
 		game.on_boss_dead()
 	else:
 		game.sfx.play("hurt")
-		if team == 0 and not is_recruit and not is_conscript:
+		if team == 0 and not is_recruit and not is_conscript and not scripted:
 			game.on_hero_dead(self)
 
 
@@ -1012,14 +1020,30 @@ func _boss(delta: float) -> void:
 
 func _begin_telegraph(hero: Node) -> void:
 	_boss_pattern += 1
-	if char_id in ["elder_golem", "wendigo", "verdant_knight"]:
+	if char_id in ["elder_golem", "wendigo", "verdant_knight", "minotaur", "stone_saint", "werewolf", "makkar"]:
 		_boss_kind = "slam" if _boss_pattern % 2 == 0 else "sweep"
 		if char_id == "wendigo":
 			_boss_kind = "charge" if _boss_pattern % 3 != 0 else "sweep"
 		elif char_id == "verdant_knight" and _boss_pattern % 3 == 0:
 			_boss_kind = "charge"
+		elif char_id == "minotaur":
+			_boss_kind = "slam"
+		elif char_id == "stone_saint":
+			_boss_kind = "sweep"
+		elif char_id == "werewolf":
+			_boss_kind = "charge" if _boss_pattern % 3 == 0 else "sweep"
+		elif char_id == "makkar":
+			_boss_kind = "breath" if _boss_pattern % 2 == 0 else "sweep"
 		_boss_phase = "telegraph"
 		_boss_dur = 1.15 if char_id == "elder_golem" else (0.70 if char_id == "wendigo" else 0.85)
+		if char_id == "minotaur":
+			_boss_dur = 1.05
+		elif char_id == "stone_saint":
+			_boss_dur = 0.95
+		elif char_id == "werewolf":
+			_boss_dur = 0.88
+		elif char_id == "makkar":
+			_boss_dur = 1.10
 	elif char_id == "boss5":
 		if _boss_pattern % 3 == 0:
 			_boss_kind = "charge"
@@ -1341,6 +1365,14 @@ func _tick_boss_strike(delta: float) -> void:
 				game.add_shake(4.5)
 			_emit_afterimage(0.44, 0.24)
 			_special_hits += 1
+	elif _boss_kind == "breath":
+		if not _hit_done and _attack_t > 0.32:
+			_hit_done = true
+			for spread in [-0.14, -0.04, 0.06, 0.16]:
+				game.spawn_arrow(self, dmg * 0.62, spread, 0.62, 0, false, true)
+			game.fx.slash(position, facing, Color(1.0, 0.42, 0.08), 360.0, 0.42, 0.0, 1.15)
+			game.add_shake(9.0)
+			game.sfx.play("boom")
 	elif not _hit_done and _attack_t > (0.20 if char_id == "boss5" else 0.28):
 		_hit_done = true
 		_hit_this = []
@@ -1832,7 +1864,7 @@ func _ensure_library() -> void:
 				var path := "res://art/sprites/%s/%s_%s_%d.png" % [id, id, anim, n]
 				var dlc := not STATS.has(id)
 				if dlc:
-					path = "res://dlc/act2/sprites/%s/%s_%s_%d.png" % [id,id,anim,n]
+					path = content_sprite(id, anim, n)
 				var tex: Texture2D = PatchManager.texture(path) if dlc else load(path)
 				var key := "%s/%s_%s_%d.png" % [id, id, anim, n]
 				var off: Vector2 = Vector2(0,-146) if dlc else Anchors.DATA.get(key, Vector2.ZERO)

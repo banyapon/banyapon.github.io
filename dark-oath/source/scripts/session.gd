@@ -285,7 +285,8 @@ func read_save() -> Dictionary:
 		return {}
 	var valid_flows := [
 		"prologue_duel", "prologue_aftermath", "ambush_battle",
-		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp", "approach_camp", "village", "giant", "village_return", "a2_ready", "a2_wave", "a2_boss", "a2_after", "a2_complete"
+		"spawning", "clearing", "marching", "boss", "boss_dragon", "war_camp", "approach_camp", "village", "giant", "village_return", "a2_ready", "a2_wave", "a2_boss", "a2_after", "a2_complete",
+		"a3_ready", "a3_wave", "a3_boss", "a3_after", "a3_ashfen", "a3_malrec", "a3_doom", "a3_complete"
 	]
 	if not str(data.get("flow", "")) in valid_flows:
 		return {}
@@ -302,6 +303,7 @@ func read_save() -> Dictionary:
 		"enemy5", "boss6", "enemy6", "boss7"
 	]
 	valid_cids.append_array(["thorn_raider", "spore_acolyte", "root_stalker", "briar_archer", "elder_golem", "wendigo", "verdant_knight"])
+	valid_cids.append_array(["gray_sword", "barb_hammer", "barb_axe", "naga_spear", "minotaur", "stone_saint", "werewolf", "makkar"])
 	var living_hero := false
 	for actor in data["actors"]:
 		if not actor is Dictionary or not str(actor.get("char_id", "")) in valid_cids:
@@ -311,7 +313,7 @@ func read_save() -> Dictionary:
 				return {}
 		if int(actor["hero_index"]) >= 0 and float(actor["hp"]) > 0.0 and not bool(actor.get("dead", false)):
 			living_hero = true
-	if not living_hero:
+	if not living_hero and str(data.get("flow", "")) != "a3_complete":
 		return {}
 	return data
 
@@ -351,10 +353,20 @@ func continue_game() -> void:
 	if busy:
 		return
 	pending_save = read_save()
+	if int(pending_save.get("act", 1)) == 3 and not PatchManager.act3_installed:
+		PatchManager.status = "Install Act III with Update Patch to continue"
+		PatchManager.changed.emit()
+		return
 	if int(pending_save.get("act", 1)) == 2 and not PatchManager.installed:
 		PatchManager.status = "Install Act II with Update Patch to continue"
 		PatchManager.changed.emit()
 		return
+	if bool(pending_save.get("act2_complete", false)) and int(pending_save.get("act", 1)) == 2 and str(pending_save.get("flow", "")) == "a2_complete":
+		if not PatchManager.act3_installed:
+			PatchManager.status = "Install Act III with Update Patch to continue"
+			PatchManager.changed.emit()
+			return
+		pending_save["enter_act3"] = true
 	if bool(pending_save.get("act_one_complete", false)) and int(pending_save.get("act", 1)) == 1 and PatchManager.installed:
 		pending_save["enter_act2"] = true
 	if not pending_save.is_empty() and not bool(pending_save.get("fresh", false)):

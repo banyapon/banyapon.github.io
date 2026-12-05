@@ -96,6 +96,8 @@ var embers: CPUParticles2D
 var cam_x := 560.0
 var _cut_cam_x := 560.0
 var phase := "play"
+var scripted_doom := false
+var doom_camera := false
 var paused := false
 var war_camp_open := false
 var camp_x := 0.0
@@ -176,6 +178,9 @@ var act := 1
 var act2_chapter := 0
 var act2_complete := false
 var act_two: RefCounted
+var act3_chapter := 0
+var act3_complete := false
+var act_three: RefCounted
 
 var _inputs_ready := false
 
@@ -214,14 +219,23 @@ func _ready() -> void:
 	Session.pending_save = {}
 	if checkpoint.has("actors"):
 		var entering := bool(checkpoint.get("enter_act2", false))
-		if entering or int(checkpoint.get("act", 1)) == 2:
+		var entering3 := bool(checkpoint.get("enter_act3", false))
+		if entering3 or int(checkpoint.get("act", 1)) == 3:
+			act = 3
+			act_three = preload("res://scripts/act_three.gd").new()
+			act_three.game = self
+		elif entering or int(checkpoint.get("act", 1)) == 2:
 			act = 2
 			act_two = preload("res://scripts/act_two.gd").new()
 			act_two.game = self
-		if entering:
+		if entering3:
+			checkpoint["act"] = 3
+		elif entering:
 			checkpoint["act"] = 2
 		_restore_checkpoint(checkpoint)
-		if act == 2:
+		if act == 3:
+			act_three.setup(entering3)
+		elif act == 2:
 			act_two.setup(entering)
 	else:
 		_begin_intro_cutscene()
@@ -255,6 +269,8 @@ func _build_portraits() -> void:
 
 func _process(delta: float) -> void:
 	if phase == "epilogue":
+		return
+	if doom_camera:
 		return
 	if campaign.cinematic_active():
 		return
@@ -293,6 +309,9 @@ func _process(delta: float) -> void:
 			cut_shake = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_mag * shake_scale
 			shake_mag = move_toward(shake_mag, 0.0, delta * 36.0)
 		_sync_camera(cut_shake)
+		if act == 3 and act_three:
+			act_three.scroll()
+			act_three.tick_arrival(delta)
 		return
 
 	shield_cd = maxf(shield_cd - delta, 0.0)
@@ -355,6 +374,8 @@ func _process(delta: float) -> void:
 		shake = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_mag * shake_scale
 		shake_mag = move_toward(shake_mag, 0.0, delta * 36.0)
 	_sync_camera(shake)
+	if act == 3 and act_three:
+		act_three.scroll()
 
 	if phase != "play":
 		restart_lock -= delta
@@ -364,8 +385,13 @@ func _process(delta: float) -> void:
 
 	_keep_enemies_engaged(delta)
 
+	if act == 3:
+		if act_three:
+			act_three.tick(delta)
+		return
 	if act == 2:
-		act_two.tick(delta)
+		if act_two:
+			act_two.tick(delta)
 		return
 
 	match flow:
@@ -776,6 +802,9 @@ func _finish_cutscene(skipped: bool) -> void:
 	attack_queued = false
 	special_queued = false
 
+	if act == 3 and _cut_id.begins_with("act3_"):
+		act_three.finish_cutscene(_cut_id)
+		return
 	if act == 2 and _cut_id.begins_with("act2_"):
 		act_two.finish_cutscene(_cut_id)
 		return
@@ -1047,6 +1076,8 @@ func _keep_enemies_engaged(delta: float) -> void:
 
 
 func progress_text() -> String:
+	if act == 3:
+		return "GOLD %dG - RED SIEGE %d/4" % [gold, act3_chapter + 1]
 	if act == 2:
 		return "GOLD %dG - BLACKWATER %d/3" % [gold,act2_chapter+1]
 	var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
@@ -1184,6 +1215,9 @@ func _stage_boss_x() -> float:
 
 
 func _begin_wave(from_camp := false) -> void:
+	if act == 3:
+		act_three.begin_wave(from_camp)
+		return
 	if act == 2:
 		act_two.begin_wave(from_camp)
 		return
@@ -1575,7 +1609,7 @@ func _spawn_soldier() -> void:
 	_make_enemy(sx, d, 1.0 if from_left else -1.0, cid == "skel1", cid)
 
 
-func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0, spell := false) -> void:
+func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0, spell := false, flame := false) -> void:
 	var arrow = ArrowScript.new()
 	arrow.game = self
 	arrow.shooter = shooter
@@ -1584,6 +1618,7 @@ func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, 
 	arrow.team = shooter.team
 	arrow.pierce = pierce_count
 	arrow.spell = spell
+	arrow.flame = flame
 	arrow.depth = clampf(shooter.depth + depth_off, 0.05, 0.95)
 	arrow.speed = 820.0 * speed_mul
 	arrow.position = Vector2(shooter.pos_x + shooter.facing * 46.0, depth_to_y(arrow.depth))
@@ -1852,6 +1887,8 @@ func carry_on_without_kael() -> void:
 
 
 func on_hero_dead(hero: Node) -> void:
+	if scripted_doom:
+		return
 	var was_protagonist: bool = (hero.char_id == "hero1" or hero.hero_index == main_hero_index)
 	var fallen_name := str(hero.display_name)
 	var slot_idx: int = int(hero.hero_index)
@@ -2584,6 +2621,9 @@ func _begin_dragon_victory() -> void:
 
 
 func on_boss_dead() -> void:
+	if act == 3:
+		act_three.boss_dead()
+		return
 	if act == 2:
 		act_two.boss_dead()
 		return
@@ -2685,6 +2725,8 @@ func flash(color: Color) -> void:
 
 
 func wave_text() -> String:
+	if act == 3:
+		return "ACT III - CH.%d - WAVE %d/3" % [act3_chapter + 1, wave]
 	if act == 2:
 		return "ACT II - CH.%d - WAVE %d/3" % [act2_chapter + 1, wave]
 	if flow == "approach_camp":
@@ -2763,7 +2805,8 @@ func return_to_title() -> void:
 
 
 func save_checkpoint() -> void:
-	if in_cutscene or phase != "play" or flow in ["ending", "done"] or living_heroes().is_empty():
+	var closing_act3 := flow == "a3_complete"
+	if not closing_act3 and (in_cutscene or phase != "play" or flow in ["ending", "done"] or living_heroes().is_empty()):
 		return
 	var data := {"version": 2, "actors": [], "ally_reserve_pool": ally_reserve_pool.duplicate(), "recruited_army": recruited_army.duplicate()}
 	for key in [
@@ -2771,7 +2814,7 @@ func save_checkpoint() -> void:
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
-		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims", "act_one_complete", "act", "act2_chapter", "act2_complete"
+		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims", "act_one_complete", "act", "act2_chapter", "act2_complete", "act3_chapter", "act3_complete"
 	]:
 		data[key] = get(key)
 	for fighter in fighters:
@@ -2797,7 +2840,7 @@ func _restore_checkpoint(data: Dictionary) -> void:
 		"clear_timer", "march_timer", "boss_started", "cam_x", "gold", "camp_x", "camp_depth",
 		"main_hero_index", "skill_mode_unlocked", "_companions_spawned", "_ambush_spawned",
 		"_s6_pre_boss", "_s6_post_boss", "_s7_pre_boss", "_s7_post_boss",
-		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims", "act_one_complete", "act", "act2_chapter", "act2_complete"
+		"_s8_pre_boss", "_s8_post_boss", "village_quest", "army_initialized", "formation", "camp_funding_claims", "act_one_complete", "act", "act2_chapter", "act2_complete", "act3_chapter", "act3_complete"
 	]:
 		if data.has(key):
 			set(key, data[key])

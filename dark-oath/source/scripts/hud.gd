@@ -141,7 +141,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if game == null:
 		return
-	_succession_btn.visible = game.fallen_kael() != null and not game.in_cutscene and not game.paused and game.phase == "play"
+	_succession_btn.visible = game.fallen_kael() != null and not game.in_cutscene and not game.paused and game.phase == "play" and not game.scripted_doom
 	if _portrait_mat:
 		_portrait_mat.set_shader_parameter("mode", Session.pixel_filter_mode)
 	if game.player != _last_player:

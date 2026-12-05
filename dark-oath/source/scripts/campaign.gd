@@ -359,8 +359,8 @@ func _tick_revive_timers(delta: float) -> void:
 func _update_music() -> void:
 	if not is_instance_valid(game.sfx):
 		return
-	var quiet: bool = game.war_camp_open or game.flow in ["approach_camp", "village", "village_talk", "village_return", "village_epilogue", "s10_post", "ending", "done"]
-	var boss_fight: bool = game.flow in ["boss", "boss_dragon", "giant", "prologue_duel", "a2_boss"]
+	var quiet: bool = game.war_camp_open or game.flow in ["approach_camp", "village", "village_talk", "village_return", "village_epilogue", "s10_post", "ending", "done", "a3_ashfen"]
+	var boss_fight: bool = game.flow in ["boss", "boss_dragon", "giant", "prologue_duel", "a2_boss", "a3_boss", "a3_malrec", "a3_doom"]
 	var context := "quiet" if quiet else ("boss" if boss_fight else "stage%d" % game.stage)
 	if context != _music_context:
 		_music_context = context

@@ -14,6 +14,7 @@ var shooter: Node = null
 var _hit_ids: Array = []
 var _trail_len := 0.0
 var spell := false
+var flame := false
 
 
 func _process(delta: float) -> void:
@@ -57,6 +58,19 @@ func _draw() -> void:
 	var tip := Vector2(22.0 * dir, y)
 	var tail := Vector2(-18.0 * dir, y)
 	var wake_end := Vector2(-(_trail_len + 18.0) * dir, y)
+
+	if flame:
+		var fire_tip := Vector2(48.0 * dir, y)
+		var fire_tail := Vector2(-6.0 * dir, y)
+		draw_colored_polygon(PackedVector2Array([
+			fire_tail + Vector2(0, -7),
+			fire_tip + Vector2(0, -18),
+			fire_tip,
+			fire_tip + Vector2(0, 18),
+			fire_tail + Vector2(0, 7),
+		]), Color(1.0, 0.42, 0.06, 0.62 * fade * am))
+		draw_circle(fire_tip, 9.0, Color(1.0, 0.82, 0.28, 0.85 * fade * am))
+		return
 
 	# Soft translucent alpha ribbon wake
 	if _trail_len > 6.0 and am > 0.05:
