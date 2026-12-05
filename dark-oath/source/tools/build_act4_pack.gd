@@ -1,5 +1,7 @@
-extends SceneTree
+extends "res://tools/pack_art_revision.gd"
 func _initialize() -> void:
+	for id in IDS4:
+		pack_sheet("res://art/sprites/sheets/act4/%s.png" % id, 4, id)
 	var output := ProjectSettings.globalize_path("res://../bundle/act4-1.0.0.pck")
 	var packer := PCKPacker.new()
 	assert(packer.pck_start(output) == OK)
@@ -9,7 +11,7 @@ func _initialize() -> void:
 	var manifest := {
 		"schema": 1,
 		"id": "dark-oath-act4",
-		"version": "1.0.0",
+		"version": JSON.parse_string(FileAccess.get_file_as_string("res://dlc/act4/campaign.json"))["version"],
 		"base_release": "act4-loader-1",
 		"file": "act4-1.0.0.pck",
 		"size": file.get_length(),
