@@ -31,6 +31,9 @@ var _camp_army_lbl: Label
 var _camp_tier_btns: Array[Button] = []
 var _camp_counts_lbl: Label
 var _camp_upgrade_btn: Button
+var _camp_witch_box: VBoxContainer
+var _camp_witch_lbl: Label
+var _camp_witch_row: HBoxContainer
 var _succession_btn: Button
 
 # Main Party Row (up to 4 half-body portraits with HP & MP lined up)
@@ -1062,6 +1065,19 @@ func _build_war_camp_ui() -> void:
 	)
 	col.add_child(_camp_upgrade_btn)
 	game.campaign.mount_party_controls(col)
+	_camp_witch_box = VBoxContainer.new()
+	_camp_witch_box.add_theme_constant_override("separation", 6)
+	_camp_witch_box.visible = false
+	col.add_child(_camp_witch_box)
+	_camp_witch_lbl = Label.new()
+	_camp_witch_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_camp_witch_lbl.add_theme_font_size_override("font_size", 14)
+	_camp_witch_lbl.add_theme_color_override("font_color", Color(0.95, 0.86, 0.48))
+	_camp_witch_box.add_child(_camp_witch_lbl)
+	_camp_witch_row = HBoxContainer.new()
+	_camp_witch_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_camp_witch_row.add_theme_constant_override("separation", 8)
+	_camp_witch_box.add_child(_camp_witch_row)
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(foot)
@@ -1113,6 +1129,28 @@ func _refresh_war_camp() -> void:
 	var costs := [90, 160, 260]
 	for i in _camp_tier_btns.size():
 		_camp_tier_btns[i].disabled = (g < costs[i]) or (total_blue >= game.army_capacity())
+	if _camp_witch_box != null:
+		var has_witch: bool = (int(game.act) == 4 and game.act_four != null)
+		_camp_witch_box.visible = has_witch
+		if has_witch:
+			for child in _camp_witch_row.get_children():
+				child.queue_free()
+			var fallen: Array = game.act_four.fallen_heroes()
+			var r_cost: int = game.act_four.revive_cost()
+			if fallen.is_empty():
+				_camp_witch_lbl.text = "SELENE THE WITCH IS AT CAMP  -  ALL HEROES STAND READY"
+			else:
+				_camp_witch_lbl.text = "SELENE'S REVIVAL ALTAR  -  REVIVE FALLEN HEROES WITH GOLD (%dG EACH)" % r_cost
+				for fh in fallen:
+					var h_idx: int = int(fh.hero_index)
+					var rbtn := _action_button("REVIVE %s (%dG)" % [str(fh.display_name).to_upper(), r_cost], Color(0.20, 0.14, 0.28, 0.96), Color(0.96, 0.84, 0.42))
+					rbtn.custom_minimum_size = Vector2(210, 34)
+					rbtn.disabled = g < r_cost
+					rbtn.pressed.connect(func():
+						if game and game.act_four and game.act_four.revive_hero_with_gold(h_idx):
+							_refresh_war_camp()
+					)
+					_camp_witch_row.add_child(rbtn)
 
 
 func _labeled_bar(tag: String, fill_color: Color, back_color: Color, height: float) -> Dictionary:

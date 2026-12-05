@@ -89,7 +89,14 @@ func _refresh_patch() -> void:
 	_patch_button.text = "DOWNLOADING PATCH" if PatchManager.busy else "UPDATE PATCH"
 	_patch_status.text = PatchManager.status
 	var save := Session.read_save()
-	if PatchManager.act3_installed and bool(save.get("act2_complete", false)) and int(save.get("act", 1)) == 2:
+	if PatchManager.act4_installed and bool(save.get("act3_complete", false)) and int(save.get("act", 1)) == 3:
+		_resume.text = "CONTINUE - NEW MAP: THE RECLAMATION"
+	elif int(save.get("act", 1)) == 4 and PatchManager.act4_installed:
+		_resume.text = "CONTINUE - ACT IV"
+	elif bool(save.get("act3_complete", false)) and int(save.get("act", 1)) == 3 and not PatchManager.act4_installed and not PatchManager.busy:
+		_resume.text = "CONTINUE - ACT III COMPLETE"
+		_patch_status.text = "Install Act IV with Update Patch"
+	elif PatchManager.act3_installed and bool(save.get("act2_complete", false)) and int(save.get("act", 1)) == 2:
 		_resume.text = "CONTINUE - NEW MAP: THE RED SIEGE"
 	elif int(save.get("act", 1)) == 3 and PatchManager.act3_installed:
 		_resume.text = "CONTINUE - ACT III"

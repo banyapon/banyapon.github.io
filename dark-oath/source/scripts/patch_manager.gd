@@ -5,14 +5,19 @@ const CACHE := "user://act2.pck"
 const META := "user://act2_manifest.json"
 const CACHE3 := "user://act3.pck"
 const META3 := "user://act3_manifest.json"
+const CACHE4 := "user://act4.pck"
+const META4 := "user://act4_manifest.json"
 var installed := false
 var act3_installed := false
+var act4_installed := false
 var busy := false
 var status := "Update Patch"
 var content: Dictionary = {}
 var act3_content: Dictionary = {}
+var act4_content: Dictionary = {}
 var version := ""
 var act3_version := ""
+var act4_version := ""
 var _phase := ""
 var request: HTTPRequest
 var _manifest: Dictionary = {}
@@ -44,6 +49,18 @@ func _ready() -> void:
 			act3_content = local
 			act3_installed = true
 			act3_version = str(local.get("version", "editor"))
+	if FileAccess.file_exists(META4):
+		var meta4 = JSON.parse_string(FileAccess.get_file_as_string(META4))
+		if meta4 is Dictionary:
+			var cached4 := "user://" + str(meta4.get("cached_file", "act4.pck")).get_file()
+			if _valid_file(cached4, meta4):
+				_mount_act4(cached4, str(meta4.get("version", "")))
+	if not act4_installed and FileAccess.file_exists("res://dlc/act4/campaign.json"):
+		var local4 = JSON.parse_string(FileAccess.get_file_as_string("res://dlc/act4/campaign.json"))
+		if _valid_act4(local4):
+			act4_content = local4
+			act4_installed = true
+			act4_version = str(local4.get("version", "editor"))
 
 func _process(_delta: float) -> void:
 	if busy and _downloading:
@@ -67,10 +84,19 @@ func update_patch(url: String = DEFAULT_URL) -> void:
 
 func _completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		if _phase.begins_with("act4"):
+			_act4_absent()
+			return
 		if _phase.begins_with("act3"):
 			_act3_absent()
 			return
 		_fail("Patch unavailable (%d) - retry" % code)
+		return
+	if _phase == "act4_manifest":
+		_accept_act4_manifest(body)
+		return
+	if _phase == "act4_file":
+		_accept_act4_file(body)
 		return
 	if _phase == "act3_manifest":
 		_accept_act3_manifest(body)
@@ -191,10 +217,7 @@ func _accept_act3_manifest(body: PackedByteArray) -> void:
 		return
 	_manifest = parsed
 	if act3_installed and act3_version == str(parsed.get("version", "")):
-		busy = false
-		_downloading = false
-		status = "Patches up to date"
-		changed.emit()
+		_check_act4()
 		return
 	_phase = "act3_file"
 	_downloading = true
@@ -238,23 +261,10 @@ func _accept_act3_file(body: PackedByteArray) -> void:
 		return
 	file.store_string(JSON.stringify(_manifest))
 	file.close()
-	busy = false
-	_downloading = false
-	if status != "Act III saved - restart game to activate":
-		status = "New map available - Continue"
-	changed.emit()
+	_check_act4()
 
 func _act3_absent() -> void:
-	busy = false
-	_downloading = false
-	_phase = ""
-	if act3_installed:
-		status = "Act III ready - Continue"
-	elif installed:
-		status = "New map available - Continue"
-	else:
-		status = "Update Patch"
-	changed.emit()
+	_check_act4()
 
 func _valid_act3_manifest(parsed) -> bool:
 	if not parsed is Dictionary or int(parsed.get("schema", 0)) != 1 or str(parsed.get("id", "")) != "dark-oath-act3":
@@ -282,8 +292,125 @@ func _mount_act3(path: String, release: String) -> bool:
 	print("ACT3_INSTALLED ", act3_version)
 	return true
 
+func _check_act4() -> void:
+	_phase = "act4_manifest"
+	_downloading = false
+	busy = true
+	status = "Checking Act IV..."
+	request.download_file = ""
+	request.body_size_limit = 65536
+	changed.emit()
+	if request.request(_base_url.get_base_dir() + "/act4-manifest.json") != OK:
+		_act4_absent()
+
+func _accept_act4_manifest(body: PackedByteArray) -> void:
+	var parsed = JSON.parse_string(body.get_string_from_utf8())
+	if not _valid_act4_manifest(parsed):
+		_act4_absent()
+		return
+	_manifest = parsed
+	if act4_installed and act4_version == str(parsed.get("version", "")):
+		busy = false
+		_downloading = false
+		status = "Patches up to date"
+		changed.emit()
+		return
+	_phase = "act4_file"
+	_downloading = true
+	request.download_file = "" if OS.has_feature("web") else CACHE4 + ".part"
+	request.body_size_limit = int(parsed.get("size", 0))
+	if request.request(_base_url.get_base_dir() + "/" + str(parsed.get("file", ""))) != OK:
+		_act4_absent()
+
+func _accept_act4_file(body: PackedByteArray) -> void:
+	var temp := CACHE4 + ".part"
+	if OS.has_feature("web"):
+		var staged := FileAccess.open(temp, FileAccess.WRITE)
+		if staged == null:
+			_act4_absent()
+			return
+		staged.store_buffer(body)
+		staged.close()
+	if not _valid_file(temp, _manifest):
+		status = "Act IV verification failed - retry"
+		busy = false
+		_downloading = false
+		changed.emit()
+		return
+	var cached_name := "act4-" + str(_manifest["sha256"]).substr(0, 16) + ".pck"
+	var destination := "user://" + cached_name
+	if FileAccess.file_exists(destination):
+		DirAccess.remove_absolute(destination)
+	if DirAccess.rename_absolute(temp, destination) != OK:
+		_act4_absent()
+		return
+	if not act4_installed:
+		if not _mount_act4(destination, str(_manifest.get("version", ""))):
+			_act4_absent()
+			return
+	else:
+		status = "Act IV saved - restart game to activate"
+	_manifest["cached_file"] = cached_name
+	var file := FileAccess.open(META4, FileAccess.WRITE)
+	if file == null:
+		_act4_absent()
+		return
+	file.store_string(JSON.stringify(_manifest))
+	file.close()
+	busy = false
+	_downloading = false
+	if status != "Act IV saved - restart game to activate":
+		status = "New map available - Continue"
+	changed.emit()
+
+func _act4_absent() -> void:
+	busy = false
+	_downloading = false
+	_phase = ""
+	if act4_installed:
+		status = "Act IV ready - Continue"
+	elif act3_installed:
+		status = "Act III ready - Continue"
+	elif installed:
+		status = "New map available - Continue"
+	else:
+		status = "Update Patch"
+	changed.emit()
+
+func _valid_act4_manifest(parsed) -> bool:
+	if not parsed is Dictionary or int(parsed.get("schema", 0)) != 1 or str(parsed.get("id", "")) != "dark-oath-act4":
+		return false
+	if str(parsed.get("base_release", "")) != "act4-loader-1":
+		return false
+	var name := str(parsed.get("file", ""))
+	var size := int(parsed.get("size", 0))
+	var digest := str(parsed.get("sha256", ""))
+	return not name.contains("/") and not name.contains("\\") and name.ends_with(".pck") and size > 0 and size <= 150000000 and digest.length() == 64 and digest.is_valid_hex_number()
+
+func _valid_act4(parsed) -> bool:
+	return parsed is Dictionary and parsed.get("actors") is Dictionary and parsed.get("chapters") is Array and parsed["chapters"].size() == 3
+
+func _mount_act4(path: String, release: String) -> bool:
+	if not ProjectSettings.load_resource_pack(path, false):
+		return false
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://dlc/act4/campaign.json"))
+	if not _valid_act4(parsed):
+		return false
+	act4_content = parsed
+	act4_version = release
+	act4_installed = true
+	status = "New map available - Continue"
+	print("ACT4_INSTALLED ", act4_version)
+	return true
+
 func actor_definition(cid: String) -> Dictionary:
-	var table: Dictionary = act3_content.get("actors", {}) if act3_content.get("actors", {}).has(cid) else content.get("actors", {})
+	var table: Dictionary = {}
+	if act4_content.get("actors", {}).has(cid):
+		table = act4_content["actors"]
+	elif act3_content.get("actors", {}).has(cid):
+		table = act3_content["actors"]
+	else:
+		table = content.get("actors", {})
 	var def: Dictionary = table.get(cid, {}).duplicate()
 	if not def.is_empty():
 		def["aura"] = Color(str(def.get("aura", "80aa60")))

@@ -1,0 +1,118 @@
+{
+  "id": "dark-oath-act4",
+  "version": "1.0.0",
+  "title": "The Bells of Blackwater - The Reclamation",
+  "witch_revive_cost": 200,
+  "actors": {
+    "colossus_fiend": {
+      "name": "Gorgath - Giant Fiend",
+      "title": "Reclamation Fiend",
+      "range_tag": "Colossus",
+      "hp": 2100,
+      "dmg": 34,
+      "speed": 118,
+      "reach": 250,
+      "engage_min": 135,
+      "engage_max": 215,
+      "depth_slop": 0.24,
+      "scale": 1.06,
+      "kind": "hammer",
+      "combo": 1,
+      "aura": "d84a28"
+    },
+    "twinblade_rival": {
+      "name": "Vaelor - Twinblade Oathbreaker",
+      "title": "Shadow Mirror",
+      "range_tag": "Dual Blade",
+      "hp": 1750,
+      "dmg": 26,
+      "speed": 220,
+      "reach": 185,
+      "engage_min": 95,
+      "engage_max": 160,
+      "depth_slop": 0.18,
+      "scale": 0.62,
+      "kind": "sword",
+      "combo": 2,
+      "aura": "7088c8"
+    },
+    "horned_general": {
+      "name": "General Drazk - The Red Cloak",
+      "title": "Malrec's Warlord",
+      "range_tag": "Axe Wave",
+      "hp": 2400,
+      "dmg": 36,
+      "speed": 148,
+      "reach": 265,
+      "engage_min": 140,
+      "engage_max": 225,
+      "depth_slop": 0.22,
+      "scale": 0.78,
+      "kind": "axe",
+      "combo": 1,
+      "aura": "d6242c"
+    }
+  },
+  "chapters": [
+    {
+      "name": "THE WITCH'S CROSSROAD",
+      "tint": "c8b8d6",
+      "boss_id": "colossus_fiend",
+      "enemies": ["enemy1", "enemy2", "skel1"],
+      "opening_ambush_enemy": "enemy1",
+      "intro": [
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "Breathe, Oathblade. I pulled you from the ashes of Ashfen before the Red King's fire took your last pulse."},
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "Ashfen... my companions... Malrec cut them down on the lane. Why did you save me, witch?"},
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "Because the Reclamation needs a blade. Bring me Gold at any War Camp checkpoint, and my lantern will call your fallen heroes back from the grave."},
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "Watch out! Ashblade scouts have tracked my lantern! Protect me while we clear the crossroad!"}
+      ],
+      "boss": [
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "The earth is splitting! Gorgath—a Giant Fiend of the Red Host—is hunting my lantern!"},
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "Stay moving, Selene! Keep away from its fists—we will draw the colossus and bring it down!"}
+      ],
+      "outro": [
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "The colossus has crumbled. I will travel ahead and set up beside every War Camp checkpoint—bring Gold whenever you need fallen heroes restored or troops upgraded."},
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "Then we march for the border road. Someone wearing our old steel is waiting ahead."}
+      ]
+    },
+    {
+      "name": "THE FALLEN OATH",
+      "tint": "b8c4d8",
+      "boss_id": "twinblade_rival",
+      "enemies": ["enemy1", "enemy3", "enemy4", "skel1"],
+      "intro": [
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "My lantern is lit by the road ahead. If any of your sworn heroes fell, spend your Gold at my camp to call them back."},
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "Hold the line! Keep the raiders off Selene while we push through the ruined arches."}
+      ],
+      "boss": [
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "That warrior... he wears the same dark steel as you, Kael—long silver hair and two longswords!"},
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "Vaelor—an Oathbreaker who sold his blade to Malrec. Stay back, Selene, he is aiming straight for you!"}
+      ],
+      "outro": [
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "Both of his blades are broken. Beyond this ridge waits Malrec's own warlord—General Drazk of the Red Cloak."},
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "Rally at the next camp. Raise every soldier and revive every fallen friend—we break his general next."}
+      ]
+    },
+    {
+      "name": "THE HORNED GENERAL",
+      "tint": "d8a8a8",
+      "boss_id": "horned_general",
+      "enemies": ["enemy1", "enemy3", "enemy4", "enemy5"],
+      "intro": [
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "The crimson banners of General Drazk cover the ash road. Every checkpoint camp is ready for your command."},
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "Protect Selene at all costs. Without her, we cannot rebuild the army to reclaim our home."}
+      ],
+      "boss": [
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "Black plate, red cloak, horned helm, and a giant axe! Watch out—his axe cleaves wide crimson Slash Waves across the whole road!"},
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "Run wide when he winds up, Selene! Company—intercept General Drazk and shatter his vanguard!"}
+      ],
+      "outro": [
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "General Drazk is down. The border road is ours again—and you are still standing, Selene."},
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "You kept your word and shielded me through fiends, oathbreakers, and Malrec's own general."},
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "Selene, we cannot march on the Red King with a handful of swords. Will you help us conscript and rally the survivors across the borderlands?"},
+        {"speaker": "SELENE - PALE WITCH", "cid": "witch_selene", "color": "e6cf8a", "text": "I will. My lantern knows every hidden village and exiled garrison. I will summon the people and raise a true army for the Reclamation."},
+        {"speaker": "KAEL - OATHBLADE", "cid": "hero1", "color": "7ac8ff", "text": "Then the Reclamation has begun. Sound the call—we are taking this kingdom back."}
+      ]
+    }
+  ]
+}

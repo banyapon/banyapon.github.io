@@ -374,6 +374,9 @@ func get_target() -> Node:
 
 
 static func content_sprite(id: String, anim: String, n: int) -> String:
+	var act4 := "res://dlc/act4/sprites/%s/%s_%s_%d.png" % [id, id, anim, n]
+	if FileAccess.file_exists(act4):
+		return act4
 	var act3 := "res://dlc/act3/sprites/%s/%s_%s_%d.png" % [id, id, anim, n]
 	if FileAccess.file_exists(act3):
 		return act3

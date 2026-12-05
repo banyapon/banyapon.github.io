@@ -1,0 +1,29 @@
+extends SceneTree
+func _initialize() -> void:
+	var output := ProjectSettings.globalize_path("res://../bundle/act4-1.0.0.pck")
+	var packer := PCKPacker.new()
+	assert(packer.pck_start(output) == OK)
+	add_files(packer, "res://dlc/act4")
+	assert(packer.flush() == OK)
+	var file := FileAccess.open(output, FileAccess.READ)
+	var manifest := {
+		"schema": 1,
+		"id": "dark-oath-act4",
+		"version": "1.0.0",
+		"base_release": "act4-loader-1",
+		"file": "act4-1.0.0.pck",
+		"size": file.get_length(),
+		"sha256": FileAccess.get_sha256(output),
+		"title": "The Bells of Blackwater - The Reclamation"
+	}
+	file.close()
+	FileAccess.open("res://../bundle/act4-manifest.json", FileAccess.WRITE).store_string(JSON.stringify(manifest, "\t"))
+	print("ACT4_PACK_BUILT ", manifest)
+	quit()
+
+func add_files(packer: PCKPacker, folder: String) -> void:
+	for name in DirAccess.get_files_at(folder):
+		if name.ends_with(".png") or name.ends_with(".json"):
+			assert(packer.add_file(folder + "/" + name, folder + "/" + name) == OK)
+	for name in DirAccess.get_directories_at(folder):
+		add_files(packer, folder + "/" + name)
