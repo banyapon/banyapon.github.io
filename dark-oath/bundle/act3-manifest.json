@@ -2,6 +2,7 @@
 	"base_release": "act3-loader-1",
 	"file": "act3-1.0.0.pck",
 	"id": "dark-oath-act3",
+	"release_at": "2026-12-19T00:00:00Z",
 	"schema": 1,
 	"sha256": "a84983dab0628cc7c94a1dd6f97c745dcf71ff7c95c02836da7e108e3412a11f",
 	"size": 23521744,

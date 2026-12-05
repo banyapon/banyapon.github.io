@@ -18,6 +18,8 @@ var act4_content: Dictionary = {}
 var version := ""
 var act3_version := ""
 var act4_version := ""
+var act3_release_at := "2026-12-19T00:00:00Z"
+var act4_release_at := "2027-01-02T00:00:00Z"
 var _phase := ""
 var request: HTTPRequest
 var _manifest: Dictionary = {}
@@ -216,6 +218,10 @@ func _accept_act3_manifest(body: PackedByteArray) -> void:
 		_act3_absent()
 		return
 	_manifest = parsed
+	act3_release_at = str(parsed.get("release_at", act3_release_at))
+	if not _is_released(act3_release_at):
+		_check_act4()
+		return
 	if act3_installed and act3_version == str(parsed.get("version", "")):
 		_check_act4()
 		return
@@ -309,6 +315,10 @@ func _accept_act4_manifest(body: PackedByteArray) -> void:
 		_act4_absent()
 		return
 	_manifest = parsed
+	act4_release_at = str(parsed.get("release_at", act4_release_at))
+	if not _is_released(act4_release_at):
+		_act4_absent()
+		return
 	if act4_installed and act4_version == str(parsed.get("version", "")):
 		busy = false
 		_downloading = false
@@ -424,6 +434,14 @@ func texture(path: String) -> Texture2D:
 		_textures[path] = ImageTexture.create_from_image(img)
 	return _textures[path]
 
+func _is_released(iso_utc: String) -> bool:
+	if iso_utc.is_empty():
+		return true
+	var target_unix := Time.get_unix_time_from_datetime_string(iso_utc)
+	if target_unix <= 0:
+		return true
+	return Time.get_unix_time_from_system() >= target_unix
+
 func chapters_catalog() -> Array[Dictionary]:
 	return [
 		{
@@ -433,6 +451,7 @@ func chapters_catalog() -> Array[Dictionary]:
 			"subtitle": "Base Game  -  Ashfen & The War",
 			"installed": true,
 			"released": true,
+			"release_at": "",
 			"version": "base",
 		},
 		{
@@ -442,6 +461,7 @@ func chapters_catalog() -> Array[Dictionary]:
 			"subtitle": "Patch PCK  -  3 Chapters",
 			"installed": installed,
 			"released": true,
+			"release_at": "",
 			"version": version,
 		},
 		{
@@ -450,7 +470,8 @@ func chapters_catalog() -> Array[Dictionary]:
 			"title": str(act3_content.get("title", "The Red Siege")).replace("The Bells of Blackwater - ", ""),
 			"subtitle": "Patch PCK  -  4 Chapters",
 			"installed": act3_installed,
-			"released": true,
+			"released": _is_released(act3_release_at),
+			"release_at": act3_release_at,
 			"version": act3_version,
 		},
 		{
@@ -459,7 +480,8 @@ func chapters_catalog() -> Array[Dictionary]:
 			"title": str(act4_content.get("title", "The Reclamation")).replace("The Bells of Blackwater - ", ""),
 			"subtitle": "Patch PCK  -  3 Chapters",
 			"installed": act4_installed,
-			"released": true,
+			"released": _is_released(act4_release_at),
+			"release_at": act4_release_at,
 			"version": act4_version,
 		},
 		{
@@ -469,6 +491,7 @@ func chapters_catalog() -> Array[Dictionary]:
 			"subtitle": "Future Patch Slot",
 			"installed": false,
 			"released": false,
+			"release_at": "2027-01-16T00:00:00Z",
 			"version": "",
 		},
 		{
@@ -478,6 +501,7 @@ func chapters_catalog() -> Array[Dictionary]:
 			"subtitle": "Future Patch Slot",
 			"installed": false,
 			"released": false,
+			"release_at": "2027-01-30T00:00:00Z",
 			"version": "",
 		},
 	]

@@ -243,7 +243,8 @@ func _refresh_story_grid() -> void:
 				PatchManager.update_patch(str(ProjectSettings.get_setting("patch/manifest_url", PatchManager.DEFAULT_URL)))
 			)
 		else:
-			act_btn.text = "LOCKED"
+			var rel_date := str(ch.get("release_at", "")).substr(0, 10)
+			act_btn.text = ("RELEASES %s" % rel_date) if not rel_date.is_empty() else "LOCKED"
 			act_btn.disabled = true
 		v.add_child(act_btn)
 

@@ -16,6 +16,7 @@ func _initialize() -> void:
 		"file": "act4-1.0.0.pck",
 		"size": file.get_length(),
 		"sha256": FileAccess.get_sha256(output),
+		"release_at": "2027-01-02T00:00:00Z",
 		"title": "The Bells of Blackwater - The Reclamation"
 	}
 	file.close()

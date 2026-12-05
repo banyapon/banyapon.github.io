@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "interval_days": 14,
+  "updated_at": "2026-12-05T00:00:00Z",
+  "acts": [
+    {
+      "act": 1,
+      "id": "dark-oath-act1",
+      "title": "Road to Vardim",
+      "status": "live",
+      "release_at": "2026-12-05T00:00:00Z",
+      "file": "act1-base.pck"
+    },
+    {
+      "act": 2,
+      "id": "dark-oath-act2",
+      "title": "The Bells of Blackwater - The Cursed Forest",
+      "status": "live",
+      "release_at": "2026-12-05T00:00:00Z",
+      "manifest": "manifest.json",
+      "file": "act2-1.0.0.pck"
+    },
+    {
+      "act": 3,
+      "id": "dark-oath-act3",
+      "title": "The Bells of Blackwater - The Red Siege",
+      "status": "scheduled",
+      "release_at": "2026-12-19T00:00:00Z",
+      "manifest": "act3-manifest.json",
+      "file": "act3-1.0.0.pck"
+    },
+    {
+      "act": 4,
+      "id": "dark-oath-act4",
+      "title": "The Bells of Blackwater - The Reclamation",
+      "status": "scheduled",
+      "release_at": "2027-01-02T00:00:00Z",
+      "manifest": "act4-manifest.json",
+      "file": "act4-1.0.0.pck"
+    },
+    {
+      "act": 5,
+      "id": "dark-oath-act5",
+      "title": "Coming Soon",
+      "status": "planned",
+      "release_at": "2027-01-16T00:00:00Z"
+    },
+    {
+      "act": 6,
+      "id": "dark-oath-act6",
+      "title": "Coming Soon",
+      "status": "planned",
+      "release_at": "2027-01-30T00:00:00Z"
+    }
+  ]
+}
