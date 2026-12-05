@@ -382,6 +382,74 @@ func continue_game() -> void:
 		go(GAME)
 
 
+func continue_act(target_act: int) -> void:
+	if busy:
+		return
+	if target_act == 2 and not PatchManager.installed:
+		PatchManager.status = "Install Act II with Update Patch first"
+		PatchManager.changed.emit()
+		return
+	if target_act == 3 and not PatchManager.act3_installed:
+		PatchManager.status = "Install Act III with Update Patch first"
+		PatchManager.changed.emit()
+		return
+	if target_act == 4 and not PatchManager.act4_installed:
+		PatchManager.status = "Install Act IV with Update Patch first"
+		PatchManager.changed.emit()
+		return
+	if target_act > 4:
+		return
+	var save := read_save()
+	if target_act == 1:
+		if not save.is_empty() and not bool(save.get("fresh", false)) and int(save.get("act", 1)) == 1:
+			pending_save = save
+			go(GAME)
+		else:
+			start_new()
+		return
+	if save.is_empty() or bool(save.get("fresh", false)):
+		save = _default_chapter_save(target_act)
+	elif int(save.get("act", 1)) != target_act:
+		save = save.duplicate(true)
+		save["act_one_complete"] = true
+		save["skill_mode_unlocked"] = true
+		if target_act >= 3:
+			save["act2_complete"] = true
+		if target_act >= 4:
+			save["act3_complete"] = true
+		save["enter_act%d" % target_act] = true
+		save["act%d_chapter" % target_act] = 0
+	pending_save = save
+	go(GAME)
+
+
+func _default_chapter_save(target_act: int) -> Dictionary:
+	var party := [
+		{"char_id": "hero1", "team": 0, "is_player": true, "is_boss": false, "is_recruit": false, "is_conscript": false, "is_promoted": false, "hero_index": 0, "custom_name": "Kael", "custom_title": "Oathblade", "unit_level": 1, "pos_x": 680.0, "depth": 0.45, "facing": 1.0, "hp": 155.0, "max_hp": 155.0, "dmg": 22.0, "speed": 220.0, "meter": 40.0, "dead": false, "no_surrender": false, "gibbed": false, "oath_abandoned": false, "revive_remaining": 0.0},
+		{"char_id": "hero2", "team": 0, "is_player": false, "is_boss": false, "is_recruit": false, "is_conscript": false, "is_promoted": false, "hero_index": 1, "custom_name": "Brynn", "custom_title": "Ironbreaker", "unit_level": 1, "pos_x": 630.0, "depth": 0.38, "facing": 1.0, "hp": 205.0, "max_hp": 205.0, "dmg": 26.0, "speed": 185.0, "meter": 20.0, "dead": false, "no_surrender": false, "gibbed": false, "oath_abandoned": false, "revive_remaining": 0.0},
+		{"char_id": "hero3", "team": 0, "is_player": false, "is_boss": false, "is_recruit": false, "is_conscript": false, "is_promoted": false, "hero_index": 2, "custom_name": "Sera", "custom_title": "Duskbow", "unit_level": 1, "pos_x": 580.0, "depth": 0.54, "facing": 1.0, "hp": 122.0, "max_hp": 122.0, "dmg": 19.0, "speed": 215.0, "meter": 20.0, "dead": false, "no_surrender": false, "gibbed": false, "oath_abandoned": false, "revive_remaining": 0.0},
+		{"char_id": "hero4", "team": 0, "is_player": false, "is_boss": false, "is_recruit": false, "is_conscript": false, "is_promoted": false, "hero_index": 3, "custom_name": "Doran", "custom_title": "Vardim Lance", "unit_level": 1, "pos_x": 540.0, "depth": 0.62, "facing": 1.0, "hp": 145.0, "max_hp": 145.0, "dmg": 21.0, "speed": 200.0, "meter": 20.0, "dead": false, "no_surrender": false, "gibbed": false, "oath_abandoned": false, "revive_remaining": 0.0},
+	]
+	return {
+		"version": 2,
+		"actors": party,
+		"recruited_army": [1, 1, 1, 1, 1],
+		"ally_reserve_pool": [],
+		"gold": 450,
+		"skill_mode_unlocked": true,
+		"act_one_complete": true,
+		"act2_complete": target_act >= 3,
+		"act3_complete": target_act >= 4,
+		"act": target_act,
+		"flow": "a%d_ready" % target_act,
+		"enter_act%d" % target_act: true,
+		"stage": 11 if target_act == 2 else (14 if target_act == 3 else 18),
+		"stage_limit": 4800.0,
+		"cam_x": 720.0,
+		"main_hero_index": 0,
+	}
+
+
 func go(path: String) -> void:
 	if busy:
 		return

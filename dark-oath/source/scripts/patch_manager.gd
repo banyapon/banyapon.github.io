@@ -423,3 +423,68 @@ func texture(path: String) -> Texture2D:
 			return null
 		_textures[path] = ImageTexture.create_from_image(img)
 	return _textures[path]
+
+func chapters_catalog() -> Array[Dictionary]:
+	return [
+		{
+			"act": 1,
+			"roman": "ACT I",
+			"title": "Road to Vardim",
+			"subtitle": "Base Game  -  Ashfen & The War",
+			"installed": true,
+			"released": true,
+			"version": "base",
+		},
+		{
+			"act": 2,
+			"roman": "ACT II",
+			"title": str(content.get("title", "The Cursed Forest")).replace("The Bells of Blackwater - ", ""),
+			"subtitle": "Patch PCK  -  3 Chapters",
+			"installed": installed,
+			"released": true,
+			"version": version,
+		},
+		{
+			"act": 3,
+			"roman": "ACT III",
+			"title": str(act3_content.get("title", "The Red Siege")).replace("The Bells of Blackwater - ", ""),
+			"subtitle": "Patch PCK  -  4 Chapters",
+			"installed": act3_installed,
+			"released": true,
+			"version": act3_version,
+		},
+		{
+			"act": 4,
+			"roman": "ACT IV",
+			"title": str(act4_content.get("title", "The Reclamation")).replace("The Bells of Blackwater - ", ""),
+			"subtitle": "Patch PCK  -  3 Chapters",
+			"installed": act4_installed,
+			"released": true,
+			"version": act4_version,
+		},
+		{
+			"act": 5,
+			"roman": "ACT V",
+			"title": "Coming Soon",
+			"subtitle": "Future Patch Slot",
+			"installed": false,
+			"released": false,
+			"version": "",
+		},
+		{
+			"act": 6,
+			"roman": "ACT VI",
+			"title": "Coming Soon",
+			"subtitle": "Future Patch Slot",
+			"installed": false,
+			"released": false,
+			"version": "",
+		},
+	]
+
+func installed_act_count() -> int:
+	var n := 0
+	for ch in chapters_catalog():
+		if bool(ch["installed"]):
+			n += 1
+	return n

@@ -8,6 +8,9 @@ var _panel: VBoxContainer
 var _resume: Button
 var _patch_button: Button
 var _patch_status: Label
+var _story_overlay: ColorRect
+var _story_grid: GridContainer
+var _story_summary: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -55,6 +58,7 @@ func _ready() -> void:
 		_resume = resume
 		resume.disabled = not Session.has_save()
 		resume.tooltip_text = "Resume the latest autosave" if not resume.disabled else "Start a game to create a checkpoint"
+		_button("STORY (CONTINUE MODE)", _open_story_grid)
 		_button("OPTIONS", func(): Session.go(Session.OPTIONS))
 		var hint := Label.new()
 		hint.text = "YOUR JOURNEY IS SAVED AUTOMATICALLY"
@@ -82,12 +86,172 @@ func _build_patch_menu() -> void:
 	_patch_status.add_theme_color_override("font_color", Color("bce2b0"))
 	add_child(_patch_status)
 	PatchManager.changed.connect(_refresh_patch)
+	_build_story_grid()
 	_refresh_patch()
+
+func _build_story_grid() -> void:
+	_story_overlay = ColorRect.new()
+	_story_overlay.color = Color(0.03, 0.025, 0.045, 0.94)
+	_story_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_story_overlay.visible = false
+	add_child(_story_overlay)
+
+	var frame := PanelContainer.new()
+	frame.set_anchors_preset(Control.PRESET_CENTER)
+	frame.offset_left = -480
+	frame.offset_right = 480
+	frame.offset_top = -270
+	frame.offset_bottom = 270
+	var box_st := StyleBoxFlat.new()
+	box_st.bg_color = Color(0.06, 0.055, 0.085, 0.98)
+	box_st.border_color = Color("b89a5a")
+	box_st.set_border_width_all(2)
+	box_st.set_corner_radius_all(8)
+	box_st.content_margin_left = 22
+	box_st.content_margin_right = 22
+	box_st.content_margin_top = 18
+	box_st.content_margin_bottom = 18
+	frame.add_theme_stylebox_override("panel", box_st)
+	_story_overlay.add_child(frame)
+
+	var root_col := VBoxContainer.new()
+	root_col.add_theme_constant_override("separation", 14)
+	frame.add_child(root_col)
+
+	var hdr := HBoxContainer.new()
+	root_col.add_child(hdr)
+
+	var title := Label.new()
+	title.text = "STORY  -  CONTINUE MODE (CHAPTERS)"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color("e8d29c"))
+	hdr.add_child(title)
+
+	_story_summary = Label.new()
+	_story_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_story_summary.add_theme_font_size_override("font_size", 16)
+	_story_summary.add_theme_color_override("font_color", Color("bce2b0"))
+	hdr.add_child(_story_summary)
+
+	_story_grid = GridContainer.new()
+	_story_grid.columns = 3
+	_story_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_story_grid.add_theme_constant_override("h_separation", 14)
+	_story_grid.add_theme_constant_override("v_separation", 14)
+	root_col.add_child(_story_grid)
+
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.add_theme_constant_override("separation", 18)
+	root_col.add_child(foot)
+
+	var upd := Button.new()
+	upd.text = "CHECK / UPDATE PATCHES"
+	upd.custom_minimum_size = Vector2(260, 40)
+	upd.add_theme_font_size_override("font_size", 17)
+	upd.pressed.connect(func():
+		_audio.play("ui")
+		PatchManager.update_patch(str(ProjectSettings.get_setting("patch/manifest_url", PatchManager.DEFAULT_URL)))
+	)
+	foot.add_child(upd)
+
+	var back := Button.new()
+	back.text = "BACK TO TITLE"
+	back.custom_minimum_size = Vector2(200, 40)
+	back.add_theme_font_size_override("font_size", 17)
+	back.pressed.connect(func():
+		_audio.play("ui")
+		_story_overlay.visible = false
+	)
+	foot.add_child(back)
+
+func _open_story_grid() -> void:
+	_refresh_story_grid()
+	_story_overlay.visible = true
+
+func _refresh_story_grid() -> void:
+	if _story_grid == null:
+		return
+	for c in _story_grid.get_children():
+		c.queue_free()
+	var chapters: Array[Dictionary] = PatchManager.chapters_catalog()
+	var ready_count := PatchManager.installed_act_count()
+	_story_summary.text = "%d / %d ACTS INSTALLED" % [ready_count, chapters.size()]
+	var save := Session.read_save()
+	var cur_act := int(save.get("act", 1)) if not save.is_empty() else 1
+	for ch in chapters:
+		var act_num := int(ch["act"])
+		var is_inst := bool(ch["installed"])
+		var is_rel := bool(ch["released"])
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var cst := StyleBoxFlat.new()
+		cst.bg_color = Color(0.10, 0.09, 0.14, 0.96) if is_inst else Color(0.06, 0.06, 0.08, 0.85)
+		cst.border_color = Color("e2b963") if (is_inst and act_num == cur_act) else (Color("6896b8") if is_inst else Color("44424d"))
+		cst.set_border_width_all(2)
+		cst.set_corner_radius_all(6)
+		cst.content_margin_left = 12
+		cst.content_margin_right = 12
+		cst.content_margin_top = 10
+		cst.content_margin_bottom = 10
+		card.add_theme_stylebox_override("panel", cst)
+		_story_grid.add_child(card)
+
+		var v := VBoxContainer.new()
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", 6)
+		card.add_child(v)
+
+		var rom := Label.new()
+		rom.text = str(ch["roman"])
+		rom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rom.add_theme_font_size_override("font_size", 22)
+		rom.add_theme_color_override("font_color", Color("f2d588") if is_inst else Color("777380"))
+		v.add_child(rom)
+
+		var ttl := Label.new()
+		ttl.text = str(ch["title"])
+		ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ttl.add_theme_font_size_override("font_size", 16)
+		ttl.add_theme_color_override("font_color", Color("ece8dc") if is_inst else Color("6e6a74"))
+		v.add_child(ttl)
+
+		var sub := Label.new()
+		sub.text = str(ch["subtitle"])
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.add_theme_font_size_override("font_size", 12)
+		sub.add_theme_color_override("font_color", Color("9aa6b5") if is_inst else Color("585460"))
+		v.add_child(sub)
+
+		var act_btn := Button.new()
+		act_btn.custom_minimum_size = Vector2(180, 34)
+		act_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		act_btn.add_theme_font_size_override("font_size", 15)
+		if is_inst:
+			act_btn.text = "CONTINUE %s" % str(ch["roman"]) if (act_num == cur_act and not save.is_empty()) else "PLAY %s" % str(ch["roman"])
+			act_btn.pressed.connect(func():
+				_audio.play("ui")
+				Session.continue_act(act_num)
+			)
+		elif is_rel:
+			act_btn.text = "DOWNLOAD PATCH"
+			act_btn.disabled = PatchManager.busy
+			act_btn.pressed.connect(func():
+				_audio.play("ui")
+				PatchManager.update_patch(str(ProjectSettings.get_setting("patch/manifest_url", PatchManager.DEFAULT_URL)))
+			)
+		else:
+			act_btn.text = "LOCKED"
+			act_btn.disabled = true
+		v.add_child(act_btn)
 
 func _refresh_patch() -> void:
 	_patch_button.disabled = PatchManager.busy
 	_patch_button.text = "DOWNLOADING PATCH" if PatchManager.busy else "UPDATE PATCH"
 	_patch_status.text = PatchManager.status
+	_refresh_story_grid()
 	var save := Session.read_save()
 	if PatchManager.act4_installed and bool(save.get("act3_complete", false)) and int(save.get("act", 1)) == 3:
 		_resume.text = "CONTINUE - NEW MAP: THE RECLAMATION"

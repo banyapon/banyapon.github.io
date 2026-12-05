@@ -24,8 +24,8 @@ var _poke_cd := 0.0
 
 
 func _ready() -> void:
-	z_as_relative = false
-	z_index = 9 # Above the scenery foreground (8), below screen-space UI.
+	z_as_relative = true
+	z_index = -1 # Behind playable characters and enemies in world.
 	depth = clampf(depth, 0.38, 0.52)
 	for anim in ["idle", "walk"]:
 		var frames: Array = []
@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 		_anim = "idle"
 		_draw_frame(delta)
 		return
-	if str(game.flow) != "village" and str(game.flow) != "village_return":
+	if str(game.flow) != "village" and str(game.flow) != "village_return" and str(game.flow) != "giant" and int(game.stage) < 9:
 		_anim = "idle"
 		_draw_frame(delta)
 		return
@@ -85,12 +85,39 @@ func _draw_frame(delta: float) -> void:
 func take_poke(amount: float) -> void:
 	if dead:
 		return
-	hp = maxf(1.0, hp - amount)
+	if is_elder:
+		hp = maxf(1.0, hp - amount)
+		_hurt = 0.25
+		return
+	hp = maxf(0.0, hp - amount)
 	_hurt = 0.25
+	if hp <= 0.0:
+		shatter_kill()
+
+
+func shatter_kill() -> void:
+	if dead or is_elder:
+		return
+	dead = true
+	hp = 0.0
+	_hurt = 0.0
+	if _sprite:
+		if game and game.fx and _sprite.texture:
+			game.fx.shatter_body(_sprite.texture, position + _sprite.position, _sprite.offset, _sprite.scale)
+		_sprite.visible = false
+	if game and game.fx:
+		game.fx.blood_hit(position + Vector2(0, -45.0), -facing, true)
+	if game and game.sfx:
+		game.sfx.play("boom")
+	if game and game.has_method("add_shake"):
+		game.add_shake(4.5)
 
 
 func slay() -> void:
 	if dead:
+		return
+	if not is_elder and int(game.act) == 1:
+		shatter_kill()
 		return
 	dead = true
 	hp = 0.0
@@ -106,16 +133,18 @@ func slay() -> void:
 func _maybe_scuffle() -> void:
 	if _poke_cd > 0.0 or game == null:
 		return
-	for hero in game.heroes:
-		if hero == null or not is_instance_valid(hero) or hero.dead:
+	for fighter in game.fighters:
+		if fighter == null or not is_instance_valid(fighter) or fighter.dead:
 			continue
-		if int(hero.state) != 2:
+		if int(fighter.state) != 2:
 			continue
-		if absf(float(hero.pos_x) - pos_x) > 52.0 or absf(float(hero.depth) - depth) > 0.18:
+		if absf(float(fighter.pos_x) - pos_x) > 64.0 or absf(float(fighter.depth) - depth) > 0.20:
 			continue
-		if float(hero._attack_t) < 0.16:
+		if float(fighter._attack_t) < 0.14:
 			continue
-		take_poke(2.0)
-		hero.take_damage(2.0, self)
-		_poke_cd = 0.9
+		var dmg := 16.0 if int(fighter.team) == 1 else 10.0
+		take_poke(dmg)
+		if int(fighter.team) == 0 and not dead:
+			fighter.take_damage(2.0, self)
+		_poke_cd = 0.65
 		return
