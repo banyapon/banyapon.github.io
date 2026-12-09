@@ -224,6 +224,13 @@ func _refresh_story_grid() -> void:
 		sub.add_theme_font_size_override("font_size", 12)
 		sub.add_theme_color_override("font_color", Color("9aa6b5") if is_inst else Color("585460"))
 		v.add_child(sub)
+		if act_num == 3 and ResourceLoader.exists("res://art/gallery/stage_18.png"):
+			var shot := TextureRect.new()
+			shot.custom_minimum_size = Vector2(0, 78)
+			shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			shot.texture = load("res://art/gallery/stage_18.png")
+			v.add_child(shot)
 
 		var act_btn := Button.new()
 		act_btn.custom_minimum_size = Vector2(180, 34)

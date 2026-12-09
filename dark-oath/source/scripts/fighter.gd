@@ -374,6 +374,9 @@ func get_target() -> Node:
 
 
 static func content_sprite(id: String, anim: String, n: int) -> String:
+	var base := "res://art/sprites/%s/%s_%s_%d.png" % [id, id, anim, n]
+	if FileAccess.file_exists(base):
+		return base
 	var act4 := "res://dlc/act4/sprites/%s/%s_%s_%d.png" % [id, id, anim, n]
 	if FileAccess.file_exists(act4):
 		return act4
@@ -691,7 +694,7 @@ func promote_to_hero(slot_index: int, new_name: String, new_title: String) -> vo
 func die(shatter: Variant = null) -> void:
 	if dead or pending_death:
 		return
-	gibbed = false if char_id == "hero1" else (bool(shatter) if shatter != null else randf() < 0.30)
+	gibbed = false if char_id in ["hero1", "teren", "cord_archer"] else (bool(shatter) if shatter != null else randf() < 0.30)
 	var scripted := "scripted_doom" in game and bool(game.scripted_doom)
 	if gibbed and hero_index >= 0 and not scripted and game.campaign.begin_permanent_death(self):
 		return
@@ -993,6 +996,9 @@ func _boss(delta: float) -> void:
 				elif char_id == "boss7":
 					_boss_t = 0.48 if _boss_kind == "charge" else 0.7
 					_attack_dur = _boss_t
+				elif char_id == "teren":
+					_boss_t = 0.78 if _boss_kind == "horn" else (0.66 if _boss_kind == "leap" else 0.48)
+					_attack_dur = _boss_t
 				else:
 					_boss_t = 0.48 if _boss_kind == "charge" else 0.62
 				_hit_done = false
@@ -1000,13 +1006,15 @@ func _boss(delta: float) -> void:
 				state = State.ATTACK
 				if char_id == "boss3" or char_id == "boss4":
 					_attack_dur = _boss_t
-				var use_special := ((char_id == "boss2" or char_id == "boss3" or char_id == "boss4") and _boss_kind == "sweep") or (char_id == "boss6" and _boss_kind != "charge")
+				var use_special := ((char_id == "boss2" or char_id == "boss3" or char_id == "boss4") and _boss_kind == "sweep") or (char_id == "boss6" and _boss_kind != "charge") or (char_id == "teren" and _boss_kind == "horn")
 				_set_anim("special" if use_special else "attack")
 				_attack_t = 0.0
 				game.sfx.play("swing")
 		"strike":
 			pass
 		"recover":
+			if char_id == "teren":
+				_leap_y = 0.0
 			_move_smooth(0.0, 0.0, delta, 1.0)
 			if _boss_t <= 0.0:
 				_boss_phase = "approach"
@@ -1023,7 +1031,7 @@ func _boss(delta: float) -> void:
 
 func _begin_telegraph(hero: Node) -> void:
 	_boss_pattern += 1
-	if char_id in ["elder_golem", "wendigo", "verdant_knight", "minotaur", "stone_saint", "werewolf", "makkar"]:
+	if char_id in ["elder_golem", "wendigo", "verdant_knight", "minotaur", "stone_saint", "werewolf", "makkar", "teren"]:
 		_boss_kind = "slam" if _boss_pattern % 2 == 0 else "sweep"
 		if char_id == "wendigo":
 			_boss_kind = "charge" if _boss_pattern % 3 != 0 else "sweep"
@@ -1037,6 +1045,10 @@ func _begin_telegraph(hero: Node) -> void:
 			_boss_kind = "charge" if _boss_pattern % 3 == 0 else "sweep"
 		elif char_id == "makkar":
 			_boss_kind = "breath" if _boss_pattern % 2 == 0 else "sweep"
+		elif char_id == "teren":
+			var horn_phase := hp < max_hp * 0.35
+			var step := _boss_pattern % 3
+			_boss_kind = "horn" if step == 0 or horn_phase and step != 1 else ("leap" if step == 1 else "charge")
 		_boss_phase = "telegraph"
 		_boss_dur = 1.15 if char_id == "elder_golem" else (0.70 if char_id == "wendigo" else 0.85)
 		if char_id == "minotaur":
@@ -1047,6 +1059,8 @@ func _begin_telegraph(hero: Node) -> void:
 			_boss_dur = 0.88
 		elif char_id == "makkar":
 			_boss_dur = 1.10
+		elif char_id == "teren":
+			_boss_dur = 0.78 if _boss_kind == "horn" else (0.66 if _boss_kind == "leap" else 0.48)
 	elif char_id == "boss5":
 		if _boss_pattern % 3 == 0:
 			_boss_kind = "charge"
@@ -1368,6 +1382,27 @@ func _tick_boss_strike(delta: float) -> void:
 				game.add_shake(4.5)
 			_emit_afterimage(0.44, 0.24)
 			_special_hits += 1
+	elif _boss_kind == "leap" and char_id == "teren":
+		var leap_prog := clampf(_attack_t / 0.66, 0.0, 1.0)
+		pos_x += facing * 460.0 * delta
+		_leap_y = -sin(leap_prog * PI) * 96.0
+		if leap_prog > 0.8 and not _hit_done:
+			_hit_done = true
+			_hit_this = []
+			_deal(168.0, dmg * 1.15, 0.3, "around")
+			game.add_shake(9.0)
+			game.add_hitstop(48)
+			game.sfx.play("boom")
+	elif _boss_kind == "horn":
+		_leap_y = 0.0
+		if not _hit_done and _attack_t > 0.34:
+			_hit_done = true
+			for spread in [-0.22, -0.12, -0.02, 0.08, 0.18]:
+				game.spawn_arrow(self, dmg * 0.48, spread, 0.86, 0, false)
+			game.fx.bow_release(position, facing, aura_color)
+			game.add_shake(6.0)
+			game.add_hitstop(36)
+			game.sfx.play("swing")
 	elif _boss_kind == "breath":
 		if not _hit_done and _attack_t > 0.32:
 			_hit_done = true
@@ -1861,15 +1896,17 @@ func _ensure_library() -> void:
 		return
 	for id in [char_id]:
 		_library[id] = {}
-		for anim in ANIMS.get(id, ["idle", "walk", "attack", "hurt", "death"]):
+		var anims: Array = ANIMS.get(id, ["idle", "walk", "attack", "hurt", "death"])
+		if id == "teren":
+			anims = ["idle", "walk", "attack", "hurt", "death", "special"]
+		for anim in anims:
 			var frames: Array = []
 			for n in range(1, 5):
-				var path := "res://art/sprites/%s/%s_%s_%d.png" % [id, id, anim, n]
-				var dlc := not STATS.has(id)
-				if dlc:
-					path = content_sprite(id, anim, n)
+				var base := "res://art/sprites/%s/%s_%s_%d.png" % [id, id, anim, n]
+				var dlc := not STATS.has(id) and not FileAccess.file_exists(base)
+				var path := content_sprite(id, anim, n) if dlc else base
 				var tex: Texture2D = PatchManager.texture(path) if dlc else load(path)
 				var key := "%s/%s_%s_%d.png" % [id, id, anim, n]
-				var off: Vector2 = Vector2(0,-146) if dlc else Anchors.DATA.get(key, Vector2.ZERO)
+				var off: Vector2 = Vector2(0,-146) if dlc or id == "teren" or id == "cord_archer" else Anchors.DATA.get(key, Vector2.ZERO)
 				frames.append({"tex": tex, "off": off, "bounds": tex.get_image().get_used_rect()})
 			_library[id][anim] = frames

@@ -283,7 +283,7 @@ func _valid_act3_manifest(parsed) -> bool:
 	return not name.contains("/") and not name.contains("\\") and name.ends_with(".pck") and size > 0 and size <= 150000000 and digest.length() == 64 and digest.is_valid_hex_number()
 
 func _valid_act3(parsed) -> bool:
-	return parsed is Dictionary and parsed.get("actors") is Dictionary and parsed.get("chapters") is Array and parsed["chapters"].size() == 4
+	return parsed is Dictionary and parsed.get("actors") is Dictionary and parsed.get("chapters") is Array and parsed["chapters"].size() >= 4
 
 func _mount_act3(path: String, release: String) -> bool:
 	if not ProjectSettings.load_resource_pack(path, false):
@@ -468,7 +468,7 @@ func chapters_catalog() -> Array[Dictionary]:
 			"act": 3,
 			"roman": "ACT III",
 			"title": str(act3_content.get("title", "The Red Siege")).replace("The Bells of Blackwater - ", ""),
-			"subtitle": "Patch PCK  -  4 Chapters",
+			"subtitle": "Patch PCK  -  %d Chapters" % maxi(4, act3_content.get("chapters", []).size()),
 			"installed": act3_installed,
 			"released": _is_released(act3_release_at),
 			"release_at": act3_release_at,

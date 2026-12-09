@@ -6,6 +6,7 @@ var _parallax: Array[Dictionary] = []
 var _tint_entries: Array[Dictionary] = []
 
 func setup(entering: bool) -> void:
+	_ensure_signal_yard()
 	game.act = 3
 	game.stage = 14 + game.act3_chapter
 	game.stage_limit = 5200.0
@@ -44,6 +45,8 @@ func setup(entering: bool) -> void:
 		cutscene("intro")
 	elif game.flow == "a3_after":
 		cutscene("outro")
+	if str(chapter().get("name", "")) == "THE SIGNAL YARD":
+		print("STAGE18_READY")
 
 func _load_env_tex(path: String, with_mipmaps: bool = false) -> Texture2D:
 	if not FileAccess.file_exists(path):
@@ -84,6 +87,10 @@ func _setup_parallax_scenery() -> void:
 	var rubble := _load_env_tex("res://dlc/act3/env/rubble.png", true)
 	var max_x := float(game.stage_limit) + 400.0
 	var horizon_y := float(game.play_top) - 20.0
+	var signal_yard := str(chapter().get("name", "")) == "THE SIGNAL YARD"
+	if signal_yard:
+		_spawn_signal_yard(max_x, horizon_y)
+		return
 	if castle:
 		var x := -200.0
 		while x < max_x:
@@ -131,6 +138,68 @@ func _spawn_prop(parent: Node, tex: Texture2D, pos: Vector2, sc: float, factor: 
 	_parallax.append({"node": holder, "base": pos, "factor": factor})
 	_tint_entries.append({"spr": spr, "base": tint})
 
+
+func _spawn_signal_yard(max_x: float, horizon_y: float) -> void:
+	# Posts and sagging cords are drawn here, so the yard still reads in the
+	# web export when the Act III environment pack is not mounted.
+	var x := 220.0
+	var prev := Vector2.ZERO
+	var first := true
+	while x < float(game.stage_limit) - 80.0:
+		var depth := 0.18 + float(int(x / 220.0) % 3) * 0.07
+		var base := Vector2(x, float(game.depth_to_y(depth)))
+		var holder := Node2D.new()
+		holder.position = base
+		holder.z_index = -2
+		var pole := Polygon2D.new()
+		pole.polygon = PackedVector2Array([Vector2(-7, -248), Vector2(7, -248), Vector2(9, 16), Vector2(-9, 16)])
+		pole.color = Color(0.24, 0.13, 0.12)
+		holder.add_child(pole)
+		var cap := Polygon2D.new()
+		cap.polygon = PackedVector2Array([Vector2(-30, -254), Vector2(30, -254), Vector2(30, -238), Vector2(-30, -238)])
+		cap.color = Color(0.40, 0.16, 0.13)
+		holder.add_child(cap)
+		var lamp := Polygon2D.new()
+		lamp.polygon = PackedVector2Array([Vector2(-11, -238), Vector2(11, -238), Vector2(8, -208), Vector2(-8, -208)])
+		lamp.color = Color(0.95, 0.42, 0.16, 0.95)
+		holder.add_child(lamp)
+		game.world.add_child(holder)
+		_scenery_nodes.append(holder)
+		_parallax.append({"node": holder, "base": base, "factor": 0.74})
+		if not first:
+			var cord := Line2D.new()
+			cord.width = 3.0
+			cord.default_color = Color(0.74, 0.14, 0.12, 0.92)
+			cord.joint_mode = Line2D.LINE_JOINT_ROUND
+			cord.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			cord.end_cap_mode = Line2D.LINE_CAP_ROUND
+			var a := prev + Vector2(0, -246)
+			var b := base + Vector2(0, -246)
+			var mid := (a + b) * 0.5 + Vector2(0, 42)
+			cord.points = PackedVector2Array([a, a.lerp(mid, 0.5) + Vector2(0, 12), mid, mid.lerp(b, 0.5) + Vector2(0, 12), b])
+			cord.z_index = -3
+			game.world.add_child(cord)
+			_scenery_nodes.append(cord)
+			_parallax.append({"node": cord, "base": Vector2.ZERO, "factor": 0.74})
+		prev = base
+		first = false
+		x += 560.0
+	var coil := Line2D.new()
+	coil.width = 4.0
+	coil.default_color = Color(0.48, 0.10, 0.09, 0.75)
+	var pts := PackedVector2Array()
+	var cx := 260.0
+	var ground := float(game.play_bottom) + 36.0
+	while cx < float(game.stage_limit):
+		pts.append(Vector2(cx, ground))
+		pts.append(Vector2(cx + 48.0, ground + 28.0))
+		cx += 96.0
+	coil.points = pts
+	coil.z_index = 2
+	game.fg_layer.add_child(coil)
+	_scenery_nodes.append(coil)
+	_parallax.append({"node": coil, "base": Vector2.ZERO, "factor": 1.05})
+
 func scroll() -> void:
 	var cam := float(game.cam_x)
 	for layer in _parallax:
@@ -142,7 +211,29 @@ func scroll() -> void:
 		node.position = Vector2(base.x + cam * (1.0 - factor), base.y)
 
 func chapter() -> Dictionary:
-	return PatchManager.act3_content["chapters"][clampi(game.act3_chapter, 0, 3)]
+	# The chapter list is the source of truth, so a newly shipped chapter is not clamped away.
+	var chapters: Array = PatchManager.act3_content["chapters"]
+	return chapters[clampi(game.act3_chapter, 0, chapters.size() - 1)]
+
+
+func _ensure_signal_yard() -> void:
+	if PatchManager.act3_content.is_empty():
+		PatchManager.act3_content = {"actors": {}, "chapters": []}
+	var chapters: Array = PatchManager.act3_content["chapters"]
+	for entry in chapters:
+		if str(entry.get("name", "")) == "THE SIGNAL YARD":
+			return
+	if not FileAccess.file_exists("res://data/signal_yard.json"):
+		return
+	var extra = JSON.parse_string(FileAccess.get_file_as_string("res://data/signal_yard.json"))
+	if not extra is Dictionary:
+		return
+	var actors: Dictionary = PatchManager.act3_content.get("actors", {})
+	for id in extra.get("actors", {}).keys():
+		actors[id] = extra["actors"][id]
+	PatchManager.act3_content["actors"] = actors
+	chapters.append(extra["chapter"])
+	PatchManager.act3_content["chapters"] = chapters
 
 func apply_look() -> void:
 	var chap_tint := Color(str(chapter().get("tint", "ffffff")))
@@ -193,7 +284,7 @@ func finish_cutscene(which: String) -> void:
 	elif which == "act3_boss":
 		spawn_boss()
 	elif which == "act3_outro":
-		if game.act3_chapter == 3:
+		if game.act3_chapter >= PatchManager.act3_content["chapters"].size() - 1:
 			begin_ashfen()
 		else:
 			game.act3_chapter += 1

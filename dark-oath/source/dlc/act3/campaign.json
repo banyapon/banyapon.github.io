@@ -1,6 +1,6 @@
 {
   "id": "dark-oath-act3",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "title": "The Bells of Blackwater - The Red Siege",
   "actors": {
     "gray_sword": {
@@ -115,6 +115,38 @@
       "combo": 1,
       "aura": "8d1f2a"
     },
+    "cord_archer": {
+      "name": "Cord Archer",
+      "title": "Red Signal",
+      "range_tag": "Bow",
+      "hp": 96,
+      "dmg": 13,
+      "speed": 168,
+      "reach": 420,
+      "engage_min": 230,
+      "engage_max": 360,
+      "depth_slop": 0.16,
+      "scale": 0.48,
+      "kind": "bow",
+      "combo": 1,
+      "aura": "c4493a"
+    },
+    "teren": {
+      "name": "Teren",
+      "title": "Signal Horn",
+      "range_tag": "Horn",
+      "hp": 1500,
+      "dmg": 24,
+      "speed": 176,
+      "reach": 200,
+      "engage_min": 110,
+      "engage_max": 180,
+      "depth_slop": 0.2,
+      "scale": 0.56,
+      "kind": "sword",
+      "combo": 1,
+      "aura": "e23b32"
+    },
     "makkar": {
       "name": "Makkar",
       "title": "Horned Flame",
@@ -213,6 +245,27 @@
         "The horns scraped the bars once. Then the bells under the castle stopped counting.",
         "The children are in Ashfen. The forest is behind us. This castle stays closed, and the crypt stays unspent.",
         "We did not swear a new oath on these stones. We only refused the sale. The road beyond the castle is still dark."
+      ]
+    },
+    {
+      "name": "THE SIGNAL YARD",
+      "tint": "8a3040",
+      "boss_id": "teren",
+      "enemies": ["cord_archer", "gray_sword", "enemy1"],
+      "intro": [
+        "The road past the shut gate is not empty. A signal yard stands in the dark, cords strung between the posts.",
+        "Cord-archers hold the lines. The horn on the far post is one Sera knows.",
+        "She says the name before we reach them. Teren. Her brother. Still in red.",
+        "He sold a watch, not the gate. We will hear it from him. Clear the cords, then the horn."
+      ],
+      "boss": [
+        "Teren raises the horn. The cords answer before his sword does.",
+        "When the horn drops, the arrows come in a fan. Leave the lane. He leaps, then he charges. He is not trying to die here."
+      ],
+      "outro": [
+        "The horn is on the ground, and so is he. He asks to be taken. He sold the watch-schedule. He did not sell the gate.",
+        "Sera does not forgive him. She does not leave him in the yard.",
+        "We walk him toward Ashfen. The castle stays shut behind us. The lane still has its lanterns."
       ]
     }
   ]
