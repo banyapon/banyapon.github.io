@@ -6,6 +6,7 @@ const SETTINGS_PATH := "user://dark_oath_settings.cfg"
 const LOCALSTORAGE_KEY := "dark_oath_save_v2"
 const LOCALSTORAGE_PIXEL_KEY := "dark_oath_pixel_filter"
 const SECRET_HIRES_CODE := "10011983"
+const SECRET_STAGE_CODE := "highway to hell"
 const TITLE := "res://scenes/title.tscn"
 const GAME := "res://scenes/main.tscn"
 const OPTIONS := "res://scenes/options.tscn"
@@ -16,6 +17,9 @@ var pending_save: Dictionary = {}
 var busy := false
 var pixel_filter_mode := 1 # Default: 1 = Fine Pixels, 2 = Retro Pixels, 0 = Hi-Res (Cheat 10011983)
 var hires_unlocked := false
+var highway_unlocked := false
+var highway_jump := false
+var _type_buffer := ""
 var _filter_layer: CanvasLayer
 var _filter_rect: ColorRect
 var _filter_mat: ShaderMaterial
@@ -100,7 +104,7 @@ func _build_cheat_overlay() -> void:
 	_cheat_input = LineEdit.new()
 	_cheat_input.placeholder_text = "Enter code..."
 	_cheat_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cheat_input.max_length = 16
+	_cheat_input.max_length = 32
 	_cheat_input.text_changed.connect(_on_cheat_text_changed)
 	_cheat_input.text_submitted.connect(_on_cheat_submitted)
 	col.add_child(_cheat_input)
@@ -121,6 +125,8 @@ func _input(event: InputEvent) -> void:
 		elif _cheat_panel and _cheat_panel.visible and event.keycode == KEY_ESCAPE:
 			_cheat_panel.visible = false
 			get_viewport().set_input_as_handled()
+		else:
+			_remember_stage_key(event)
 
 
 func _toggle_cheat_overlay() -> void:
@@ -133,13 +139,63 @@ func _toggle_cheat_overlay() -> void:
 		_cheat_input.grab_focus()
 
 
+func _remember_stage_key(event: InputEventKey) -> void:
+	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
+		return
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	var ch := ""
+	if event.keycode == KEY_SPACE or event.unicode == 32:
+		ch = " "
+	elif event.unicode >= 33 and event.unicode < 127:
+		ch = char(event.unicode).to_lower()
+	if ch.is_empty():
+		return
+	var trial := _type_buffer + ch
+	if SECRET_STAGE_CODE.begins_with(trial):
+		_type_buffer = trial
+		get_viewport().set_input_as_handled()
+		if _type_buffer == SECRET_STAGE_CODE:
+			_type_buffer = ""
+			unlock_signal_yard()
+	elif SECRET_STAGE_CODE.begins_with(ch):
+		_type_buffer = ch
+		get_viewport().set_input_as_handled()
+	else:
+		_type_buffer = ""
+
+
+func unlock_signal_yard() -> void:
+	highway_unlocked = true
+	print("CHEAT_UNLOCKED")
+	if _cheat_status:
+		_cheat_status.text = "ALL STAGES UNLOCKED"
+		_cheat_status.add_theme_color_override("font_color", Color(0.52, 0.96, 0.72))
+	if _cheat_panel:
+		_cheat_panel.visible = true
+	var cur := get_tree().current_scene
+	if cur and cur.has_method("_open_signal_yard"):
+		cur._open_signal_yard()
+	elif cur and cur.name == "Title":
+		var save := _default_chapter_save(3)
+		save["act3_chapter"] = 4
+		save["stage"] = 18
+		pending_save = save
+		go(GAME)
+
+
 func _on_cheat_text_changed(txt: String) -> void:
+	if txt.strip_edges().to_lower() == SECRET_STAGE_CODE:
+		unlock_signal_yard()
+		return
 	if txt.strip_edges() == SECRET_HIRES_CODE:
 		_unlock_hires_cheat()
 
 
 func _on_cheat_submitted(txt: String) -> void:
-	if txt.strip_edges() == SECRET_HIRES_CODE:
+	if txt.strip_edges().to_lower() == SECRET_STAGE_CODE:
+		unlock_signal_yard()
+	elif txt.strip_edges() == SECRET_HIRES_CODE:
 		_unlock_hires_cheat()
 	else:
 		_cheat_status.text = "INVALID CODE"

@@ -1102,7 +1102,8 @@ func progress_text() -> String:
 	if act == 4:
 		return "GOLD %dG - RECLAMATION %d/3" % [gold, act4_chapter + 1]
 	if act == 3:
-		return "GOLD %dG - RED SIEGE %d/4" % [gold, act3_chapter + 1]
+		var siege_total: int = PatchManager.act3_content.get("chapters", []).size()
+		return "GOLD %dG - RED SIEGE %d/%d" % [gold, act3_chapter + 1, maxi(siege_total, 1)]
 	if act == 2:
 		return "GOLD %dG - BLACKWATER %d/3" % [gold,act2_chapter+1]
 	var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
@@ -2523,14 +2524,34 @@ func _begin_stage2_post_boss() -> void:
 	_advance_to_next_cut_step()
 
 
+func _open_signal_yard() -> void:
+	in_cutscene = false
+	if hud:
+		hud.show_cutscene_line("", "", "", null, Color.WHITE)
+	_spawn_reinforcement_heroes(true)
+	skill_mode_unlocked = true
+	act = 3
+	act3_chapter = 4
+	act2_complete = true
+	act_one_complete = true
+	if act_three == null:
+		act_three = preload("res://scripts/act_three.gd").new()
+		act_three.game = self
+	act_three.setup(true)
+	print("STAGE18_READY")
+
+
 func _maybe_jump_stage2() -> void:
 	var which := ""
 	if OS.has_feature("web"):
 		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
 		which = str(hashed)
-	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8", "9", "boss9", "10", "boss10"]:
+	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8", "9", "boss9", "10", "boss10", "18"]:
 		var ev := OS.get_environment("FK_STAGE")
 		which = "#" + ev if ev.begins_with("boss") else ("#stage" + ev)
+	if which == "#stage18" or which == "#signal":
+		_open_signal_yard()
+		return
 	if not which in ["#stage2", "#boss2", "#stage3", "#boss3", "#stage4", "#boss4", "#stage5", "#boss5", "#stage6", "#boss6", "#stage7", "#boss7", "#stage8", "#boss8", "#stage9", "#boss9", "#stage10", "#boss10"]:
 		return
 	in_cutscene = false
