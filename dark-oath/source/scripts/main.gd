@@ -1103,7 +1103,8 @@ func progress_text() -> String:
 		return "GOLD %dG - RECLAMATION %d/3" % [gold, act4_chapter + 1]
 	if act == 3:
 		var siege_total: int = PatchManager.act3_content.get("chapters", []).size()
-		return "GOLD %dG - RED SIEGE %d/%d" % [gold, act3_chapter + 1, maxi(siege_total, 1)]
+		var shown: int = mini(act3_chapter + 1, maxi(siege_total, 1))
+		return "GOLD %dG - RED SIEGE %d/%d" % [gold, shown, maxi(siege_total, 1)]
 	if act == 2:
 		return "GOLD %dG - BLACKWATER %d/3" % [gold,act2_chapter+1]
 	var px := float(player.pos_x) if (player and is_instance_valid(player)) else cam_x
@@ -1638,7 +1639,7 @@ func _spawn_soldier() -> void:
 	_make_enemy(sx, d, 1.0 if from_left else -1.0, cid == "skel1", cid)
 
 
-func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0, spell := false, flame := false) -> void:
+func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0, spell := false, flame := false, ink := false) -> void:
 	var arrow = ArrowScript.new()
 	arrow.game = self
 	arrow.shooter = shooter
@@ -1648,6 +1649,7 @@ func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, 
 	arrow.pierce = pierce_count
 	arrow.spell = spell
 	arrow.flame = flame
+	arrow.ink = ink
 	arrow.depth = clampf(shooter.depth + depth_off, 0.05, 0.95)
 	arrow.speed = 820.0 * speed_mul
 	arrow.position = Vector2(shooter.pos_x + shooter.facing * 46.0, depth_to_y(arrow.depth))
@@ -2524,6 +2526,23 @@ func _begin_stage2_post_boss() -> void:
 	_advance_to_next_cut_step()
 
 
+func _open_sold_gate() -> void:
+	in_cutscene = false
+	if hud:
+		hud.show_cutscene_line("", "", "", null, Color.WHITE)
+	_spawn_reinforcement_heroes(true)
+	skill_mode_unlocked = true
+	act = 3
+	act3_chapter = 5
+	act2_complete = true
+	act_one_complete = true
+	if act_three == null:
+		act_three = preload("res://scripts/act_three.gd").new()
+		act_three.game = self
+	act_three.setup(true)
+	print("STAGE19_READY")
+
+
 func _open_signal_yard() -> void:
 	in_cutscene = false
 	if hud:
@@ -2546,9 +2565,12 @@ func _maybe_jump_stage2() -> void:
 	if OS.has_feature("web"):
 		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
 		which = str(hashed)
-	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8", "9", "boss9", "10", "boss10", "18"]:
+	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8", "9", "boss9", "10", "boss10", "18", "19"]:
 		var ev := OS.get_environment("FK_STAGE")
 		which = "#" + ev if ev.begins_with("boss") else ("#stage" + ev)
+	if which == "#stage19" or which == "#gate":
+		_open_sold_gate()
+		return
 	if which == "#stage18" or which == "#signal":
 		_open_signal_yard()
 		return

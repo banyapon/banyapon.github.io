@@ -15,6 +15,7 @@ var _hit_ids: Array = []
 var _trail_len := 0.0
 var spell := false
 var flame := false
+var ink := false
 
 
 func _process(delta: float) -> void:
@@ -58,6 +59,19 @@ func _draw() -> void:
 	var tip := Vector2(22.0 * dir, y)
 	var tail := Vector2(-18.0 * dir, y)
 	var wake_end := Vector2(-(_trail_len + 18.0) * dir, y)
+
+	if ink:
+		var page := PackedVector2Array([
+			Vector2(-16.0 * dir, y - 16.0),
+			Vector2(18.0 * dir, y - 18.0),
+			Vector2(20.0 * dir, y + 14.0),
+			Vector2(-14.0 * dir, y + 12.0),
+		])
+		draw_colored_polygon(page, Color(0.94, 0.82, 0.52, 0.94 * fade * am))
+		draw_line(Vector2(-8.0 * dir, y - 6.0), Vector2(12.0 * dir, y - 7.0), Color(0.32, 0.18, 0.1, 0.85 * fade * am), 1.4)
+		draw_line(Vector2(-8.0 * dir, y), Vector2(10.0 * dir, y + 1.0), Color(0.32, 0.18, 0.1, 0.75 * fade * am), 1.4)
+		draw_line(Vector2(-8.0 * dir, y + 6.0), Vector2(8.0 * dir, y + 7.0), Color(0.32, 0.18, 0.1, 0.65 * fade * am), 1.4)
+		return
 
 	if flame:
 		var fire_tip := Vector2(48.0 * dir, y)
