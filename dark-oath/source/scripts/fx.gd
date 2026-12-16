@@ -439,6 +439,18 @@ func _draw_warn(canvas: CanvasItem, warn: Dictionary) -> void:
 		var sweep_x := origin.x if facing > 0.0 else origin.x - sweep_w
 		canvas.draw_rect(Rect2(Vector2(sweep_x, origin.y - 26.0), Vector2(sweep_w, 52.0)), Color(1.0, 0.25, 0.12, 0.24), true)
 		canvas.draw_rect(Rect2(rect_pos, Vector2(length, 52.0)), rim_col, false, 2.2)
+	elif kind == "pages" or kind == "seal":
+		var lanes: Array = warn.get("lanes", [])
+		var ink := Color(0.96, 0.78, 0.34, 0.55 + 0.4 * pulse)
+		for spread in lanes:
+			var lane_y: float = game.depth_to_y(clampf(float(warn["depth"]) + float(spread), 0.05, 0.95))
+			var reach := facing * (130.0 + 260.0 * prog)
+			canvas.draw_line(Vector2(origin.x, lane_y), Vector2(origin.x + reach, lane_y), ink, 2.8)
+		if kind == "seal":
+			var seal_rx := lerpf(48.0, 200.0, prog)
+			var seal_at := origin + Vector2(facing * 70.0, 0.0)
+			_fill_ellipse(canvas, seal_at, seal_rx, seal_rx * 0.32, Color(0.95, 0.72, 0.28, 0.16 + 0.12 * pulse))
+			_stroke_ellipse(canvas, seal_at, seal_rx, seal_rx * 0.32, ink, 3.2)
 	elif kind == "horn":
 		# Five depth lanes, matching the horn volley, so the fan is readable before it fires.
 		for spread in [-0.22, -0.12, -0.02, 0.08, 0.18]:

@@ -7,8 +7,11 @@ var _tint_entries: Array[Dictionary] = []
 
 func setup(entering: bool) -> void:
 	_ensure_signal_yard()
+	_ensure_sold_gate()
 	game.act = 3
 	game.stage = 14 + game.act3_chapter
+	if str(chapter().get("name", "")) == "THE SOLD GATE":
+		game.stage = 19
 	game.stage_limit = 5200.0
 	game.act_one_complete = true
 	game.act2_complete = true
@@ -45,7 +48,10 @@ func setup(entering: bool) -> void:
 		cutscene("intro")
 	elif game.flow == "a3_after":
 		cutscene("outro")
-	if str(chapter().get("name", "")) == "THE SIGNAL YARD":
+	var chap_name := str(chapter().get("name", ""))
+	if chap_name == "THE SOLD GATE":
+		print("STAGE19_READY")
+	elif chap_name == "THE SIGNAL YARD":
 		print("STAGE18_READY")
 
 func _load_env_tex(path: String, with_mipmaps: bool = false) -> Texture2D:
@@ -87,8 +93,11 @@ func _setup_parallax_scenery() -> void:
 	var rubble := _load_env_tex("res://dlc/act3/env/rubble.png", true)
 	var max_x := float(game.stage_limit) + 400.0
 	var horizon_y := float(game.play_top) - 20.0
-	var signal_yard := str(chapter().get("name", "")) == "THE SIGNAL YARD"
-	if signal_yard:
+	var chap_name := str(chapter().get("name", ""))
+	if chap_name == "THE SOLD GATE":
+		_spawn_sold_gate(max_x, horizon_y)
+		return
+	if chap_name == "THE SIGNAL YARD":
 		_spawn_signal_yard(max_x, horizon_y)
 		return
 	if castle:
@@ -234,6 +243,75 @@ func _ensure_signal_yard() -> void:
 	PatchManager.act3_content["actors"] = actors
 	chapters.append(extra["chapter"])
 	PatchManager.act3_content["chapters"] = chapters
+
+
+func _ensure_sold_gate() -> void:
+	# The web export excludes dlc/, so the gate has to be appended from the base game
+	# even when an earlier chapter, such as the signal yard, is already present.
+	if PatchManager.act3_content.is_empty():
+		PatchManager.act3_content = {"actors": {}, "chapters": []}
+	var chapters: Array = PatchManager.act3_content["chapters"]
+	for entry in chapters:
+		if str(entry.get("name", "")) == "THE SOLD GATE":
+			return
+	if not FileAccess.file_exists("res://data/sold_gate.json"):
+		return
+	var extra = JSON.parse_string(FileAccess.get_file_as_string("res://data/sold_gate.json"))
+	if not extra is Dictionary:
+		return
+	var actors: Dictionary = PatchManager.act3_content.get("actors", {})
+	for id in extra.get("actors", {}).keys():
+		actors[id] = extra["actors"][id]
+	PatchManager.act3_content["actors"] = actors
+	chapters.append(extra["chapter"])
+	PatchManager.act3_content["chapters"] = chapters
+
+
+func _spawn_sold_gate(max_x: float, _horizon_y: float) -> void:
+	# A warm ash gatehouse: stone arches, a blue banner and a red banner, no siege castle row.
+	var x := 280.0
+	while x < float(game.stage_limit) - 120.0:
+		var depth := 0.22
+		var base := Vector2(x, float(game.depth_to_y(depth)))
+		var holder := Node2D.new()
+		holder.position = base
+		holder.z_index = -2
+		var left := Polygon2D.new()
+		left.polygon = PackedVector2Array([Vector2(-78, -210), Vector2(-58, -210), Vector2(-52, 18), Vector2(-84, 18)])
+		left.color = Color(0.32, 0.24, 0.22)
+		holder.add_child(left)
+		var right := Polygon2D.new()
+		right.polygon = PackedVector2Array([Vector2(58, -210), Vector2(78, -210), Vector2(84, 18), Vector2(52, 18)])
+		right.color = Color(0.32, 0.24, 0.22)
+		holder.add_child(right)
+		var lintel := Polygon2D.new()
+		lintel.polygon = PackedVector2Array([Vector2(-92, -228), Vector2(92, -228), Vector2(86, -196), Vector2(-86, -196)])
+		lintel.color = Color(0.42, 0.30, 0.26)
+		holder.add_child(lintel)
+		var tx := -70.0
+		while tx < 70.0:
+			var tooth := Polygon2D.new()
+			tooth.polygon = PackedVector2Array([Vector2(tx, -196), Vector2(tx + 8.0, -196), Vector2(tx + 4.0, -158)])
+			tooth.color = Color(0.16, 0.12, 0.11, 0.92)
+			holder.add_child(tooth)
+			tx += 18.0
+		var blue := Polygon2D.new()
+		blue.polygon = PackedVector2Array([Vector2(-108, -200), Vector2(-90, -200), Vector2(-86, -110), Vector2(-112, -124)])
+		blue.color = Color(0.22, 0.38, 0.72, 0.95)
+		holder.add_child(blue)
+		var red := Polygon2D.new()
+		red.polygon = PackedVector2Array([Vector2(90, -200), Vector2(108, -200), Vector2(112, -124), Vector2(86, -110)])
+		red.color = Color(0.62, 0.14, 0.12, 0.95)
+		holder.add_child(red)
+		var ash := Polygon2D.new()
+		ash.polygon = PackedVector2Array([Vector2(-40, 8), Vector2(40, 6), Vector2(54, 22), Vector2(-48, 24)])
+		ash.color = Color(0.95, 0.46, 0.16, 0.55)
+		holder.add_child(ash)
+		game.world.add_child(holder)
+		_scenery_nodes.append(holder)
+		_parallax.append({"node": holder, "base": base, "factor": 0.78})
+		x += 980.0
+
 
 func apply_look() -> void:
 	var chap_tint := Color(str(chapter().get("tint", "ffffff")))
