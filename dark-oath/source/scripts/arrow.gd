@@ -16,6 +16,7 @@ var _trail_len := 0.0
 var spell := false
 var flame := false
 var ink := false
+var beacon := false
 
 
 func _process(delta: float) -> void:
@@ -71,6 +72,19 @@ func _draw() -> void:
 		draw_line(Vector2(-8.0 * dir, y - 6.0), Vector2(12.0 * dir, y - 7.0), Color(0.32, 0.18, 0.1, 0.85 * fade * am), 1.4)
 		draw_line(Vector2(-8.0 * dir, y), Vector2(10.0 * dir, y + 1.0), Color(0.32, 0.18, 0.1, 0.75 * fade * am), 1.4)
 		draw_line(Vector2(-8.0 * dir, y + 6.0), Vector2(8.0 * dir, y + 7.0), Color(0.32, 0.18, 0.1, 0.65 * fade * am), 1.4)
+		return
+
+	if beacon:
+		var bolt_tip := Vector2(36.0 * dir, y)
+		var bolt_tail := Vector2(-16.0 * dir, y)
+		draw_colored_polygon(PackedVector2Array([
+			bolt_tail + Vector2(0, -5),
+			bolt_tip + Vector2(0, -11),
+			bolt_tip,
+			bolt_tip + Vector2(0, 11),
+			bolt_tail + Vector2(0, 5),
+		]), Color(0.42, 0.68, 1.0, 0.72 * fade * am))
+		draw_circle(bolt_tip, 7.0, Color(0.82, 0.92, 1.0, 0.9 * fade * am))
 		return
 
 	if flame:

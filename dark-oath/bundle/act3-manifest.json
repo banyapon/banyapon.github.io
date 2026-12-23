@@ -2,10 +2,10 @@
 	"base_release": "act3-loader-1",
 	"file": "act3-1.0.0.pck",
 	"id": "dark-oath-act3",
-	"release_at": "2026-12-19T00:00:00Z",
+	"release_at": "2026-12-23T00:00:00Z",
 	"schema": 1,
-	"sha256": "65747ca5862ed7e78c7f2a99204467fe5bcfc5450223a738eff1c5d9b787af0b",
-	"size": 29057216,
+	"sha256": "aa82a4c908ced7c36e66796ed1d82bba75a62daecc05ca0e0093ec41cdf6d872",
+	"size": 31208560,
 	"title": "The Bells of Blackwater - The Red Siege",
-	"version": "1.4.0"
+	"version": "1.5.0"
 }

@@ -225,7 +225,9 @@ func _refresh_story_grid() -> void:
 		sub.add_theme_color_override("font_color", Color("9aa6b5") if is_inst else Color("585460"))
 		v.add_child(sub)
 		var shot_path := ""
-		if act_num == 3 and ResourceLoader.exists("res://art/gallery/stage_19.png"):
+		if act_num == 3 and ResourceLoader.exists("res://art/gallery/stage_20.png"):
+			shot_path = "res://art/gallery/stage_20.png"
+		elif act_num == 3 and ResourceLoader.exists("res://art/gallery/stage_19.png"):
 			shot_path = "res://art/gallery/stage_19.png"
 		elif act_num == 3 and ResourceLoader.exists("res://art/gallery/stage_18.png"):
 			shot_path = "res://art/gallery/stage_18.png"

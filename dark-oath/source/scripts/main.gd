@@ -1639,7 +1639,7 @@ func _spawn_soldier() -> void:
 	_make_enemy(sx, d, 1.0 if from_left else -1.0, cid == "skel1", cid)
 
 
-func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0, spell := false, flame := false, ink := false) -> void:
+func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, pierce_count := 0, spell := false, flame := false, ink := false, beacon := false) -> void:
 	var arrow = ArrowScript.new()
 	arrow.game = self
 	arrow.shooter = shooter
@@ -1650,6 +1650,7 @@ func spawn_arrow(shooter: Node, dmg: float, depth_off: float, speed_mul: float, 
 	arrow.spell = spell
 	arrow.flame = flame
 	arrow.ink = ink
+	arrow.beacon = beacon
 	arrow.depth = clampf(shooter.depth + depth_off, 0.05, 0.95)
 	arrow.speed = 820.0 * speed_mul
 	arrow.position = Vector2(shooter.pos_x + shooter.facing * 46.0, depth_to_y(arrow.depth))
@@ -2526,38 +2527,35 @@ func _begin_stage2_post_boss() -> void:
 	_advance_to_next_cut_step()
 
 
-func _open_sold_gate() -> void:
+func _open_act3_chapter(chapter_name: String, ready_print: String) -> void:
 	in_cutscene = false
 	if hud:
 		hud.show_cutscene_line("", "", "", null, Color.WHITE)
 	_spawn_reinforcement_heroes(true)
 	skill_mode_unlocked = true
 	act = 3
-	act3_chapter = 5
 	act2_complete = true
 	act_one_complete = true
 	if act_three == null:
 		act_three = preload("res://scripts/act_three.gd").new()
 		act_three.game = self
+	# Resolve by name. The web build may hold a short chapter list, so a fixed
+	# index would land on the wrong fight once a later chapter is appended.
+	act3_chapter = act_three.chapter_index(chapter_name)
 	act_three.setup(true)
-	print("STAGE19_READY")
+	print(ready_print)
+
+
+func _open_wall_watch() -> void:
+	_open_act3_chapter("THE WALL OF THE WATCH", "STAGE20_READY")
+
+
+func _open_sold_gate() -> void:
+	_open_act3_chapter("THE SOLD GATE", "STAGE19_READY")
 
 
 func _open_signal_yard() -> void:
-	in_cutscene = false
-	if hud:
-		hud.show_cutscene_line("", "", "", null, Color.WHITE)
-	_spawn_reinforcement_heroes(true)
-	skill_mode_unlocked = true
-	act = 3
-	act3_chapter = 4
-	act2_complete = true
-	act_one_complete = true
-	if act_three == null:
-		act_three = preload("res://scripts/act_three.gd").new()
-		act_three.game = self
-	act_three.setup(true)
-	print("STAGE18_READY")
+	_open_act3_chapter("THE SIGNAL YARD", "STAGE18_READY")
 
 
 func _maybe_jump_stage2() -> void:
@@ -2565,9 +2563,12 @@ func _maybe_jump_stage2() -> void:
 	if OS.has_feature("web"):
 		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
 		which = str(hashed)
-	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8", "9", "boss9", "10", "boss10", "18", "19"]:
+	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8", "9", "boss9", "10", "boss10", "18", "19", "20"]:
 		var ev := OS.get_environment("FK_STAGE")
 		which = "#" + ev if ev.begins_with("boss") else ("#stage" + ev)
+	if which == "#stage20" or which == "#wall":
+		_open_wall_watch()
+		return
 	if which == "#stage19" or which == "#gate":
 		_open_sold_gate()
 		return
