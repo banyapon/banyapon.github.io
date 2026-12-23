@@ -174,14 +174,16 @@ func unlock_signal_yard() -> void:
 	if _cheat_panel:
 		_cheat_panel.visible = true
 	var cur := get_tree().current_scene
-	if cur and cur.has_method("_open_sold_gate"):
+	if cur and cur.has_method("_open_wall_watch"):
+		cur._open_wall_watch()
+	elif cur and cur.has_method("_open_sold_gate"):
 		cur._open_sold_gate()
 	elif cur and cur.has_method("_open_signal_yard"):
 		cur._open_signal_yard()
 	elif cur and cur.name == "Title":
 		var save := _default_chapter_save(3)
-		save["act3_chapter"] = 5
-		save["stage"] = 19
+		save["act3_chapter"] = 6
+		save["stage"] = 20
 		pending_save = save
 		go(GAME)
 

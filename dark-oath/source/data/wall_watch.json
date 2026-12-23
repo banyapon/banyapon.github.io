@@ -1,0 +1,57 @@
+{
+  "actors": {
+    "wall_dead": {
+      "name": "Wall-Dead",
+      "title": "Cold Watch",
+      "range_tag": "Billhook",
+      "hp": 158,
+      "dmg": 19,
+      "speed": 198,
+      "reach": 204,
+      "engage_min": 92,
+      "engage_max": 176,
+      "depth_slop": 0.16,
+      "scale": 0.5,
+      "kind": "spear",
+      "combo": 2,
+      "aura": "8aa0b8"
+    },
+    "night_captain": {
+      "name": "Mara",
+      "title": "Night Captain",
+      "range_tag": "Spear",
+      "hp": 2040,
+      "dmg": 29,
+      "speed": 196,
+      "reach": 188,
+      "engage_min": 100,
+      "engage_max": 176,
+      "depth_slop": 0.2,
+      "scale": 0.58,
+      "kind": "spear",
+      "combo": 2,
+      "aura": "6f8fd4"
+    }
+  },
+  "chapter": {
+    "name": "THE WALL OF THE WATCH",
+    "tint": "6d7c96",
+    "boss_id": "night_captain",
+    "enemies": ["wall_dead", "gate_ghost", "gray_sword"],
+    "intro": [
+      "Ashfen's lanterns are still ahead. The outer wall is on that road, and every beacon on it is cold.",
+      "Watch plate is standing in the ash. The wall-dead. They still hold a post nobody lit.",
+      "The Night Captain is on the parapet. She knew Kael when this wall still had a watch.",
+      "She will ask where he was. He answers that, and nothing else. We hold the lane while he does."
+    ],
+    "boss": [
+      "Mara lowers the spear. Where were you, Kael? The wall was the order. You left it.",
+      "I left. I do not plead the ambush, and I do not name the companions. The spear can test the rest. Leave the beacon lanes. She charges, she leaps, and under the wound the cold fire comes twice."
+    ],
+    "outro": [
+      "The spear is down. She asked, and he answered without the ambush and without us.",
+      "He holds this wall now. It is only enough if he does not leave again.",
+      "The beacons stay cold. Teren is still walking. Ashfen's lanterns are still ahead."
+    ]
+  }
+}

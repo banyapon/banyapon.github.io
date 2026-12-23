@@ -57,6 +57,7 @@ const PING_PONG_WALK := {
 
 const PING_PONG_SEQ := [0, 1, 2, 3, 2, 1]
 const OSRIC_LANES: Array = [-0.30, -0.20, -0.10, 0.0, 0.10, 0.20, 0.30]
+const CAPTAIN_LANES: Array = [-0.28, -0.14, 0.0, 0.14, 0.28]
 
 const HALF_BODY_RECTS := {
 	"hero1": Rect2(114, 20, 112, 126),
@@ -695,7 +696,7 @@ func promote_to_hero(slot_index: int, new_name: String, new_title: String) -> vo
 func die(shatter: Variant = null) -> void:
 	if dead or pending_death:
 		return
-	gibbed = false if char_id in ["hero1", "teren", "cord_archer", "osric", "gate_ghost"] else (bool(shatter) if shatter != null else randf() < 0.30)
+	gibbed = false if char_id in ["hero1", "teren", "cord_archer", "osric", "gate_ghost", "wall_dead", "night_captain"] else (bool(shatter) if shatter != null else randf() < 0.30)
 	var scripted := "scripted_doom" in game and bool(game.scripted_doom)
 	if gibbed and hero_index >= 0 and not scripted and game.campaign.begin_permanent_death(self):
 		return
@@ -986,6 +987,8 @@ func _boss(delta: float) -> void:
 			}
 			if char_id == "osric" and (_boss_kind == "pages" or _boss_kind == "seal"):
 				game.boss_warn["lanes"] = OSRIC_LANES
+			if char_id == "night_captain" and _boss_kind == "beacon":
+				game.boss_warn["lanes"] = CAPTAIN_LANES
 			if _boss_t <= 0.0:
 				_boss_phase = "strike"
 				if char_id == "boss5":
@@ -1005,6 +1008,9 @@ func _boss(delta: float) -> void:
 				elif char_id == "osric":
 					_boss_t = 0.70 if _boss_kind == "seal" else (0.58 if _boss_kind == "pages" else (0.52 if _boss_kind == "leap" else 0.38))
 					_attack_dur = _boss_t
+				elif char_id == "night_captain":
+					_boss_t = 0.62 if _boss_kind == "beacon" else (0.50 if _boss_kind == "leap" else (0.56 if _boss_kind == "hold" else 0.36))
+					_attack_dur = _boss_t
 				else:
 					_boss_t = 0.48 if _boss_kind == "charge" else 0.62
 				_hit_done = false
@@ -1012,14 +1018,14 @@ func _boss(delta: float) -> void:
 				state = State.ATTACK
 				if char_id == "boss3" or char_id == "boss4":
 					_attack_dur = _boss_t
-				var use_special := ((char_id == "boss2" or char_id == "boss3" or char_id == "boss4") and _boss_kind == "sweep") or (char_id == "boss6" and _boss_kind != "charge") or (char_id == "teren" and _boss_kind == "horn") or (char_id == "osric" and (_boss_kind == "pages" or _boss_kind == "seal"))
+				var use_special := ((char_id == "boss2" or char_id == "boss3" or char_id == "boss4") and _boss_kind == "sweep") or (char_id == "boss6" and _boss_kind != "charge") or (char_id == "teren" and _boss_kind == "horn") or (char_id == "osric" and (_boss_kind == "pages" or _boss_kind == "seal")) or (char_id == "night_captain" and (_boss_kind == "beacon" or _boss_kind == "hold"))
 				_set_anim("special" if use_special else "attack")
 				_attack_t = 0.0
 				game.sfx.play("swing")
 		"strike":
 			pass
 		"recover":
-			if char_id == "teren" or char_id == "osric":
+			if char_id == "teren" or char_id == "osric" or char_id == "night_captain":
 				_leap_y = 0.0
 			_move_smooth(0.0, 0.0, delta, 1.0)
 			if _boss_t <= 0.0:
@@ -1037,7 +1043,7 @@ func _boss(delta: float) -> void:
 
 func _begin_telegraph(hero: Node) -> void:
 	_boss_pattern += 1
-	if char_id in ["elder_golem", "wendigo", "verdant_knight", "minotaur", "stone_saint", "werewolf", "makkar", "teren", "osric"]:
+	if char_id in ["elder_golem", "wendigo", "verdant_knight", "minotaur", "stone_saint", "werewolf", "makkar", "teren", "osric", "night_captain"]:
 		_boss_kind = "slam" if _boss_pattern % 2 == 0 else "sweep"
 		if char_id == "wendigo":
 			_boss_kind = "charge" if _boss_pattern % 3 != 0 else "sweep"
@@ -1068,6 +1074,19 @@ func _begin_telegraph(hero: Node) -> void:
 				_boss_kind = "leap"
 			else:
 				_boss_kind = "seal"
+		elif char_id == "night_captain":
+			var wounded := hp < max_hp * 0.40
+			var step := _boss_pattern % 4
+			if wounded and step == 0:
+				_boss_kind = "beacon"
+			elif step == 0:
+				_boss_kind = "beacon"
+			elif step == 1:
+				_boss_kind = "charge"
+			elif step == 2:
+				_boss_kind = "leap"
+			else:
+				_boss_kind = "hold"
 		_boss_phase = "telegraph"
 		_boss_dur = 1.15 if char_id == "elder_golem" else (0.70 if char_id == "wendigo" else 0.85)
 		if char_id == "minotaur":
@@ -1083,6 +1102,9 @@ func _begin_telegraph(hero: Node) -> void:
 		elif char_id == "osric":
 			var quick := 0.78 if hp < max_hp * 0.40 else 1.0
 			_boss_dur = (0.58 if _boss_kind == "seal" else (0.48 if _boss_kind == "pages" else (0.40 if _boss_kind == "leap" else 0.30))) * quick
+		elif char_id == "night_captain":
+			var quick_wall := 0.76 if hp < max_hp * 0.40 else 1.0
+			_boss_dur = (0.52 if _boss_kind == "beacon" else (0.46 if _boss_kind == "hold" else (0.38 if _boss_kind == "leap" else 0.28))) * quick_wall
 	elif char_id == "boss5":
 		if _boss_pattern % 3 == 0:
 			_boss_kind = "charge"
@@ -1376,7 +1398,7 @@ func _tick_boss_strike(delta: float) -> void:
 	if _boss_kind == "charge":
 		if _attack_t <= delta + 0.001:
 			_hit_this = []
-		var charge_spd := 760.0 if char_id == "boss5" else (700.0 if char_id == "osric" else (640.0 if char_id == "boss3" else 560.0))
+		var charge_spd := 760.0 if char_id == "boss5" else (740.0 if char_id == "night_captain" else (700.0 if char_id == "osric" else (640.0 if char_id == "boss3" else 560.0)))
 		pos_x += facing * charge_spd * delta
 		if _ghost_cd <= 0.0:
 			_ghost_cd = 0.05 if char_id == "boss5" else 0.065
@@ -1404,17 +1426,20 @@ func _tick_boss_strike(delta: float) -> void:
 				game.add_shake(4.5)
 			_emit_afterimage(0.44, 0.24)
 			_special_hits += 1
-	elif _boss_kind == "leap" and (char_id == "teren" or char_id == "osric"):
-		var leap_len := 0.52 if char_id == "osric" else 0.66
+	elif _boss_kind == "leap" and (char_id == "teren" or char_id == "osric" or char_id == "night_captain"):
+		var leap_len := 0.50 if char_id == "night_captain" else (0.52 if char_id == "osric" else 0.66)
 		var leap_prog := clampf(_attack_t / leap_len, 0.0, 1.0)
-		pos_x += facing * (540.0 if char_id == "osric" else 460.0) * delta
-		_leap_y = -sin(leap_prog * PI) * (118.0 if char_id == "osric" else 96.0)
+		var leap_spd := 580.0 if char_id == "night_captain" else (540.0 if char_id == "osric" else 460.0)
+		pos_x += facing * leap_spd * delta
+		_leap_y = -sin(leap_prog * PI) * (126.0 if char_id == "night_captain" else (118.0 if char_id == "osric" else 96.0))
 		if leap_prog > 0.8 and not _hit_done:
 			_hit_done = true
 			_hit_this = []
-			_deal(188.0 if char_id == "osric" else 168.0, dmg * (1.28 if char_id == "osric" else 1.15), 0.32, "around")
-			game.add_shake(10.0 if char_id == "osric" else 9.0)
-			game.add_hitstop(56 if char_id == "osric" else 48)
+			var leap_reach := 196.0 if char_id == "night_captain" else (188.0 if char_id == "osric" else 168.0)
+			var leap_mul := 1.32 if char_id == "night_captain" else (1.28 if char_id == "osric" else 1.15)
+			_deal(leap_reach, dmg * leap_mul, 0.32, "around")
+			game.add_shake(11.0 if char_id == "night_captain" else (10.0 if char_id == "osric" else 9.0))
+			game.add_hitstop(58 if char_id == "night_captain" else (56 if char_id == "osric" else 48))
 			game.sfx.play("boom")
 	elif _boss_kind == "pages" and char_id == "osric":
 		_leap_y = 0.0
@@ -1429,6 +1454,30 @@ func _tick_boss_strike(delta: float) -> void:
 			_special_hits = 1
 			_fire_osric_pages(0.32)
 			game.add_shake(5.0)
+	elif _boss_kind == "beacon" and char_id == "night_captain":
+		_leap_y = 0.0
+		var wounded := hp < max_hp * 0.40
+		if not _hit_done and _attack_t > 0.18:
+			_hit_done = true
+			_fire_captain_beacons(0.42 if wounded else 0.36)
+			game.add_shake(7.0)
+			game.add_hitstop(26)
+			game.sfx.play("swing")
+		if wounded and _special_hits == 0 and _attack_t > 0.40:
+			_special_hits = 1
+			_fire_captain_beacons(0.30)
+			game.add_shake(5.0)
+	elif _boss_kind == "hold" and char_id == "night_captain":
+		_leap_y = 0.0
+		if not _hit_done and _attack_t > 0.24:
+			_hit_done = true
+			_hit_this = []
+			_deal(210.0, dmg * 1.26, 0.34, "around")
+			game.fx.ring(position, aura_color, 200.0, 0.40)
+			game.fx.slash(position, facing, Color(0.55, 0.74, 1.0), 220.0, 0.32, 0.0, 1.2)
+			game.add_shake(12.0)
+			game.add_hitstop(52)
+			game.sfx.play("boom")
 	elif _boss_kind == "seal" and char_id == "osric":
 		_leap_y = 0.0
 		if not _hit_done and _attack_t > 0.26:
@@ -1490,6 +1539,9 @@ func _tick_boss_strike(delta: float) -> void:
 		if char_id == "osric":
 			_leap_y = 0.0
 			_boss_t = 0.32 if hp < max_hp * 0.40 else 0.48
+		elif char_id == "night_captain":
+			_leap_y = 0.0
+			_boss_t = 0.28 if hp < max_hp * 0.40 else 0.42
 		else:
 			_boss_t = 1.35 if char_id == "elder_golem" else (0.95 if char_id == "verdant_knight" else 0.72)
 		_sprite.modulate = Color.WHITE
@@ -1498,6 +1550,11 @@ func _tick_boss_strike(delta: float) -> void:
 func _fire_osric_pages(amount_mul: float) -> void:
 	for spread in OSRIC_LANES:
 		game.spawn_arrow(self, dmg * amount_mul, float(spread), 1.12, 0, false, false, true)
+
+
+func _fire_captain_beacons(amount_mul: float) -> void:
+	for spread in CAPTAIN_LANES:
+		game.spawn_arrow(self, dmg * amount_mul, float(spread), 1.18, 0, false, false, false, true)
 
 
 func _tick_special(delta: float) -> void:
@@ -1953,7 +2010,7 @@ func _ensure_library() -> void:
 	for id in [char_id]:
 		_library[id] = {}
 		var anims: Array = ANIMS.get(id, ["idle", "walk", "attack", "hurt", "death"])
-		if id == "teren" or id == "osric":
+		if id == "teren" or id == "osric" or id == "night_captain":
 			anims = ["idle", "walk", "attack", "hurt", "death", "special"]
 		for anim in anims:
 			var frames: Array = []
@@ -1963,6 +2020,6 @@ func _ensure_library() -> void:
 				var path := content_sprite(id, anim, n) if dlc else base
 				var tex: Texture2D = PatchManager.texture(path) if dlc else load(path)
 				var key := "%s/%s_%s_%d.png" % [id, id, anim, n]
-				var off: Vector2 = Vector2(0,-146) if dlc or id in ["teren", "cord_archer", "osric", "gate_ghost"] else Anchors.DATA.get(key, Vector2.ZERO)
+				var off: Vector2 = Vector2(0,-146) if dlc or id in ["teren", "cord_archer", "osric", "gate_ghost", "wall_dead", "night_captain"] else Anchors.DATA.get(key, Vector2.ZERO)
 				frames.append({"tex": tex, "off": off, "bounds": tex.get_image().get_used_rect()})
 			_library[id][anim] = frames

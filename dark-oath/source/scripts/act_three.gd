@@ -8,10 +8,13 @@ var _tint_entries: Array[Dictionary] = []
 func setup(entering: bool) -> void:
 	_ensure_signal_yard()
 	_ensure_sold_gate()
+	_ensure_wall_watch()
 	game.act = 3
 	game.stage = 14 + game.act3_chapter
 	if str(chapter().get("name", "")) == "THE SOLD GATE":
 		game.stage = 19
+	elif str(chapter().get("name", "")) == "THE WALL OF THE WATCH":
+		game.stage = 20
 	game.stage_limit = 5200.0
 	game.act_one_complete = true
 	game.act2_complete = true
@@ -49,7 +52,9 @@ func setup(entering: bool) -> void:
 	elif game.flow == "a3_after":
 		cutscene("outro")
 	var chap_name := str(chapter().get("name", ""))
-	if chap_name == "THE SOLD GATE":
+	if chap_name == "THE WALL OF THE WATCH":
+		print("STAGE20_READY")
+	elif chap_name == "THE SOLD GATE":
 		print("STAGE19_READY")
 	elif chap_name == "THE SIGNAL YARD":
 		print("STAGE18_READY")
@@ -57,8 +62,11 @@ func setup(entering: bool) -> void:
 func _load_env_tex(path: String, with_mipmaps: bool = false) -> Texture2D:
 	if not FileAccess.file_exists(path):
 		return null
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.is_empty():
+		return null
 	var img := Image.new()
-	if img.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+	if img.load_png_from_buffer(bytes) != OK:
 		return null
 	if with_mipmaps:
 		img.generate_mipmaps()
@@ -94,6 +102,9 @@ func _setup_parallax_scenery() -> void:
 	var max_x := float(game.stage_limit) + 400.0
 	var horizon_y := float(game.play_top) - 20.0
 	var chap_name := str(chapter().get("name", ""))
+	if chap_name == "THE WALL OF THE WATCH":
+		_spawn_wall_watch(max_x, horizon_y)
+		return
 	if chap_name == "THE SOLD GATE":
 		_spawn_sold_gate(max_x, horizon_y)
 		return
@@ -267,6 +278,103 @@ func _ensure_sold_gate() -> void:
 	PatchManager.act3_content["chapters"] = chapters
 
 
+func _ensure_wall_watch() -> void:
+	# Append even when the sold gate is already present. The web export excludes dlc/.
+	if PatchManager.act3_content.is_empty():
+		PatchManager.act3_content = {"actors": {}, "chapters": []}
+	var chapters: Array = PatchManager.act3_content["chapters"]
+	for entry in chapters:
+		if str(entry.get("name", "")) == "THE WALL OF THE WATCH":
+			return
+	if not FileAccess.file_exists("res://data/wall_watch.json"):
+		return
+	var extra = JSON.parse_string(FileAccess.get_file_as_string("res://data/wall_watch.json"))
+	if not extra is Dictionary:
+		return
+	var actors: Dictionary = PatchManager.act3_content.get("actors", {})
+	for id in extra.get("actors", {}).keys():
+		actors[id] = extra["actors"][id]
+	PatchManager.act3_content["actors"] = actors
+	chapters.append(extra["chapter"])
+	PatchManager.act3_content["chapters"] = chapters
+
+
+func chapter_index(chapter_name: String) -> int:
+	_ensure_signal_yard()
+	_ensure_sold_gate()
+	_ensure_wall_watch()
+	var chapters: Array = PatchManager.act3_content.get("chapters", [])
+	for i in chapters.size():
+		if str(chapters[i].get("name", "")) == chapter_name:
+			return i
+	return maxi(chapters.size() - 1, 0)
+
+
+func _spawn_wall_watch(max_x: float, _horizon_y: float) -> void:
+	# Outer wall: cold stone, merlons, and unlit beacon bowls. Drawn here so the
+	# web export still reads as the wall when the Act III pack is not mounted.
+	var x := 240.0
+	while x < float(game.stage_limit) - 80.0:
+		var base := Vector2(x, float(game.depth_to_y(0.16)))
+		var holder := Node2D.new()
+		holder.position = base
+		holder.z_index = -2
+		var wall := Polygon2D.new()
+		wall.polygon = PackedVector2Array([Vector2(-150, -168), Vector2(150, -168), Vector2(158, 22), Vector2(-158, 22)])
+		wall.color = Color(0.20, 0.24, 0.30)
+		holder.add_child(wall)
+		var course_y := -150.0
+		while course_y < 10.0:
+			var course := Polygon2D.new()
+			course.polygon = PackedVector2Array([Vector2(-152, course_y), Vector2(152, course_y), Vector2(152, course_y + 3.0), Vector2(-152, course_y + 3.0)])
+			course.color = Color(0.12, 0.14, 0.18, 0.85)
+			holder.add_child(course)
+			course_y += 28.0
+		var walk := Polygon2D.new()
+		walk.polygon = PackedVector2Array([Vector2(-158, -188), Vector2(158, -188), Vector2(150, -164), Vector2(-150, -164)])
+		walk.color = Color(0.36, 0.40, 0.46)
+		holder.add_child(walk)
+		var mx := -140.0
+		while mx < 140.0:
+			var merlon := Polygon2D.new()
+			merlon.polygon = PackedVector2Array([Vector2(mx, -228), Vector2(mx + 28.0, -228), Vector2(mx + 28.0, -188), Vector2(mx, -188)])
+			merlon.color = Color(0.30, 0.34, 0.40)
+			holder.add_child(merlon)
+			var slit := Polygon2D.new()
+			slit.polygon = PackedVector2Array([Vector2(mx + 11.0, -220), Vector2(mx + 17.0, -220), Vector2(mx + 17.0, -198), Vector2(mx + 11.0, -198)])
+			slit.color = Color(0.08, 0.09, 0.12)
+			holder.add_child(slit)
+			mx += 52.0
+		var post := Polygon2D.new()
+		post.polygon = PackedVector2Array([Vector2(-4, -292), Vector2(4, -292), Vector2(5, -246), Vector2(-5, -246)])
+		post.color = Color(0.14, 0.15, 0.18)
+		holder.add_child(post)
+		var bowl := Polygon2D.new()
+		bowl.polygon = PackedVector2Array([Vector2(-18, -304), Vector2(18, -304), Vector2(14, -286), Vector2(-14, -286)])
+		bowl.color = Color(0.18, 0.20, 0.24)
+		holder.add_child(bowl)
+		var cold := Polygon2D.new()
+		cold.polygon = PackedVector2Array([Vector2(-8, -300), Vector2(8, -300), Vector2(6, -290), Vector2(-6, -290)])
+		cold.color = Color(0.46, 0.64, 0.86, 0.7)
+		holder.add_child(cold)
+		game.world.add_child(holder)
+		_scenery_nodes.append(holder)
+		_parallax.append({"node": holder, "base": base, "factor": 0.70})
+		x += 720.0
+	var lip := Polygon2D.new()
+	lip.polygon = PackedVector2Array([
+		Vector2(-40, float(game.play_bottom) + 28.0),
+		Vector2(float(game.stage_limit) + 80.0, float(game.play_bottom) + 18.0),
+		Vector2(float(game.stage_limit) + 80.0, float(game.play_bottom) + 70.0),
+		Vector2(-40, float(game.play_bottom) + 78.0),
+	])
+	lip.color = Color(0.10, 0.12, 0.16, 0.82)
+	lip.z_index = 2
+	game.fg_layer.add_child(lip)
+	_scenery_nodes.append(lip)
+	_parallax.append({"node": lip, "base": Vector2.ZERO, "factor": 1.04})
+
+
 func _spawn_sold_gate(max_x: float, _horizon_y: float) -> void:
 	# A warm ash gatehouse: stone arches, a blue banner and a red banner, no siege castle row.
 	var x := 280.0
@@ -380,6 +488,10 @@ func finish_cutscene(which: String) -> void:
 		begin_malrec()
 	elif which == "act3_malrec":
 		begin_doom()
+	# The base finisher returns before its HUD refresh, so Act III has to show
+	# the party row and the mobile stick again once the cutscene is actually over.
+	if game.hud:
+		game.hud.apply_settings()
 
 func begin_wave(from_camp := false) -> void:
 	if game.wave == 2 and not from_camp:

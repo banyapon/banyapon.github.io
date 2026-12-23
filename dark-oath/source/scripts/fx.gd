@@ -451,6 +451,19 @@ func _draw_warn(canvas: CanvasItem, warn: Dictionary) -> void:
 			var seal_at := origin + Vector2(facing * 70.0, 0.0)
 			_fill_ellipse(canvas, seal_at, seal_rx, seal_rx * 0.32, Color(0.95, 0.72, 0.28, 0.16 + 0.12 * pulse))
 			_stroke_ellipse(canvas, seal_at, seal_rx, seal_rx * 0.32, ink, 3.2)
+	elif kind == "beacon":
+		# Cold lanes, drawn before the volley so the wall fight stays readable.
+		var cold := Color(0.55, 0.78, 1.0, 0.55 + 0.4 * pulse)
+		var lanes: Array = warn.get("lanes", [])
+		for spread in lanes:
+			var lane_y: float = game.depth_to_y(clampf(float(warn["depth"]) + float(spread), 0.05, 0.95))
+			var reach := facing * (140.0 + 250.0 * prog)
+			canvas.draw_line(Vector2(origin.x, lane_y), Vector2(origin.x + reach, lane_y), cold, 2.8)
+	elif kind == "hold":
+		var hold_rx := lerpf(42.0, 188.0, prog)
+		var hold_at := origin + Vector2(facing * 54.0, 0.0)
+		_fill_ellipse(canvas, hold_at, hold_rx, hold_rx * 0.32, Color(0.42, 0.62, 0.95, 0.16 + 0.12 * pulse))
+		_stroke_ellipse(canvas, hold_at, hold_rx, hold_rx * 0.32, Color(0.62, 0.80, 1.0, 0.7), 3.0)
 	elif kind == "horn":
 		# Five depth lanes, matching the horn volley, so the fan is readable before it fires.
 		for spread in [-0.22, -0.12, -0.02, 0.08, 0.18]:

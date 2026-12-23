@@ -428,8 +428,11 @@ func actor_definition(cid: String) -> Dictionary:
 
 func texture(path: String) -> Texture2D:
 	if not _textures.has(path):
+		var bytes := FileAccess.get_file_as_bytes(path)
+		if bytes.is_empty():
+			return null
 		var img := Image.new()
-		if img.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+		if img.load_png_from_buffer(bytes) != OK:
 			return null
 		_textures[path] = ImageTexture.create_from_image(img)
 	return _textures[path]
