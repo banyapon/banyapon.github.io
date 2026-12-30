@@ -1,0 +1,57 @@
+{
+  "actors": {
+    "slag_door": {
+      "name": "Door-Slag",
+      "title": "Poured Threshold",
+      "range_tag": "Slam",
+      "hp": 196,
+      "dmg": 21,
+      "speed": 148,
+      "reach": 156,
+      "engage_min": 70,
+      "engage_max": 132,
+      "depth_slop": 0.18,
+      "scale": 0.56,
+      "kind": "hammer",
+      "combo": 1,
+      "aura": "e0a060"
+    },
+    "sealwright": {
+      "name": "Orrun",
+      "title": "Sealwright",
+      "range_tag": "Die",
+      "hp": 2240,
+      "dmg": 31,
+      "speed": 186,
+      "reach": 172,
+      "engage_min": 88,
+      "engage_max": 160,
+      "depth_slop": 0.2,
+      "scale": 0.56,
+      "kind": "hammer",
+      "combo": 2,
+      "aura": "f0d8a0"
+    }
+  },
+  "chapter": {
+    "name": "THE SEAL-FORGE",
+    "tint": "c9b48a",
+    "boss_id": "sealwright",
+    "enemies": ["slag_door", "wall_dead", "gray_sword"],
+    "intro": [
+      "The beacons stay cold. The road to Ashfen passes a second hearth, white heat on black iron.",
+      "Doors of slag are standing in the lane. They were poured to bar a ward, not to walk.",
+      "Brynn knows this heat. Her hammer was bound here, and the binding was sold.",
+      "The Sealwright is still at the die. We clear the doors, then she asks which face is the ward."
+    ],
+    "boss": [
+      "Orrun lifts the die. One face closes a ward. The other sold the binding on Brynn's hammer.",
+      "She wants the binding back. Leave the spark lanes. He stamps, he leaps, and under the wound the slag comes twice."
+    ],
+    "outro": [
+      "The die is on the iron. Brynn made him show which face was the ward.",
+      "She takes the binding back. The golems cool into thresholds, not soldiers.",
+      "The hammer can close or open. Teren is still walking. Ashfen's lanterns are still ahead."
+    ]
+  }
+}

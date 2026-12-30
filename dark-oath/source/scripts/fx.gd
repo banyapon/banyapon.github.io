@@ -451,6 +451,18 @@ func _draw_warn(canvas: CanvasItem, warn: Dictionary) -> void:
 			var seal_at := origin + Vector2(facing * 70.0, 0.0)
 			_fill_ellipse(canvas, seal_at, seal_rx, seal_rx * 0.32, Color(0.95, 0.72, 0.28, 0.16 + 0.12 * pulse))
 			_stroke_ellipse(canvas, seal_at, seal_rx, seal_rx * 0.32, ink, 3.2)
+	elif kind == "sparks":
+		var heat := Color(1.0, 0.92, 0.62, 0.55 + 0.4 * pulse)
+		var spark_lanes: Array = warn.get("lanes", [])
+		for spread in spark_lanes:
+			var lane_y: float = game.depth_to_y(clampf(float(warn["depth"]) + float(spread), 0.05, 0.95))
+			var reach := facing * (140.0 + 250.0 * prog)
+			canvas.draw_line(Vector2(origin.x, lane_y), Vector2(origin.x + reach, lane_y), heat, 2.8)
+	elif kind == "stamp":
+		var stamp_rx := lerpf(42.0, 190.0, prog)
+		var stamp_at := origin + Vector2(facing * 54.0, 0.0)
+		_fill_ellipse(canvas, stamp_at, stamp_rx, stamp_rx * 0.32, Color(1.0, 0.86, 0.48, 0.16 + 0.12 * pulse))
+		_stroke_ellipse(canvas, stamp_at, stamp_rx, stamp_rx * 0.32, Color(1.0, 0.94, 0.7, 0.72), 3.0)
 	elif kind == "beacon":
 		# Cold lanes, drawn before the volley so the wall fight stays readable.
 		var cold := Color(0.55, 0.78, 1.0, 0.55 + 0.4 * pulse)

@@ -9,12 +9,15 @@ func setup(entering: bool) -> void:
 	_ensure_signal_yard()
 	_ensure_sold_gate()
 	_ensure_wall_watch()
+	_ensure_seal_forge()
 	game.act = 3
 	game.stage = 14 + game.act3_chapter
 	if str(chapter().get("name", "")) == "THE SOLD GATE":
 		game.stage = 19
 	elif str(chapter().get("name", "")) == "THE WALL OF THE WATCH":
 		game.stage = 20
+	elif str(chapter().get("name", "")) == "THE SEAL-FORGE":
+		game.stage = 21
 	game.stage_limit = 5200.0
 	game.act_one_complete = true
 	game.act2_complete = true
@@ -52,7 +55,9 @@ func setup(entering: bool) -> void:
 	elif game.flow == "a3_after":
 		cutscene("outro")
 	var chap_name := str(chapter().get("name", ""))
-	if chap_name == "THE WALL OF THE WATCH":
+	if chap_name == "THE SEAL-FORGE":
+		print("STAGE21_READY")
+	elif chap_name == "THE WALL OF THE WATCH":
 		print("STAGE20_READY")
 	elif chap_name == "THE SOLD GATE":
 		print("STAGE19_READY")
@@ -102,6 +107,9 @@ func _setup_parallax_scenery() -> void:
 	var max_x := float(game.stage_limit) + 400.0
 	var horizon_y := float(game.play_top) - 20.0
 	var chap_name := str(chapter().get("name", ""))
+	if chap_name == "THE SEAL-FORGE":
+		_spawn_seal_forge(max_x, horizon_y)
+		return
 	if chap_name == "THE WALL OF THE WATCH":
 		_spawn_wall_watch(max_x, horizon_y)
 		return
@@ -299,15 +307,84 @@ func _ensure_wall_watch() -> void:
 	PatchManager.act3_content["chapters"] = chapters
 
 
+func _ensure_seal_forge() -> void:
+	# Append even when the wall is already present. The web export excludes dlc/.
+	if PatchManager.act3_content.is_empty():
+		PatchManager.act3_content = {"actors": {}, "chapters": []}
+	var chapters: Array = PatchManager.act3_content["chapters"]
+	for entry in chapters:
+		if str(entry.get("name", "")) == "THE SEAL-FORGE":
+			return
+	if not FileAccess.file_exists("res://data/seal_forge.json"):
+		return
+	var extra = JSON.parse_string(FileAccess.get_file_as_string("res://data/seal_forge.json"))
+	if not extra is Dictionary:
+		return
+	var actors: Dictionary = PatchManager.act3_content.get("actors", {})
+	for id in extra.get("actors", {}).keys():
+		actors[id] = extra["actors"][id]
+	PatchManager.act3_content["actors"] = actors
+	chapters.append(extra["chapter"])
+	PatchManager.act3_content["chapters"] = chapters
+
+
 func chapter_index(chapter_name: String) -> int:
 	_ensure_signal_yard()
 	_ensure_sold_gate()
 	_ensure_wall_watch()
+	_ensure_seal_forge()
 	var chapters: Array = PatchManager.act3_content.get("chapters", [])
 	for i in chapters.size():
 		if str(chapters[i].get("name", "")) == chapter_name:
 			return i
 	return maxi(chapters.size() - 1, 0)
+
+
+func _spawn_seal_forge(max_x: float, _horizon_y: float) -> void:
+	# Second hearth: black iron, white heat, and cooling door-slabs.
+	# Drawn here so the web export still reads as the forge when the pack is not mounted.
+	var x := 220.0
+	while x < float(game.stage_limit) - 80.0:
+		var base := Vector2(x, float(game.depth_to_y(0.18)))
+		var holder := Node2D.new()
+		holder.position = base
+		holder.z_index = -2
+		var hearth := Polygon2D.new()
+		hearth.polygon = PackedVector2Array([Vector2(-70, -150), Vector2(70, -150), Vector2(78, 16), Vector2(-78, 16)])
+		hearth.color = Color(0.12, 0.11, 0.12)
+		holder.add_child(hearth)
+		var mouth := Polygon2D.new()
+		mouth.polygon = PackedVector2Array([Vector2(-36, -118), Vector2(36, -118), Vector2(30, -28), Vector2(-30, -28)])
+		mouth.color = Color(0.96, 0.86, 0.62, 0.92)
+		holder.add_child(mouth)
+		var core := Polygon2D.new()
+		core.polygon = PackedVector2Array([Vector2(-18, -96), Vector2(18, -96), Vector2(14, -46), Vector2(-14, -46)])
+		core.color = Color(1.0, 0.96, 0.82, 0.95)
+		holder.add_child(core)
+		var stack := Polygon2D.new()
+		stack.polygon = PackedVector2Array([Vector2(-16, -214), Vector2(16, -214), Vector2(20, -150), Vector2(-20, -150)])
+		stack.color = Color(0.18, 0.16, 0.16)
+		holder.add_child(stack)
+		var anvil := Polygon2D.new()
+		anvil.polygon = PackedVector2Array([Vector2(86, -36), Vector2(128, -36), Vector2(122, -8), Vector2(92, -8)])
+		anvil.color = Color(0.22, 0.22, 0.24)
+		holder.add_child(anvil)
+		game.world.add_child(holder)
+		_scenery_nodes.append(holder)
+		_parallax.append({"node": holder, "base": base, "factor": 0.72})
+		x += 640.0
+	var slag := Polygon2D.new()
+	slag.polygon = PackedVector2Array([
+		Vector2(-40, float(game.play_bottom) + 24.0),
+		Vector2(float(game.stage_limit) + 80.0, float(game.play_bottom) + 16.0),
+		Vector2(float(game.stage_limit) + 80.0, float(game.play_bottom) + 64.0),
+		Vector2(-40, float(game.play_bottom) + 72.0),
+	])
+	slag.color = Color(0.28, 0.16, 0.10, 0.7)
+	slag.z_index = 2
+	game.fg_layer.add_child(slag)
+	_scenery_nodes.append(slag)
+	_parallax.append({"node": slag, "base": Vector2.ZERO, "factor": 1.04})
 
 
 func _spawn_wall_watch(max_x: float, _horizon_y: float) -> void:
