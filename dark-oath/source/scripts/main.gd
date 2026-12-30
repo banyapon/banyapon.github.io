@@ -2546,6 +2546,10 @@ func _open_act3_chapter(chapter_name: String, ready_print: String) -> void:
 	print(ready_print)
 
 
+func _open_seal_forge() -> void:
+	_open_act3_chapter("THE SEAL-FORGE", "STAGE21_READY")
+
+
 func _open_wall_watch() -> void:
 	_open_act3_chapter("THE WALL OF THE WATCH", "STAGE20_READY")
 
@@ -2563,9 +2567,12 @@ func _maybe_jump_stage2() -> void:
 	if OS.has_feature("web"):
 		var hashed = JavaScriptBridge.eval("(location.hash||'')", true)
 		which = str(hashed)
-	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8", "9", "boss9", "10", "boss10", "18", "19", "20"]:
+	elif OS.get_environment("FK_STAGE") in ["2", "3", "boss3", "4", "boss4", "5", "boss5", "6", "boss6", "7", "boss7", "8", "boss8", "9", "boss9", "10", "boss10", "18", "19", "20", "21"]:
 		var ev := OS.get_environment("FK_STAGE")
 		which = "#" + ev if ev.begins_with("boss") else ("#stage" + ev)
+	if which == "#stage21" or which == "#forge":
+		_open_seal_forge()
+		return
 	if which == "#stage20" or which == "#wall":
 		_open_wall_watch()
 		return
